@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-11-24
+lastmod: 2026-11-25
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -126,6 +126,12 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
     fail fast when an extension resolves to zero compatible targets, propagate explicit `--pg`
     environment variables (`PG_VERSIONS`, `PG_SUPPORTED_VERSIONS`, and single-major `PG_MAJOR` /
     `PG_CONFIG`) to Debian `make` builds, and update `libpgfeutils` sources to PG 15–19 (`15.20`–`19.0`).
+  - OpenHalo uses the PG19 recipe for source download, dependency lookup, and Make.
+    The installation aliases `openhalo`, `openhalodb`, `openhalo19`, and `openhalo-19`
+    all select `openhalodb-19`. Removal protection blocks `ext rm aux_mysql` because
+    the kernel package contains that extension.
+    [OpenHalo 19.0.0 upstream release](https://github.com/pgsty/openhalo/releases/tag/v19.0.0) ·
+    [Build reference](/build/#openhalo) · [Removal contract](/ext/#ext-rm)
   - `pig build repo --beta`, `pig build tool --beta`, and `pig build pgrx --beta` target PostgreSQL 20
     testing/beta on supported platforms (EL 9/10, Debian 12/13, Ubuntu 22/24/26; safely skipped on
     `el8` and `d11`).
@@ -151,7 +157,7 @@ required for existing installations running `pig repo reload` or `pig ext reload
 
 ## Verification and evolution {#verification}
 
-Implemented in PIG commits
+The lifecycle and catalog changes through 2026-11-24 were implemented in PIG commits
 [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3),
 [`461339c`](https://github.com/pgsty/pig/commit/461339ceb7a6),
 [`a7061b1`](https://github.com/pgsty/pig/commit/a7061b14ef0e),
@@ -168,11 +174,16 @@ and verified locally with:
 - `staticcheck ./...`, `golangci-lint run --enable-only gocognit,gocyclo --tests=false`, and `deadcode ./...`
 - `make docs-check` (Hugo build, `bin/check_markdown.py`, `bin/check_design.py`, and `bin/check_internal_links.py`)
 
+On 2026-11-25, `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'` passed for
+PIG commit [`e85d512`](https://github.com/pgsty/pig/commit/e85d512d97dc244f846a18266bc4cd62c07233f0).
+EL 9 and Debian 12 container checks unpacked the local recipe bundles with `pig build spec`.
+They verified the PG19 Make target with `make -n` and checked that the retired goals fail.
+
 When PostgreSQL 20 reaches GA, advance `PostgresActiveMajorVersions` to `[20, 19, 18, 17, 16]` and
 retarget `PostgresBetaMajorVersion` and `beta` repositories to PostgreSQL 21 testing.
 
 ## Current status {#status}
 
-Implemented in source commits [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3)–[`9bf3093`](https://github.com/pgsty/pig/commit/9bf3093f8e10)
+The PostgreSQL lifecycle window is implemented in source commits [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3)–[`9bf3093`](https://github.com/pgsty/pig/commit/9bf3093f8e10)
 and companion documentation; not yet published in a tagged binary release or deployed to remote
 catalog endpoints. See the [release notes](/release/) for published binary releases.

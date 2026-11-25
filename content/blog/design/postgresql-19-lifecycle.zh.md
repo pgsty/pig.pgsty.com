@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-11-24
+lastmod: 2026-11-25
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -101,6 +101,11 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
     `rpm_pg` 默认版本（例如在 `el8` 上选 PG 18），当扩展无任何受支持的目标版本时直接失败而非空跑通过，在 Debian/Ubuntu
     显式传入 `--pg` 时向 `make` 传递 `PG_VERSIONS` / `PG_SUPPORTED_VERSIONS`（单版本附加 `PG_MAJOR` / `PG_CONFIG`），
     并将 `libpgfeutils` 源码映射更新至 PG 15–19（`15.20`–`19.0`）。
+  - OpenHalo 下载源码、读取构建依赖和运行 Make 都使用 PG19 配方。
+    安装别名 `openhalo`、`openhalodb`、`openhalo19` 和 `openhalo-19` 均指向 `openhalodb-19`。
+    `aux_mysql` 由内核包提供，卸载保护会拦截 `ext rm aux_mysql`。
+    [OpenHalo 19.0.0 上游发布](https://github.com/pgsty/openhalo/releases/tag/v19.0.0) ·
+    [构建参考](/zh/build/#openhalo) · [卸载约定](/zh/ext/#ext-rm)
   - `pig build repo --beta`、`pig build tool --beta` 与 `pig build pgrx --beta` 在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26）
     指向 PostgreSQL 20 测试/Beta 目标，并在 `el8` 与 `d11` 上安全跳过。
   - `pig sty conf` 的 `-v` 接受 `15–19` 及显式 `20` beta（帮助文本显示 `19|18|17|16|15 (beta: 20)`），显式选择 `19` 时直接改写通用模板而不再注入 `beta` 模块，选择 `20` 时自动注入 `beta` 模块并发出 Beta 提示，并在 Linux `el8` 主机上选择 PG 19 或 20 时给出非致命告警。
@@ -119,7 +124,7 @@ PostgreSQL 18。EL 8 主机继续正常构建与安装 PostgreSQL 15–18，不�
 
 ## 验证与演进 {#verification}
 
-实现位于 PIG 提交
+截至 2026-11-24 的生命周期与目录变更位于 PIG 提交
 [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3)、
 [`461339c`](https://github.com/pgsty/pig/commit/461339ceb7a6)、
 [`a7061b1`](https://github.com/pgsty/pig/commit/a7061b14ef0e)、
@@ -135,11 +140,15 @@ PostgreSQL 18。EL 8 主机继续正常构建与安装 PostgreSQL 15–18，不�
 - `staticcheck ./...`、`golangci-lint run --enable-only gocognit,gocyclo --tests=false` 与 `deadcode ./...`
 - `make docs-check`（完整 Hugo 构建、`bin/check_markdown.py`、`bin/check_design.py` 与 `bin/check_internal_links.py`）
 
+2026-11-25，PIG 提交 [`e85d512`](https://github.com/pgsty/pig/commit/e85d512d97dc244f846a18266bc4cd62c07233f0)
+通过了 `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'`。
+在 EL 9 和 Debian 12 容器内用 `pig build spec` 展开本地配方包，以 `make -n` 验证了 PG19 目标可用，同时确认旧版目标会被拒绝。
+
 后续当 PostgreSQL 20 正式发布时，将 `PostgresActiveMajorVersions` 推进至 `[20, 19, 18, 17, 16]`，并将
 `PostgresBetaMajorVersion` 与 `beta` 仓库顺移至 PostgreSQL 21 testing。
 
 ## 当前状态 {#status}
 
-已在源码提交 [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3)–[`9bf3093`](https://github.com/pgsty/pig/commit/9bf3093f8e10)
+PostgreSQL 生命周期窗口已在源码提交 [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3)–[`9bf3093`](https://github.com/pgsty/pig/commit/9bf3093f8e10)
 与配套双语文档中实现；尚未发布正式版本标签或部署至远程目录端点。正式二进制发布进度以
 [发布注记](/zh/release/) 为准。

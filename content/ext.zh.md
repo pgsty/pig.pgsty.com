@@ -196,6 +196,11 @@ pig ext add pg18-client          # 仅安装客户端工具
 将 `18` 替换为所需的大版本，也可以用 `pgsql` 配合 `-v 18`。
 安装特定软件包版本时，使用 `NAME=VERSION`，版本必须存在于已配置的仓库中。
 
+`pig install openhalo-19` 安装 `openhalodb-19`，包内包含 `aux_mysql` 2.0。
+`openhalo`、`openhalodb` 和 `openhalo19` 都固定指向这个包，即使主机默认使用其他 PostgreSQL 大版本。显式传入 `-v` 时只能选择 19。
+支持 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的 x86-64 和 ARM64。
+按路径选择这套安装时，用 `-p /usr/halo-19/bin/pg_config`。
+
 ### 分类别名 {#category-aliases}
 
 分类别名会根据当前平台和 PostgreSQL 大版本矩阵选择软件包。带数字的形式从别名中取得目标大版本；
@@ -260,8 +265,8 @@ server、contrib 集合与受支持的替代内核包受卸载保护。通过 `p
 | `pg18`、`pg18-mini`、`pg18-core`、`pg18-full`、`pg18-main`、`postgresql -v 18` | 允许选定的 PostgreSQL 软件包组 |
 | `pg18-contrib`、`pgsql-contrib -v 18` | EL 允许；Debian/Ubuntu 的映射没有独立 contrib 包，因此拒绝 |
 | `plpython3u`、`pltcl`、`pltclu`、`plperl`、`plperlu` | 允许独立语言包，包括共用同一包的受信与非受信变体 |
-| `spock`、`snowflake`、`lolor`、`orioledb`、`pg_tde` | 通过扩展名命中内核包，拒绝 |
-| `pgedge -v 18`、`orioledb-server -v 18`、`ivorysql -v 18`、`babelfish -v 18`、`openhalo -v 18` | 允许显式选定的内核软件包组 |
+| `spock`、`snowflake`、`lolor`、`orioledb`、`pg_tde`、`aux_mysql` | 通过扩展名命中内核包，拒绝 |
+| `pgedge -v 18`、`orioledb-server -v 18`、`ivorysql -v 18`、`babelfish -v 18`、`openhalo -v 19`、`openhalo-19`、`openhalo19` | 允许显式选定的内核软件包组 |
 {.full-width}
 
 带数字的别名使用自己的大版本：`pg18-server -v 17` 仍选择 PostgreSQL 18。

@@ -291,6 +291,16 @@ pig build get onesparse          # 同时下载 onesparse、graphblas、lagraph
 
 当前常见的特殊源码别名包括：`babelfish`、`agensgraph`、`orioledb`、`cloudberry`、`pgedge`、`pdu`、`pgdog`、`rdkit`、`onesparse`、`libpgfeutils`。
 
+### OpenHalo 内核 {#openhalo}
+
+`pig build pkg openhalo-19` 下载 `openhalodb-19.0.0.tar.gz`，在 EL 上从
+`openhalodb-19.spec` 读取构建依赖，在 Debian/Ubuntu 上从 `openhalodb-19/debian/control`
+读取依赖，最后执行 `make openhalodb-19`。用 `pig build spec` 准备包含这些配方的工作目录。
+
+`openhalo`、`openhalodb`、`openhalo19`、`openhalodb-19` 和内置扩展名 `aux_mysql`
+都与 `openhalo-19` 使用同一份配方。构建只支持 PG19，可以省略 `--pg` 或传入 `--pg 19`。
+安装时使用 `pig install openhalo-19`。[软件包别名](/zh/ext/#ext-add)
+
 ## build dep {#build-dep}
 
 安装构建扩展所需的依赖。

@@ -293,6 +293,16 @@ pig build get onesparse          # download onesparse, graphblas, and lagraph
 
 Common special source aliases include: `babelfish`, `agensgraph`, `orioledb`, `cloudberry`, `pgedge`, `pdu`, `pgdog`, `rdkit`, `onesparse`, and `libpgfeutils`.
 
+### OpenHalo kernel {#openhalo}
+
+`pig build pkg openhalo-19` downloads `openhalodb-19.0.0.tar.gz`, reads build dependencies from
+`openhalodb-19.spec` on EL or `openhalodb-19/debian/control` on Debian/Ubuntu, then runs
+`make openhalodb-19`. Use `pig build spec` to prepare a workspace with these recipes.
+
+`openhalo`, `openhalodb`, `openhalo19`, `openhalodb-19`, and the bundled extension `aux_mysql`
+select the same recipe as `openhalo-19`. The only supported build major is 19. Omit `--pg` or
+pass `--pg 19`. For installation, use `pig install openhalo-19`. [Package aliases](/ext/#ext-add)
+
 ## build dep {#build-dep}
 
 Install dependencies required to build extensions.

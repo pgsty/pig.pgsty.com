@@ -197,6 +197,11 @@ Use these aliases to select a PostgreSQL package group:
 Replace `18` with the required major version. You can also use `pgsql` with `-v 18`.
 To select a specific package version, use `NAME=VERSION` with a version available in the configured repository.
 
+`pig install openhalo-19` installs `openhalodb-19` with the `aux_mysql` 2.0
+extension. The aliases `openhalo`, `openhalodb`, and `openhalo19` select the same
+package even when the host defaults to another PostgreSQL major. An explicit `-v` must select 19. It is available on EL 9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 on
+x86-64 and ARM64. Use `-p /usr/halo-19/bin/pg_config` to select this installation by path.
+
 ### Category aliases {#category-aliases}
 
 Category aliases select packages from the current platform and PostgreSQL-major matrix. The
@@ -268,8 +273,8 @@ whole group is intended:
 | `pg18`, `pg18-mini`, `pg18-core`, `pg18-full`, `pg18-main`, `postgresql -v 18` | Allow the selected PostgreSQL package group |
 | `pg18-contrib`, `pgsql-contrib -v 18` | Allow on EL; reject on Debian/Ubuntu, where this mapping has no separate contrib package |
 | `plpython3u`, `pltcl`, `pltclu`, `plperl`, `plperlu` | Allow independent language packages, including trusted/untrusted variants sharing a package |
-| `spock`, `snowflake`, `lolor`, `orioledb`, `pg_tde` | Reject extension operands that resolve to a kernel |
-| `pgedge -v 18`, `orioledb-server -v 18`, `ivorysql -v 18`, `babelfish -v 18`, `openhalo -v 18` | Allow the explicitly selected kernel package group |
+| `spock`, `snowflake`, `lolor`, `orioledb`, `pg_tde`, `aux_mysql` | Reject extension operands that resolve to a kernel |
+| `pgedge -v 18`, `orioledb-server -v 18`, `ivorysql -v 18`, `babelfish -v 18`, `openhalo -v 19`, `openhalo-19`, `openhalo19` | Allow the explicitly selected kernel package group |
 {.full-width}
 
 The numbered alias selects its own major: `pg18-server -v 17` still selects PostgreSQL 18.
