@@ -131,7 +131,9 @@ An explicit key reference makes preparation mandatory:
 
 If preparation of an explicit key fails, repository configuration stops. Implicit installation prepares only the file and repository reference; explicit EL `gpgkey` also imports the key into RPM. See the [design record](/design/automatic-pigsty-repo-key/) for the rationale.
 
-EL repositories retain DNF module filtering. Definitions with `module_hotfixes=1`, including Pigsty and PGDG, bypass module streams. PIG omits this key in EL7 configuration.
+EL repositories retain DNF module filtering. Definitions with `module_hotfixes=1` bypass module streams: Pigsty, PGDG, and the `nginx`, `percona`, `mysql`, and `redis` repositories, whose software AppStream also ships as modules. PIG omits this key in EL7 configuration.
+
+The `appstream` definition in the `node` module sets `excludepkgs=postgresql* libpq*`. The distribution's own PostgreSQL and libpq packages are therefore hidden; use the PGDG or Pigsty repositories for them.
 
 ## repo list {#repo-list}
 

@@ -125,7 +125,9 @@ Deb822 `.sources` 文件中的内嵌公钥不能复制到 PIG 的单行 `.list` 
 
 默认自动安装仅准备公钥文件和仓库引用。显式 EL `gpgkey` 才会额外导入 RPM 数据库。实现依据见 [设计记录](/zh/design/automatic-pigsty-repo-key/)。
 
-EL 仓库保留 DNF 的模块过滤规则。只有声明 `module_hotfixes=1` 的定义（如 Pigsty 与 PGDG）会绕过模块流过滤；生成 EL7 配置时会移除该键。
+EL 仓库保留 DNF 的模块过滤规则。只有声明 `module_hotfixes=1` 的定义会绕过模块流过滤：Pigsty、PGDG，以及 `nginx`、`percona`、`mysql`、`redis`（AppStream 同样以模块形式提供这些软件）；生成 EL7 配置时会移除该键。
+
+`node` 模块中的 `appstream` 定义带有 `excludepkgs=postgresql* libpq*`，因此发行版自带的 PostgreSQL 与 libpq 软件包会被隐藏，请改用 PGDG 或 Pigsty 仓库。
 
 ## repo list {#repo-list}
 
