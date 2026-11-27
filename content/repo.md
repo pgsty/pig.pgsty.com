@@ -1,338 +1,331 @@
 ---
 title: "pig repo"
-description: "Manage software repositories with pig repo"
+description: "Add the repositories that carry PostgreSQL and its extensions, or build an offline repository for hosts without internet access"
 weight: 110
 icon: fas fa-warehouse
 categories: [Reference]
 tags: [repo]
 ---
 
-`pig repo` manages Linux package repositories. Use it to add or remove APT/YUM/DNF sources, refresh indexes, and create or extract offline bundles. `repo create` also supports macOS through SOW.
+Before PIG can install anything, the host needs repositories that carry PostgreSQL and its
+extensions: PGDG for PostgreSQL and the common extensions, the Pigsty repository for the hundreds
+of extensions PGDG does not package, and the OS repositories for their dependencies. Writing these
+definitions by hand means picking the right URL for each OS release, architecture, and region.
 
-| Command | Description | Notes |
-|:---|:---|:---|
-| `repo list` | Print available repositories and modules | |
-| `repo info` | Show repository details | |
-| `repo status` | Show current repository status | |
-| `repo add` | Add repositories | Requires sudo or root |
-| `repo set` | Clear, overwrite, and update repositories | Requires sudo or root |
-| `repo rm` | Remove repositories | Requires sudo or root |
-| `repo update` | Update repository cache | Requires sudo or root |
-| `repo create` | Create local YUM/APT repository | Linux: sudo/root; macOS: current user |
-| `repo cache` | Create offline package from local repo | Requires sudo or root |
-| `repo boot` | Bootstrap repository from offline package | Requires sudo or root |
-| `repo reload` | Refresh repository catalog | |
-{.full-width .wide .expand}
+`pig repo` writes them for you from a built-in catalog, grouped into modules. It also builds
+offline repositories: download packages on a connected host, pack them, and unpack them on hosts
+that have no internet access.
 
-## Quick Start {#quick-start}
+## Quick start {#quick-start}
 
-On a host with working OS repositories, add the PostgreSQL repositories and refresh their indexes:
+On a host whose OS repositories already work, add PGDG and Pigsty and refresh the metadata:
 
 ```bash
-pig repo add pgsql -u
+pig repo add pgsql -u            # PGDG + Pigsty repositories, then refresh
+pig repo add pgsql -m -u         # the same, using the China mirrors
+pig repo status                  # what is configured on this host now
 ```
 
-To use the China-region mirrors, add `-m`:
+To let PIG own all repository definitions, for example on a fresh host or one with broken
+mirrors, replace them instead:
 
 ```bash
-pig repo add pgsql -m -u
+pig repo set                     # back up, write node+infra+pgsql, refresh
 ```
 
-To replace the host's repository configuration, use `set`. It backs up the existing definitions, adds `node`, `infra`, and `pgsql`, then refreshes the indexes:
-
-```bash
-pig repo set
-```
-
-Use `pig repo info pgsql` to inspect repository definitions. Use `pig repo status` to inspect the host's current configuration.
+Changing repositories needs root; PIG uses `sudo` when you are not root. Without `--region` or `-m`,
+PIG checks the network and picks the region itself.
 
 ## Modules {#modules}
 
-In pig, APT/YUM repositories are organized as **modules**: groups of repositories serving a specific purpose.
+A module is a named group of repositories that serve one purpose. You add and remove modules, not
+individual repositories.
 
-| Module | Description | Repository List |
-|:---:|:---|:---|
-| `all` | All core modules required to install PG | `node` + `infra` + `pgsql` |
-| `pgsql` | PGDG + Pigsty PG extensions | `pigsty-pgsql` + `pgdg` |
-| `pigsty` | Pigsty Infra + PGSQL repositories | pigsty-infra, pigsty-pgsql |
-| `pgdg` | PGDG official repositories | EL: pgdg-common, pgdg15-19 (`pgdg19` on EL9/10); APT: pgdg |
-| `node` | Linux system repositories | base, updates, extras, epel, baseos, appstream... |
-| `infra` | Infrastructure component repository | pigsty-infra |
-| `nginx` | Nginx repository | nginx |
-| `docker` | Docker repository | docker-ce |
-| `beta` | PostgreSQL 20 beta/testing repositories | EL9/10: pgdg20-beta; Debian 12/13 & Ubuntu 22/24/26: pgdg-beta |
-| `extra` | PGDG non-free and third-party extensions | pgdg-extras, timescaledb, citus |
-| `groonga` | PGroonga repository | groonga |
-| `percona` | Percona PG + PG_TDE | percona |
-| `llvm` | LLVM toolchain repository | llvm |
-| `kube` | Kubernetes repository | kubernetes |
-| `grafana` | Grafana repository | grafana |
-| `haproxy` | HAProxy repositories | haproxyd, haproxyu |
-| `redis` | Redis repository | redis |
-| `mongo` | MongoDB repository | mongo |
-| `mysql` | MySQL repository | mysql |
-| `click` | ClickHouse repository | clickhouse |
-| `gitlab` | GitLab repository | gitlab-ce, gitlab-ee |
+| Module | Contains | Use it when |
+|:---|:---|:---|
+| `pgsql` | PGDG and Pigsty PGSQL | The OS repositories already work and you need PostgreSQL and extensions |
+| `node` | OS repositories: BaseOS, AppStream, EPEL, ... on EL; main, updates, security on Debian/Ubuntu | You want PIG to manage the OS repositories as well |
+| `infra` | Pigsty Infra: monitoring and infrastructure tools, PIG itself, some PostgreSQL fork kernels | You run Pigsty or need those tools |
+| `all` | `node` + `infra` + `pgsql` | The default when `repo add` or `repo set` gets no module |
+| `pgdg` | PGDG only | You do not want the Pigsty extension repository |
+| `pigsty` | Pigsty Infra and PGSQL only | You do not want PGDG |
 {.full-width .wide .expand}
 
-PIG filters each module by the current operating system and architecture (for example, `el8` omits `pgdg19` from `pgdg`, `pgsql`, and `all`, and `el8`/`d11` leave `beta` empty because PGDG does not publish PG 20 testing packages there). Run `pig repo list` to see the available entries. When a module is empty on the current OS (such as `beta` on `el8` or `d11`), adding it writes no repository file and does not affect replacement rollback, while replacing all repositories with only empty modules (such as `pig repo set beta` on `el8`) fails closed before backing up existing definitions. All EL `pgdg*-nonfree` definitions set `skip_if_unavailable=1`.
+Optional modules add third-party repositories: `extra` (PGDG non-free, TimescaleDB, Citus),
+`beta` (PostgreSQL 20 beta packages), `percona` (Percona PostgreSQL with pg_tde), `groonga`
+(PGroonga), `llvm`, `nginx`, `docker`, `grafana`, `haproxy`, `redis`, `mongo`, `mysql`, `click`
+(ClickHouse), `kube`, and `gitlab`.
 
-If the host already has working OS repositories, add `pgsql` for PGDG and Pigsty extension packages. `infra` supplies infrastructure tools and some PostgreSQL fork packages. `all` combines `node`, `infra`, and `pgsql`. Both `repo add` and `repo set` select `all` when no module is given.
+Not every repository exists on every platform; for example, PGDG publishes no PostgreSQL 19
+packages for EL 8. PIG keeps only what applies to the host's OS release and architecture. Run
+`pig repo list` to see the result for your host.
 
-`repo add`, `repo set`, and `repo info` accept comma-separated names and surrounding whitespace.
-Explicit empty names, including an empty argument or `node,`, reject the whole request before
-repository operations. An empty argument is not equivalent to omitting the arguments.
-For `repo add` and `repo set`, module names may contain only ASCII letters, digits, underscores, and
-hyphens. An unsafe name such as `../escape` rejects the whole request before key installation or
-repository changes. A syntactically valid but unknown module retains the existing behavior:
-`repo add` adds valid modules and returns failure for unknown ones; `repo set` and
-`repo add --remove` reject the whole request.
+## Add or replace {#trust-and-configuration-ownership}
 
-## Repository Definitions {#repository-definitions}
+There are two ways to change repositories, and the choice decides who owns the files afterwards.
 
-The full repository definition bundled with Pigsty is in [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml).
+- `repo add` writes the files for the selected modules and leaves every other definition alone. Use
+  it to add PostgreSQL repositories to a host that someone else manages.
+- `repo set` moves all existing definitions to a backup directory, writes the selected modules, and
+  refreshes the metadata. If that fails, PIG restores the backup. Use it when PIG should own the
+  host's repository configuration. `repo add -r` does the same without the refresh.
 
-Create `~/.pig/repo.yml` to override the embedded catalog. Use the source file above as the format reference. `repo reload` updates this file, so save custom changes before a refresh.
+| Platform | Module files | Backup directory |
+|:---|:---|:---|
+| EL | `/etc/yum.repos.d/<module>.repo` | `/etc/yum.repos.d/backup/` |
+| Debian / Ubuntu | `/etc/apt/sources.list.d/<module>.list` | `/etc/apt/sources.list.d/backup/` |
+{.full-width}
 
-`--region` selects a regional URL from `baseurl`. If that region is absent, PIG uses `default`. `-m` selects `china`, including the Pigsty China mirror and other mirrors defined in the catalog.
+If Ansible or another tool manages these files, change the definitions in that tool instead; its
+next run overwrites what PIG wrote.
 
-### Trust and configuration ownership {#trust-and-configuration-ownership}
+On Debian and Ubuntu, every source for the same URI and suite must use the same trust options
+(`trusted`, `signed-by`), or APT refuses the whole source list. `repo add` therefore inherits the
+policy already in place, for example signature checking enabled by `pig sty boot`. If existing
+definitions already conflict, PIG stops before writing anything; reconcile them, or replace
+everything with `repo set`.
 
-`repo add` writes the selected module files and preserves other files. `repo set` and `repo add --remove` back up and replace the existing definitions. If Ansible or another tool manages these files, keep the definitions in that tool's configuration so its next run preserves your changes.
+## Inspect repositories {#inspect-repositories}
 
-On Debian/Ubuntu, definitions of the same APT URI and suite must agree on trust options,
-including `trusted` and `signed-by`. An ordinary additive operation inherits an existing source's
-policy instead of restoring permissive defaults after `sty boot`. Retained `.list` and `.sources`
-files are preserved. An explicit conflicting policy or inconsistent retained definitions cause
-failure before repository files are changed; reconcile them or intentionally use `repo set`.
-An inline key in a Deb822 `.sources` file cannot be duplicated into PIG's one-line `.list` format;
-keep that source in its existing file or configure a keyring path for replacement.
+### repo list {#repo-list}
 
-### Pigsty signing key {#repo-key}
-
-When a module includes `pigsty-infra` or `pigsty-pgsql`, PIG reuses the existing public-key file or installs its embedded key with mode `0644`:
-
-| Platform | Public-key path |
-|:---|:---|
-| EL | `/etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty` |
-| Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
-
-This step works offline. Selecting only other repositories, such as `pgdg` or `node`, does not prepare the Pigsty key.
-
-**Built-in repository definitions do not enforce package signatures by default**: EL uses `gpgcheck=0`; Debian/Ubuntu uses `trusted=yes`. Ordinary `repo add/set` preserves these settings. [`pig sty boot`](/sty/#sty-boot) enables Pigsty signature checks when key preparation succeeds. To require signatures, configure a trusted key and enable verification in the repository metadata.
-
-If implicit key installation fails, the command warns and continues. The selected Pigsty definitions use `trusted=yes`, or `gpgcheck=0` with `repo_gpgcheck=0`, and retain their default key reference. Structured results include the warning in `data.warnings`. APT may retain old indexes in this case; check the cache-update output.
-
-An explicit key reference makes preparation mandatory:
-
-- On Debian/Ubuntu, `signed-by` names existing regular keyring files by absolute path. Separate multiple paths with commas.
-- On EL, `gpgkey` contains paths or literal URLs, which PIG passes to `rpm --import`.
-- PIG can install an explicitly referenced default Pigsty key from its embedded copy.
-
-If preparation of an explicit key fails, repository configuration stops. Implicit installation prepares only the file and repository reference; explicit EL `gpgkey` also imports the key into RPM. See the [design record](/design/automatic-pigsty-repo-key/) for the rationale.
-
-EL repositories retain DNF module filtering. Definitions with `module_hotfixes=1` bypass module streams: Pigsty, PGDG, and the `nginx`, `percona`, `mysql`, and `redis` repositories, whose software AppStream also ships as modules. PIG omits this key in EL7 configuration.
-
-The `appstream` definition in the `node` module sets `excludepkgs=postgresql* libpq*`. The distribution's own PostgreSQL and libpq packages are therefore hidden; use the PGDG or Pigsty repositories for them.
-
-## repo list {#repo-list}
-
-`pig repo list` lists all repository modules available on the current system.
+List the modules and repositories available on this host's OS and architecture.
 
 ```bash
-pig repo list                # list repositories available on current system
-pig repo list all            # list all repositories without filtering
+pig repo list                    # filtered for this host
+pig repo list all                # the whole catalog, unfiltered
 ```
 
-## repo info {#repo-info}
+### repo info {#repo-info}
 
-Show detailed information for specific repositories or modules, including URLs, metadata, regional mirrors, and `.repo` / `.list` repository file content.
+Show the definition of modules or repositories: URLs for each region, metadata, and the exact
+`.repo` or `.list` content PIG would write.
 
 ```bash
-pig repo info pgdg               # show pgdg module information
-pig repo info pigsty pgdg        # show multiple modules
-pig repo info all                # show all modules
+pig repo info pgsql
+pig repo info pgdg pigsty
 ```
 
-## repo status {#repo-status}
+### repo status {#repo-status}
 
-Show current repository configuration on the system.
+Show the repository files currently configured on the host.
 
 ```bash
 pig repo status
 ```
 
-## repo add {#repo-add}
+## Change repositories {#change-repositories}
 
-Add repository configuration files to the system. Requires root/sudo privileges.
+### repo add {#repo-add}
+
+Add modules, keeping other definitions. With no module, `repo add` adds `all`.
 
 ```bash
-pig repo add pgdg                # add PGDG repository
-pig repo add pgdg pigsty         # add multiple repositories
-pig repo add all                 # add all required repositories (pgdg + pigsty + node)
-pig repo add pigsty -u           # add and update cache
-pig repo add all -r              # remove existing repos before adding
-pig repo add all -ru             # remove, add, and update (full reset)
-pig repo add pgdg --region=china # use China mirror
-pig repo add pgsql -m            # explicitly select the China-region mirrors
+pig repo add pgsql -u            # add a module and refresh metadata
+pig repo add pgdg pigsty         # several modules (comma-separated also works)
+pig repo add all extra -u        # core set + third-party extension repos
+pig repo add all -ru             # back up everything first, then add and refresh
+pig repo add pgsql --region europe
 ```
 
 | Option | Description |
 |:---|:---|
-| `-r, --remove` | Remove existing repositories before adding new ones |
-| `-u, --update` | Run package cache update after adding repositories |
-| `-m, --mirror` | Explicitly select the bundled `china` repository definitions |
-| `--region <region>` | Use regional mirror repositories (`default` / `china` / `europe`) |
+| `-u, --update` | Refresh package metadata afterwards |
+| `-r, --remove` | Back up and remove all existing definitions first |
+| `-m, --mirror` | Use the China mirrors; same as `--region china` |
+| `--region` | `default`, `china`, or `europe`; detected from the network when omitted |
 {.full-width}
 
-| Platform | Module Location |
-|:---:|:---|
-| EL | `/etc/yum.repos.d/<module>.repo` |
-| Debian | `/etc/apt/sources.list.d/<module>.list` |
+### repo set {#repo-set}
+
+Back up all existing definitions, write the selected modules, and refresh metadata. Equivalent to
+`repo add -ru`. Alias: `overwrite`.
+
+```bash
+pig repo set                     # node + infra + pgsql
+pig repo set node,pgsql          # OS, PGDG, and Pigsty extension repositories only
+pig repo set all docker -m       # add Docker, using China mirrors
+```
+
+`repo set` accepts `--region` and `-m` like `repo add`. On Debian and Ubuntu, the backup includes
+`/etc/apt/sources.list`.
+
+### repo rm {#repo-rm}
+
+Remove repository definitions.
+
+```bash
+pig repo rm                      # move every definition to the backup directory
+pig repo rm pgdg                 # delete the pgdg module's file
+pig repo rm node pigsty -u       # delete two modules and refresh metadata
+```
+
+With no arguments, `repo rm` moves every repository file to the backup directory, the same backup
+`repo set` makes. With module names, it deletes only those module files; `all` means the `node`,
+`infra`, and `pgsql` files, not every file on the host. Removing a module that is not configured
+succeeds.
+
+### repo update {#repo-update}
+
+Refresh package metadata: `dnf makecache` on EL (`yum makecache` on EL 7), `apt-get update` on
+Debian and Ubuntu.
+
+```bash
+pig repo update
+```
+
+## Repository definitions {#repository-definitions}
+
+PIG's built-in catalog is [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml).
+Each repository lists the OS releases and architectures it supports and a URL per region. `--region`
+selects a regional URL and falls back to `default` when a repository has none for that region.
+
+To change a definition, put your own catalog in `~/.pig/repo.yml`, using the file above as the
+format reference. PIG uses it instead of the built-in one.
+
+On EL, two settings affect which packages you get:
+
+- PGDG, Pigsty, and the `nginx`, `percona`, `mysql`, and `redis` repositories set
+  `module_hotfixes=1`, so DNF module streams in AppStream do not hide their packages.
+- The `appstream` repository in `node` excludes `postgresql*` and `libpq*`, so the distribution's
+  own PostgreSQL never competes with the PGDG packages.
+
+### repo reload {#repo-reload}
+
+Download the latest repository catalog from repo.pigsty.io, falling back to repo.pigsty.cc, into
+`~/.pig/repo.yml`.
+
+```bash
+pig repo reload
+```
+
+This overwrites `~/.pig/repo.yml`. Keep a copy of local changes before reloading, and delete the
+file to go back to the catalog built into your PIG version.
+
+## Signing keys {#repo-key}
+
+The built-in definitions do not enforce package signatures: EL definitions use `gpgcheck=0` and
+Debian/Ubuntu definitions use `trusted=yes`. `repo add` and `repo set` keep it that way, so a host
+can install packages before any key is set up.
+
+What PIG does prepare is the Pigsty public key. When the selected modules include a Pigsty
+repository, PIG installs its embedded copy of the key (or reuses an existing file), without network
+access:
+
+| Platform | Key file |
+|:---|:---|
+| EL | `/etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty` |
+| Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
 {.full-width}
 
-## repo set {#repo-set}
+To enforce signatures:
 
-Back up and remove existing repository definitions, write the selected modules, then refresh package metadata.
-This is equivalent to `repo add --remove --update` (alias `pig repo overwrite`). If you omit the modules, PIG uses `all`.
+- [`pig sty boot`](/sty/#sty-boot) turns on signature checking for the Pigsty repositories once
+  the key is in place: `gpgcheck=1` on EL, and no `trusted=yes` on Debian/Ubuntu. It is the only
+  PIG command that does so; `repo add` and `repo set` never enable checking themselves.
+- On EL, you can also set `gpgcheck: 1` together with `gpgkey` on a definition in
+  `~/.pig/repo.yml`. Your values override the defaults. On Debian/Ubuntu, PIG always adds
+  `trusted=yes` to definitions it writes, so a `signed-by` reference alone does not enforce
+  verification there.
+
+When a definition names a key explicitly, PIG must be able to prepare that key, or it stops
+without changing any repository.
+
+If PIG cannot install the default key, it prints a warning and continues with checking disabled
+for the Pigsty repositories. The [design record](/design/automatic-pigsty-repo-key/) has the full
+rules.
+
+## Offline repository {#offline-repository}
+
+For hosts without internet access, build a repository on a connected host with the same OS release
+and architecture, then carry it over as one archive:
 
 ```bash
-pig repo set                     # replace with default repositories
-pig repo set pgdg pigsty         # replace with selected repositories and update
-pig repo set all --region=china  # use China mirror
-pig repo set -m                  # explicitly select the China-region mirrors
+# On the connected build host
+pig repo add pgsql -u
+pig ext import pg18 pgsql-common postgis vector   # packages + deps into /www/pigsty
+pig repo create                                   # index it, mark it complete
+pig repo cache                                    # pack it into /var/tmp/pkg.tgz
 ```
 
-`repo set` supports the same `--region` and `-m|--mirror` options as `repo add`.
-
-## repo rm {#repo-rm}
-
-With truly no operands, move all repository definitions to the existing backup directory.
-Explicit module operands remove only those module files; `all` expands to `node`, `pgsql`, and
-`infra`, and does not mean every file. Empty strings, whitespace-only operands, empty comma
-items, and unsafe names fail before any repository or cache operation, even in a mixed list.
-`-u` updates the cache after either a successful full backup or module removal. Backup and
-restore behavior is unchanged.
-Removing an already absent module remains successful. The summary reports how many module files
-are now absent, without claiming that every request deleted an existing file. Custom module names
-remain supported within the repository directory.
-If a full backup finds no repository files, the summary reports that there is nothing to back up.
-Structured results retain the original operands in `requested_modules`, including `all` and comma-separated
-arguments; `removed_repos` lists the expanded modules and their individual outcomes.
+Copy `/var/tmp/pkg.tgz` to the target host, then:
 
 ```bash
-pig repo rm                      # remove all repositories
-pig repo rm pgdg                 # remove selected repository
-pig repo rm pgdg pigsty -u       # remove and update cache
+pig repo rm                      # optional: drop unreachable online repos
+pig repo boot                    # unpack to /www/pigsty, add local repo
+pig repo update
+pig install pg18 postgis vector
 ```
 
-| Platform | Backup Location |
-|:---:|:---|
-| EL | `/etc/yum.repos.d/backup/` |
-| Debian | `/etc/apt/sources.list.d/backup/` |
-{.full-width}
+To install Pigsty itself offline, [`pig sty boot`](/sty/#sty-boot) runs the target-host steps for
+you.
 
-## repo update {#repo-update}
+### repo create {#repo-create}
 
-Update package-manager cache to reflect repository changes.
+Index a directory of packages as a local repository. The default directory is `/www/pigsty` on
+Linux and the current directory on macOS.
 
 ```bash
-pig repo update                  # update package cache
+pig repo create                  # /www/pigsty
+pig repo create /srv/repo        # another directory
 ```
 
-| Platform | Equivalent Command |
-|:---:|:---|
-| EL | `dnf makecache` (`yum makecache` on EL7) |
-| Debian | `apt-get update` |
-{.full-width}
+PIG uses [`sow`](https://sow.pgsty.com/docs/reference/cli/create/) when it is on `PATH`. Otherwise
+it uses `createrepo_c` on EL or `dpkg-scanpackages` (from `dpkg-dev`) on Debian and Ubuntu. macOS
+requires `sow`.
 
-## repo create {#repo-create}
+Before indexing, PIG deletes packages Pigsty never uses: i386 DEBs and Patroni 3.0.4. Last, it
+writes `repo_complete`, a list of the remaining packages with their checksums. `repo cache` and
+`repo boot` treat a repository as complete only when this file exists. They do not verify the
+checksums; use the list to check the packages before you distribute a bundle.
 
-Create a local package repository for offline installation.
+### repo cache {#repo-cache}
 
-```bash
-pig repo create                  # Linux: /www/pigsty; macOS: current directory
-pig repo create /srv/repo        # create at custom location
-```
-
-The current implementation prefers [`sow`](https://sow.pgsty.com/docs/reference/cli/create/) when it is available in `PATH`. On Linux, the SOW backend runs the equivalent of the following with sudo for every target directory:
+Pack repositories under `/www` into an offline archive.
 
 ```bash
-sow create --pigsty --timeout 10m -- /absolute/repository/path
-```
-
-On macOS, install SOW first. It runs without `sudo`, and the default target is the current directory.
-
-On Linux, if SOW is absent, PIG uses `createrepo_c` on EL or `dpkg-scanpackages` from `dpkg-dev` on Debian/Ubuntu.
-If SOW runs and fails, PIG returns the error. The `10m` timeout limits the wait for SOW's directory lock.
-
-SOW's `--pigsty` mode:
-
-1. Scans only top-level regular `.rpm` and `.deb` files—no recursion and no symlink following.
-2. Removes DEB packages for `i386`, and RPM/DEB packages named `patroni` with upstream version `3.0.4`.
-3. Generates RPM/DEB metadata and writes `repo_complete` last. The marker contains SHA-256 hashes for remaining top-level packages, sorted by basename.
-
-Documentation packages such as `annobin-docs` are retained unless another cleanup rule applies; a filename containing `docs` is not a reason to delete a package.
-
-SOW preserves non-package files and directories. It stops if a package cannot be parsed or package coordinates conflict. The legacy backend uses different cleanup rules and records MD5 hashes in `repo_complete`. PIG checks that this file exists; it does not check its hashes. Use the list to verify package integrity before distributing an offline bundle.
-
-## repo cache {#repo-cache}
-
-Create a compressed tarball of repository contents for offline distribution.
-
-```bash
-pig repo cache                   # default: /www to /var/tmp/pkg.tgz
-pig repo cache -d /srv           # custom source directory
-pig repo cache pigsty docker     # include multiple top-level repositories
+pig repo cache                   # /www/pigsty into /var/tmp/pkg.tgz
+pig repo cache pigsty docker     # pigsty plus another repository under /www
+pig repo cache -d /srv -p /tmp/pkg.tgz
 ```
 
 | Option | Description |
 |:---|:---|
-| `-d, --dir` | Source directory, default `/www/` |
-| `-p, --path` | Output path, default `/var/tmp/pkg.tgz` |
+| `-d, --dir` | Directory that holds the repositories (default `/www/`) |
+| `-p, --path` | Archive to write (default `/var/tmp/pkg.tgz`) |
 {.full-width}
 
-An offline bundle must include `pigsty` and a regular `pigsty/repo_complete` marker. Missing
-requested repositories are skipped and reported separately from the repositories actually included.
-Symbolic links are rejected because the native boot extractor accepts only directories and regular
-files. A failed cache leaves an existing output package unchanged.
+The archive must contain `pigsty` with its `repo_complete` file, so name `pigsty` whenever you list
+repositories. Named repositories that do not exist are skipped and reported. Symbolic links are rejected. If packing fails, an
+existing archive at the output path is left unchanged.
 
-## repo boot {#repo-boot}
+### repo boot {#repo-boot}
 
-Extract and set up a local repository from an offline package.
+Unpack an offline archive and register it as the local repository.
 
 ```bash
-pig repo boot                    # default: /var/tmp/pkg.tgz to /www
-pig repo boot -p /mnt/pkg.tgz    # custom package path
-pig repo boot -d /srv            # custom target directory
+pig repo boot                    # /var/tmp/pkg.tgz into /www
+pig repo boot -p /mnt/pkg.tgz    # another archive
+pig repo boot -d /srv            # another target directory
 ```
 
 | Option | Description |
 |:---|:---|
-| `-p, --path` | Package path, default `/var/tmp/pkg.tgz` |
-| `-d, --dir` | Target directory, default `/www/` |
+| `-p, --path` | Archive to read (default `/var/tmp/pkg.tgz`, then `/tmp/pkg.tgz`) |
+| `-d, --dir` | Target directory (default `/www/`) |
 {.full-width}
 
-Without `--path`, PIG first looks for `/var/tmp/pkg.tgz` and falls back to `/tmp/pkg.tgz`
-only if the first path does not exist. An explicitly supplied path, including the default path,
-never falls back. `repo cache` writes to the new default and does not use this input fallback.
+PIG unpacks into a staging directory, moves the repositories into place, and writes a local
+repository definition pointing at `/www/pigsty`: `/etc/yum.repos.d/local.repo` on EL or
+`/etc/apt/sources.list.d/local.list` on Debian and Ubuntu. Run `pig repo update` afterwards.
 
-An automatically selected archive must be a regular non-symlink file owned by root or the invoking
-`SUDO_UID`, with no group or world write permission. An untrusted automatic archive is rejected
-before creating the target directory. Explicit `--path` selection does not use this ownership check.
+- If `/www/pigsty` already holds a complete repository, PIG keeps it and does not unpack the archive.
+  Move the old directory away to replace it.
+- If a target path already exists, PIG stops. After an interrupted run, move the leftovers away and
+  retry.
+- An archive picked up from a default path must be owned by root (or by you, under `sudo`) and not
+  writable by others; otherwise PIG refuses it. An archive passed with `-p` is not checked this way.
 
-The command extracts into a staging directory, checks target paths, then moves the repositories into place. It moves additional repositories first and `pigsty` last.
+## Design records {#design-records}
 
-- If a completed `pigsty/repo_complete` already exists at the target, PIG reuses that repository. It does not inspect the archive or import its additional repositories. Structured output sets `reused: true`.
-- A conflicting target path stops extraction. After an interrupted run, inspect and move any conflicting directories before retrying.
-- The archive must contain a regular `pigsty/repo_complete` file. PIG checks its presence, not its contents.
-
-## repo reload {#repo-reload}
-
-Download the latest repository catalog from the Pigsty repository sites.
-
-```bash
-pig repo reload                  # refresh repository catalog
-```
-
-The updated file is placed in `~/.pig/repo.yml`.
+- [Install the Pigsty Repository Key Automatically](/design/automatic-pigsty-repo-key/)

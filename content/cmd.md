@@ -1,286 +1,343 @@
 ---
 title: "pig"
-description: "pig CLI command reference overview"
+description: "Command map, global options, and the conventions every pig command shares: database user, plans and confirmation, and output for scripts and agents"
 weight: 100
 icon: fas fa-terminal
 categories: [Reference]
 tags: [cli]
 ---
 
-`pig` manages PostgreSQL packages, local database services, and Pigsty deployments. Choose a command below for your task. Use `pig COMMAND --help` to see the options supported by your installed program.
+`pig` has three groups of commands: package management, PostgreSQL operations on the local host,
+and Pigsty administration. This page maps them, then describes the rules they all follow: which
+user runs PostgreSQL tools, how dangerous operations are previewed and confirmed, and how scripts
+and agents read results. Commands without a page of their own, such as `pig install` and
+`pig context`, are documented here too.
 
-- [**pig repo**](/repo/): manage software repositories
-- [**pig ext**](/ext/): manage PostgreSQL extensions
-- [**pig build**](/build/): build extensions from source
-- **pig install**: install packages with the native package manager and translate PostgreSQL aliases
-- [**pig sty**](/sty/): manage Pigsty installation and Grafana dashboards
-- [**pig inventory**](/inventory/): inspect, edit, validate, and exchange the Pigsty inventory
-- [**pig do**](/do/): run Pigsty administration playbook tasks
-- [**pig pe**](/pe/): access pg_exporter metrics and configuration
-- [**pig pg**](/pg/): manage local PostgreSQL servers
-- [**pig pt**](/pt/): run patronictl transparently with service and config helpers
-- [**pig pb**](/pb/): manage pgBackRest backup and restore
-- [**pig pitr**](/pitr/): run the full PITR workflow
-- **pig context**: output an environment context snapshot for humans and agents
-- **pig license**: issue and verify Pigsty licenses
-- **pig status / update / version**: inspect environment status, upgrade pig, and print version information
+`pig help COMMAND` and `pig COMMAND --help` show the options of the binary you have installed.
+
+## Commands {#commands}
+
+| Group | Command | Use it to |
+|:---|:---|:---|
+| Packages | [`pig repo`](/repo/) | Add the PGDG and Pigsty repositories, or build an offline repository |
+| | [`pig ext`](/ext/) | Search the extension catalog; install, update, and remove extension packages |
+| | [`pig install`](#pig-install) | Install packages by alias (`pg18`, `vector`) or by native name |
+| | [`pig build`](/build/) | Build extension RPM/DEB packages from source |
+| PostgreSQL host | [`pig pg`](/pg/) | Initialize, start, stop, connect to, and maintain a local instance |
+| | [`pig pt`](/pt/) | Run patronictl for a Patroni cluster, plus local service and log helpers |
+| | [`pig pb`](/pb/) | Create, inspect, and expire pgBackRest backups |
+| | [`pig pitr`](/pitr/) | Restore an instance to a point in time, stopping and starting services for you |
+| | [`pig pe`](/pe/) | Read pg_exporter metrics and reload its configuration |
+| Pigsty | [`pig sty`](/sty/) | Install Pigsty, generate its configuration, deploy, manage Grafana dashboards |
+| | [`pig inventory`](/inventory/) | View, edit, and validate the Pigsty inventory without breaking it |
+| | [`pig do`](/do/) | Run Pigsty administration playbooks: add clusters, databases, users |
+| Helpers | [`pig status`](#helper-commands) | Show the OS, PostgreSQL installations, and repository reachability |
+| | [`pig context`](#pig-context) | Print a one-shot snapshot of the host for troubleshooting or an agent |
+| | [`pig update`](#helper-commands), [`pig version`](#helper-commands) | Upgrade pig; print its version |
+{.full-width .wide .expand}
 
 ## Global options {#global-options}
 
 | Option | Purpose |
 |:---|:---|
-| `-h, --help` | Show help |
-| `-H, --home PATH` | Select the Pigsty installation directory |
-| `-i, --inventory PATH` | Select the inventory |
-| `-o, --output FORMAT` | Output format: `text` (default), `json`, `yaml`, or `json-pretty` |
-| `--debug` | Enable debug logging |
-| `--log-level LEVEL` | Log level: `debug`, `info` (default), `warn`, `error`, `fatal`, or `panic` |
-| `--log-path PATH` | Write logs to a file; the default is the terminal |
+| `-o, --output FORMAT` | `text` (default), `json`, `yaml`, or `json-pretty`; see [scripts and agents](#automation) |
+| `-H, --home PATH` | Pigsty installation directory, used by `sty`, `inventory`, and `do` |
+| `-i, --inventory PATH` | Pigsty inventory file; see [source selection](/inventory/#source-selection) |
+| `--log-level LEVEL` | `debug`, `info` (default), `warn`, `error`, `fatal`, or `panic` |
+| `--log-path PATH` | Write logs to a file instead of the terminal |
+| `--debug` | Shorthand for debug logging |
+| `-h, --help` | Show help; with `-o json`, print a machine-readable command tree |
+{.full-width}
 
-PIG-owned results support structured output. Raw-content commands such as `inventory show` and passthrough commands such as `pt list` retain their native output. See the command reference for details.
+## Running as the database user {#run-as-dbsu}
 
-`-ojson`, `-o=json`, `-o json`, and `--output=json` select the same format, including on
-argument-validation failures. Flags after a native `--` forwarding boundary are operands for
-the downstream command and do not select PIG's output format.
+PostgreSQL tools must run as the operating-system user that owns the data directory, the
+database superuser or *dbsu*. `pig pg`, `pig pb`, `pig pitr`, and `pig pt` make the switch for
+you, so you can run them from your own account or from root:
 
-Structured results keep diagnostics and wrapped-tool chatter on stderr. JSON/YAML output and
-`PIG_NON_INTERACTIVE=1` disable prompt input in PIG-owned command adapters and use `sudo -n`;
-they do not supply destructive-operation confirmation. Pass `--yes` where required.
-Documented data input, such as `pig pg psql -f -`, remains available. Native Patronictl
-forwarding retains its own interaction and output contract and rejects PIG structured-output modes.
+- The dbsu is `--dbsu NAME` if given, then `$PIG_DBSU`, then `postgres`.
+- If you already are that user, the tool runs directly. From root, PIG uses `su`; from any other
+  account, `sudo -H -u postgres`, which needs matching sudo rights.
+- Relative paths you pass, such as `-D ./data` or `-f script.sql`, are resolved from your current
+  directory before the switch.
+- Service commands (`pig pg svc`, `pig pt svc`) and package commands need root or sudo.
 
-```bash
-pig repo list
-pig ext list vector -o json
-pig help inventory edit
-```
+## Plans and confirmation {#plan-and-confirm}
 
-## pig repo {#pig-repo}
-
-Manage APT/YUM repositories for PostgreSQL packages. See [`pig repo`](/repo/) for details.
+Commands that can lose data or interrupt service, such as `pig pitr`, `pig pb restore`,
+`pig pg init --force`, and `pig pg promote`, follow one pattern:
 
 ```bash
-pig repo list                    # list available repositories
-pig repo info   pgdg             # show repository details
-pig repo status                  # check current repository status
-pig repo add    pgdg pigsty -u   # add repositories
-pig repo rm     old-repo         # remove repository
-pig repo update                  # update package cache
-pig repo create /www/pigsty      # create local repository
-pig repo cache                   # create offline package
-pig repo boot                    # bootstrap from offline package
+pig pitr -t "2026-11-27 09:30:00+08" --plan  # show the plan only
+pig pitr -t "2026-11-27 09:30:00+08"         # show it, then ask y/N
+pig pitr -t "2026-11-27 09:30:00+08" --yes   # no prompt (scripts)
 ```
 
-## pig ext {#pig-ext}
+- `--plan` checks preconditions and prints the actions, affected resources, and risks without
+  executing anything. The plan describes the same command that would run.
+- In a terminal, PIG prints a warning and waits for `y` or `yes`. Anything else, or a closed
+  stdin as under cron, cancels the operation.
+- With `-o json` or `-o yaml`, PIG never prompts. Without `--yes`, the command stops before
+  changing anything and exits with status `7`; the result's `next_actions` holds the exact
+  command to rerun with `--yes`.
 
-Manage PostgreSQL extensions and kernel packages. See [`pig ext`](/ext/) for details.
+Each command page marks which subcommands require confirmation.
+
+## Scripts and agents {#automation}
+
+### Structured output {#structured-output}
+
+With `-o json` or `-o yaml`, a command prints exactly one result object on stdout. Progress,
+warnings, and output from wrapped tools go to stderr, so stdout can go straight into `jq`:
 
 ```bash
-pig ext list    duck             # search extensions
-pig ext info    pg_duckdb        # extension details
-pig ext status                   # show installed extensions
-pig ext add     pg_duckdb -y     # install extension
-pig ext rm      old_extension    # remove extension
-pig ext update  pg_duckdb        # update the named extension package
-pig ext scan                     # scan installed extensions
-pig ext import  pg_duckdb        # download for offline use
-pig ext link    17               # link PG version into PATH
-pig ext reload                   # refresh extension catalog
+pig ext info vector -o json | jq '.data'
 ```
 
-## pig build {#pig-build}
+```json
+{
+  "api": 1,
+  "success": true,
+  "code": 0,
+  "message": "...",
+  "data": {},
+  "next_actions": [{"command": "...", "reason": "...", "required": false}]
+}
+```
 
-Build PostgreSQL extensions from source. See [`pig build`](/build/) for details.
+`data` is specific to each command. `detail` explains a failure. `next_actions` lists follow-up
+commands, such as verification steps after a restore.
+
+Structured mode is also non-interactive: PIG asks no questions and calls `sudo -n`, which fails
+instead of waiting for a password. Set `PIG_NON_INTERACTIVE=1` to get the same sudo behavior in
+text mode.
+
+A few commands keep their native output, because PIG does not own it:
+
+- patronictl commands forwarded by `pig pt` (use their own `--format json`);
+- `pig inventory show`, which prints the inventory YAML verbatim, secrets included;
+- following logs (`log tail`, `log -f`). Log snapshots such as `pig pg log -o json` print JSON Lines.
+
+### Exit status {#exit-status}
+
+| Exit | Meaning | Typical response |
+|:---|:---|:---|
+| `0` | Success | |
+| `1` | Operation failed | Read `detail` and the tool's log |
+| `2` | Invalid arguments | Fix the command; do not retry it unchanged |
+| `3` | Permission denied | Run with root or sudo, or as the right user |
+| `4` | Missing dependency | Install the required tool or package |
+| `5` | Network error | Check connectivity or switch mirrors |
+| `6` | Resource not found | Check the name, path, or backup label |
+| `7` | Confirmation required | Review the plan, then rerun with `--yes` |
+| `8` | Configuration error | Fix the configuration file |
+| `9` | Wrong state | For example, the instance is running when it must be stopped |
+{.full-width}
+
+The result's `code` is a six-digit status code. Its middle two digits are the category above.
+
+### Discover commands {#discover-commands}
+
+`pig -o json --help` prints the whole command tree, and `pig COMMAND -o json --help` one command,
+with its flags, examples, and a schema of its side effects:
 
 ```bash
-# Environment setup
-pig build spec                   # initialize build specs
-pig build repo                   # configure repositories
-pig build repo --beta            # configure repositories and add PostgreSQL 20 beta repo
-pig build tool                   # install build tools
-pig build tool --beta            # install build tools plus PG20 beta build packages
-pig build rust -y                # force reinstall Rust (default does not reinstall)
-pig build rust -m                # use China mirror mode and write Cargo mirror config
-pig build pgrx                   # install PGRX framework
-pig build pgrx -b                # include PostgreSQL 20 beta pg_config during auto-detection
-pig build proxy                  # install or verify Xray
-pig build proxy client --from ./client.uri
-pig build proxy server --host proxy.example.com --target www.sraoss.co.jp:443 --export ./client.uri
-
-# Build extensions
-pig build pkg citus              # complete build pipeline = get + dep + ext
-pig build get citus              # download source
-pig build dep citus              # install dependencies
-pig build ext citus              # build package
+pig pitr -o json --help | jq '.schema'
 ```
+
+```json
+{"name": "pig pitr", "type": "action", "risk": "critical", "confirm": "required", "os_user": "root", "idempotent": false}
+```
+
+| Field | Values |
+|:---|:---|
+| `type` | `query` reads state; `action` changes it |
+| `risk` | `safe`, `low`, `medium`, `high`, or `critical` (may lose data) |
+| `confirm` | `none`, `recommended`, or `required` (needs `--yes` in structured mode) |
+| `os_user` | `current`, `root`, or `dbsu` |
+| `idempotent` | Whether running the command twice is safe |
+{.full-width}
+
+An agent can read the tree once, use `query` commands freely, and run `--plan` before any command
+whose `confirm` is not `none`.
 
 ## pig install {#pig-install}
 
-Install packages through the system's native package manager and translate PostgreSQL kernel, extension, and Pigsty bundle aliases (such as `node` and `infra`, including `kes` and `openbao`) into package names. Use `-n/--no-translation` when you need to pass raw system package names directly.
+Install packages with the system package manager, translating PostgreSQL aliases on the way.
+`pig install` accepts the same extension names and package-group aliases as
+[`pig ext add`](/ext/#ext-add) and passes any other name to `dnf` or `apt-get` unchanged, so one
+command can mix PostgreSQL and ordinary packages:
 
 ```bash
-pig install pg_duckdb            # install extension and translate package name
-pig install pg18                 # install PostgreSQL 18 kernel package group
-pig install nginx htop vim       # install multiple system packages
-pig install unknown-package -n   # disable translation and use raw package name
-pig install pg18 --plan          # preview installation plan
-pig install vector -y         # auto-confirm installation
+pig install pg18 vector nginx  # PostgreSQL 18, pgvector for PG 18, and nginx
+pig install pg_duckdb -v 17    # translate for PostgreSQL 17
+pig install pg18 --plan        # print the translated package names, install nothing
+pig install vector=VERSION -y  # a version available in the repository; no prompt
+pig install postgresql18 -n    # -n: no translation, use the name as is
 ```
 
-## pig sty {#pig-sty}
+| Option | Description |
+|:---|:---|
+| `-v, --version` | PostgreSQL major version for translation; default is the detected installation |
+| `-p, --path` | Select a PostgreSQL installation by its `pg_config` path |
+| `-n, --no-translation` | Pass names to the package manager unchanged |
+| `--plan` | Print the package-manager command without running it |
+| `-y, --yes` | Answer yes to the package manager |
+{.full-width}
 
-Install the Pigsty distribution. See [`pig sty`](/sty/) for details.
-
-```bash
-pig sty init                     # install Pigsty to ~/pigsty
-pig sty boot                     # install Ansible prerequisites
-pig sty conf -g                  # generate configuration with random passwords
-pig sty deploy                   # run deployment playbook
-pig sty list                     # list available Pigsty releases
-pig sty get {{< param pigsty_version >}}                # download the embedded Pigsty release
-pig sty grafana list             # manage Grafana dashboards (info/list/boot/load/init/dump/clean/lang/style)
-```
-
-## pig inventory {#pig-inventory}
-
-Inspect, edit, validate, check, and exchange the Pigsty inventory (`pigsty.yml`) with the
-CMDB. Root-level command group with alias `inv`; see [`pig inventory`](/inventory/)
-for details.
-
-```bash
-pig inventory status             # inspect the active inventory source
-pig inventory list               # list inventory topology and value kinds
-pig inventory show               # show verbatim inventory YAML (may contain secrets)
-pig inventory edit               # edit the inventory (or one fragment) in $EDITOR
-pig inventory validate           # validate one complete static Pigsty inventory
-pig inventory check              # check inventory and local controller readiness
-pig inventory diff other.yml     # compare declarations without emitting values
-pig inventory cmdb check         # check the PostgreSQL CMDB (experimental)
-```
-
-## pig do {#pig-do}
-
-Run Pigsty administration tasks through the corresponding Ansible playbooks. See
-[`pig do`](/do/) for the command reference.
-
-```bash
-pig do pgsql-add  <cls> [ip...]       # add cluster or instances
-pig do pgsql-rm   <cls> [ip...]       # remove cluster or instances
-pig do pgsql-db   <cls> <dbname>      # create or update database
-pig do pgsql-user <cls> <username>    # create or update user
-pig do pgsql-ext  <cls> [ext...]      # install extensions
-pig do node-pkg   <sel> [pkg...]      # install node packages
-```
-
-## pig pe {#pig-pe}
-
-Access PostgreSQL monitoring metrics exposed by pg_exporter. The default endpoint is
-`127.0.0.1:9630`; see [`pig pe`](/pe/) for endpoint and operation details.
-
-```bash
-pig pe list                    # list available metric types
-pig pe get                     # get all pg_ prefixed metrics
-pig pe stat                    # show exporter statistics
-pig pe reload                  # reload pg_exporter configuration
-pig pe --host 127.0.0.1 -p 9630 get
-```
-
-## pig license {#license}
-
-`pig license issue <name>` delivers the newly issued license to its caller. Text output includes
-the token; JSON/YAML preserve it in `data.captured_output`. Successful issuance is an explicit
-credential-delivery operation, so that result must be stored as a credential. The signing key is
-never included in arguments, parameters, or diagnostics returned in the result. Raw key-loading
-errors are replaced with fixed messages. Parameter errors and safe signing-key failure reasons
-remain available in text, JSON, and YAML. `license status` and `license verify` do not reveal tokens.
+Pigsty module aliases such as `node` and `infra` expand to the package lists Pigsty installs on
+those hosts.
 
 ## pig context {#pig-context}
 
-Output an environment context snapshot covering host, PostgreSQL, Patroni, pgBackRest, and installed extensions. This command is useful for troubleshooting and for automation scripts that need a quick view of the current node.
+Print a snapshot of the host in one call: OS and kernel, PostgreSQL instances with version, port,
+and role, the Patroni cluster, pgBackRest backups, and installed extensions. Modules that are not
+present are skipped. Run it first when you, or an agent, start working on an unfamiliar node.
 
 ```bash
-pig context                      # text output
-pig context -o json              # JSON output
-pig context -m postgres          # only output PostgreSQL module (host included by default)
-pig context -m postgres,!host    # exclude host module
+pig context                      # text summary
+pig context -o json              # one JSON object for an agent
+pig context -m postgres,patroni  # only these modules (host is included by default)
+pig context -m postgres,!host    # exclude a module with !
 ```
 
-## pig pg {#pig-pg}
+Modules: `host`, `postgres`, `patroni`, `pgbackrest`, `extensions`.
 
-Manage the local PostgreSQL server. See [`pig pg`](/pg/) for details.
+## pig license {#license}
+
+Manage Pigsty commercial licenses. `status` and `verify` check an installed or supplied license;
+`add` writes one into the Pigsty configuration. `issue` signs a new license with the issuer's
+signing key. Its output, in every format, is the license token itself: store it as a credential.
 
 ```bash
-pig pg init                      # initialize data directory
-pig pg start                     # start PostgreSQL
-pig pg stop                      # stop PostgreSQL
-pig pg status                    # check status
-pig pg psql mydb                 # connect to database
-pig pg ps                        # show current connections
-pig pg vacuum mydb               # vacuum database
-pig pg tune -p olap              # generate tuned parameters
-pig pg fork dev                  # create a local one-off physical fork
-pig pg fork list                 # list local forks
-pig pg log tail                  # tail logs in real time
+pig license status
+pig license verify ./license.jwt
 ```
 
-## pig pt {#pig-pt}
-
-Run `patronictl` transparently to manage Patroni HA clusters. See [`pig pt`](/pt/) for details.
+## Helper commands {#helper-commands}
 
 ```bash
-pig pt list pg-meta              # list cluster members (native passthrough)
-pig pt show-config pg-meta       # show cluster dynamic config (native passthrough)
-pig pt set ttl=60                # local sugar: update Patroni/PG settings
-pig pt restart pg-test --pending # apply pending restarts (native passthrough)
-pig pt status                    # local: combined service and cluster status
-pig pt log -f                    # local: tail logs in real time
+pig status            # OS, arch, PostgreSQL installs, repo reachability
+pig version           # pig version and build information
+pig update            # upgrade via the system package manager
+pig update -v {{< param version >}}  # install a specific version
+pig update -m         # download from the pigsty.cc mirror
 ```
 
-## pig pb {#pig-pb}
+`pig update` works on Linux hosts where pig was installed as an RPM or DEB. For a release archive
+or macOS, replace the binary as described in [Installation](/install/#update).
 
-Manage pgBackRest backup and restore. See [`pig pb`](/pb/) for details.
+## Configuration files {#configuration-files}
+
+PIG keeps its state in `~/.pig/`:
+
+| File | Content |
+|:---|:---|
+| `config.yml` | Optional defaults such as `inventory` and `home`; `PIGSTY_INVENTORY` and `PIGSTY_HOME` override them |
+| `extension.csv` | Extension catalog downloaded by `pig ext reload`; used instead of the embedded copy |
+| `repo.yml` | Repository catalog downloaded by `pig repo reload`; used instead of the embedded copy |
+{.full-width}
+
+A syntax error in `config.yml` stops every command that reads configuration. Fix or remove the file.
+
+## Cheat sheet {#cheat-sheet}
+
+The most common commands of each family. Follow the links for details.
+
+### pig repo {#pig-repo}
 
 ```bash
-pig pb info                      # show backup information
-pig pb ls                        # list all backups
-pig pb backup                    # create backup
-pig pb backup full               # full backup
-pig pb restore -d                # restore to latest
-pig pb restore -t "2025-01-01"   # restore to a specific time
-pig pb log tail                  # tail logs in real time
+pig repo add pgsql -u  # add PGDG + Pigsty PostgreSQL repositories, refresh cache
+pig repo set           # back up and replace all repositories with node+infra+pgsql
+pig repo list          # modules available on this OS
 ```
 
-## pig pitr {#pig-pitr}
-
-Run orchestrated point-in-time recovery (PITR). See [`pig pitr`](/pitr/) for details.
+### pig ext {#pig-ext}
 
 ```bash
-pig pitr -d                      # recover to latest data
-pig pitr -t "2025-01-01 12:00:00+08"  # recover to a specific time
-pig pitr -I                      # recover to backup consistency point
-pig pitr -d --plan               # show execution plan without running
-pig pitr -d -y                   # skip confirmation for automation
+pig ext list duck            # search the catalog
+pig ext info pg_duckdb       # setup requirements: preload, dependencies
+pig ext avail pg_duckdb      # which OS / arch / PG combinations have packages
+pig ext add pg_duckdb -v 18  # install the package for PostgreSQL 18
+pig ext status               # extensions installed for the detected PostgreSQL
 ```
 
-## Helper Commands {#helper-commands}
+### pig build {#pig-build}
 
 ```bash
-pig status                       # show current environment status
-pig status -o json               # structured status output
-pig update                       # upgrade pig itself to the latest version
-pig update -m                    # upgrade using the pigsty.cc mirror
-pig update -v X.Y.Z              # upgrade to a version published by the configured repository
-pig version                      # show pig version information
-pig version -o json              # structured version output
+pig build tool               # install compilers and PostgreSQL development packages
+pig build spec               # fetch build recipes
+pig build pkg citus --pg 18  # fetch source, install deps, build package
 ```
 
-`pig update` uses the native package manager on supported Linux distributions. On macOS,
-download the new archive and replace the executable as described in [Installation](/install/).
+### pig pg {#pig-pg}
 
-If `~/.pig/config.yml` has a syntax error, fix it before running commands that read configuration, such as `pig status`. `pig version` and the `pig pe` HTTP commands remain available because they do not read this file.
+```bash
+pig pg status            # state of the instance in /pg/data
+pig pg psql mydb         # connect as the database superuser
+pig pg restart           # restart with pg_ctl
+pig pg fork dev --start  # copy the instance for testing and start it on a free port
+```
+
+### pig pt {#pig-pt}
+
+```bash
+pig pt list pg-meta             # cluster members (native patronictl)
+pig pt switchover pg-meta       # planned switchover (native patronictl)
+pig pt set max_connections=200  # change a parameter through Patroni
+```
+
+### pig pb {#pig-pb}
+
+```bash
+pig pb info           # backups and WAL archive range
+pig pb backup full    # take a full backup
+pig pb expire --plan  # preview retention cleanup
+```
+
+### pig pitr {#pig-pitr}
+
+```bash
+pig pitr -t "2026-11-27 09:30:00+08" --plan  # preview a point-in-time restore
+pig pitr -d                                  # restore to the latest available WAL
+```
+
+### pig pe {#pig-pe}
+
+```bash
+pig pe get     # pg_* metrics from the local exporter
+pig pe reload  # reload exporter configuration
+```
+
+### pig sty {#pig-sty}
+
+```bash
+pig sty init     # download Pigsty to ~/pigsty
+pig sty boot     # install Ansible and prepare the controller
+pig sty conf -g  # generate pigsty.yml with random passwords
+pig sty deploy   # run the deployment playbook
+```
+
+### pig inventory {#pig-inventory}
+
+```bash
+pig inventory list          # topology and value types, no secrets
+pig inventory edit pg-meta  # edit one cluster in $EDITOR, keep the rest intact
+pig inventory validate      # check the whole file before deploying
+```
+
+### pig do {#pig-do}
+
+```bash
+pig do pgsql-add pg-test              # create the cluster declared in the inventory
+pig do pgsql-db pg-meta app           # create or update a declared database
+pig do pgsql-user pg-meta dbuser_app  # create or update a declared user
+```
 
 ## Design records {#design-records}
 
-- [From Human-Friendly to Agent-Native](/design/agent-native-cli/)
+- [From Human-Friendly to Agent-Native](/design/agent-native-cli/): why results, plans, and
+  context snapshots look the way they do.
+- [PIG's Operations CLI Safety Contract](/design/ops-cli-safety/): the confirmation and planning
+  rules for dangerous operations.
 - [Why PIG Keeps the Cobra Command Layer Flat](/design/flat-cobra-command-layer/)
-- [PIG's Operations CLI Safety Contract](/design/ops-cli-safety/)

@@ -1,239 +1,240 @@
 ---
 title: "pig patroni"
-description: "Run patronictl transparently, with Pigsty service, config, and log helpers"
+description: "Run patronictl unchanged on a Pigsty node, plus helpers for parameter changes and the local Patroni service"
 weight: 170
 icon: fas fa-infinity
 categories: [Reference]
 tags: [patroni]
 ---
 
-`pig patroni` (alias `pig pt`) runs the installed `patronictl` command.
-Use it to inspect cluster members, change cluster configuration, and switch the primary.
-PIG selects the configuration file and provides local service, status, and log commands.
-Other commands use patronictl's arguments, prompts, output, and exit codes.
+`pig patroni` (alias `pig pt`) is a thin front end for `patronictl`. Every patronictl command, such
+as `list`, `switchover`, `edit-config`, or `restart`, passes through with its arguments, prompts,
+output, and exit codes unchanged, so the
+[patronictl documentation](https://patroni.readthedocs.io/en/latest/patronictl.html) applies as
+written. PIG adds only what patronictl leaves to you on a node: finding the configuration file,
+running as the database user, a `pt set` shortcut for changing parameters, and commands for the local
+Patroni service, status, and logs.
 
-Install Patroni and configure access to its cluster before running cluster operations.
-Use `pig pt COMMAND --help` for native command help, or `pig pt -- --help` for patronictl root help.
-Running `pig pt` alone shows PIG's help.
+Use `pig pt` for cluster operations on a Patroni-managed node. To control a standalone PostgreSQL
+instance directly, use [`pig pg`](/pg/).
+
+## Common tasks {#quick-start}
+
+On a node where Patroni is installed and configured, replace `pg-meta` with your cluster name:
+
+```bash
+pig pt list pg-meta                    # members, roles, timelines, and lag
+pig pt show-config pg-meta             # cluster dynamic configuration
+pig pt set max_connections=500 --plan  # preview a parameter change
+pig pt set max_connections=500         # apply; patronictl shows a diff, asks
+pig pt switchover pg-meta              # planned switchover; prompts for details
+pig pt status                          # local service, process, and cluster view
+pig pt log -f                          # follow the local Patroni log
+```
+
+Native help comes from patronictl: `pig pt list --help` for one command, `pig pt -- --help` for its
+root help. `pig pt` alone shows PIG's help.
 
 ## Command Overview {#command-overview}
 
-**Forwarded commands** (native `patronictl`):
+Forwarded to `patronictl`:
 
-| Example                                        | Description                                       |
-|:-----------------------------------------------|:--------------------------------------------------|
-| `pig pt list [CLUSTER]`                        | List cluster members (native output, `--format json`) |
-| `pig pt restart CLUSTER [MEMBER]`              | Restart PostgreSQL of a cluster / member (native prompt) |
-| `pig pt reload CLUSTER`                        | Reload PostgreSQL configuration                   |
-| `pig pt reinit CLUSTER MEMBER`                 | Reinitialize a member (resync from primary)       |
-| `pig pt switchover CLUSTER [--candidate X]`    | Planned switchover                                |
-| `pig pt failover CLUSTER --candidate MEMBER`   | Manual failover (cluster name comes first) |
-| `pig pt pause CLUSTER` / `pig pt resume CLUSTER`                | Enter / leave maintenance mode                    |
-| `pig pt show-config CLUSTER` / `pig pt edit-config CLUSTER`             | Show / edit cluster dynamic configuration         |
-| `pig pt query -c 'select 1'`                   | Native query (`-c` here is query's own SQL option) |
+| Example | Description |
+|:---|:---|
+| `pig pt list [CLUSTER]` | List cluster members; add `--format json` for JSON |
+| `pig pt restart CLUSTER [MEMBER]` | Restart PostgreSQL on the cluster or one member |
+| `pig pt reload CLUSTER` | Reload PostgreSQL configuration |
+| `pig pt reinit CLUSTER MEMBER` | Rebuild a member from the primary |
+| `pig pt switchover CLUSTER [--candidate X]` | Planned switchover |
+| `pig pt failover CLUSTER --candidate MEMBER` | Manual failover |
+| `pig pt pause CLUSTER` / `pig pt resume CLUSTER` | Enter or leave maintenance mode |
+| `pig pt show-config CLUSTER` / `pig pt edit-config CLUSTER` | Show or edit the dynamic configuration |
+| `pig pt query -c 'select 1'` | Run a query; here `-c` is the query's own SQL option |
 {.full-width}
 
-Put the cluster name before member names. These commands use the installed
-[patronictl interface](https://patroni.readthedocs.io/en/latest/patronictl.html).
+The cluster name comes before member names, as in patronictl.
 
-**Local commands** (implemented by PIG):
+Implemented by PIG:
 
-| Command      | Alias | Description                                          |
-|:-------------|:------|:-----------------------------------------------------|
-| `pt set`     |       | Update PostgreSQL params or scalar Patroni settings  |
-| `pt status`  | `st`  | Combined status: systemd + processes + cluster       |
-| `pt service` | `svc` | Manage the local patroni systemd service             |
-| `pt start`   | `up`  | Shortcut for `pt svc start`                   |
-| `pt stop`    | `dn`  | Shortcut for `pt svc stop`                    |
-| `pt log`     | `l`   | View local Patroni logs (show / tail / grep)         |
+| Command | Alias | Description |
+|:---|:---|:---|
+| `pt set` | | Change PostgreSQL parameters or scalar Patroni settings |
+| `pt status` | `st` | Local systemd state, Patroni process, and cluster members |
+| `pt service` | `svc` | Manage the local `patroni` systemd service |
+| `pt start` / `pt stop` | `up` / `dn` | Shortcuts for `pt svc start` / `pt svc stop` |
+| `pt log` | `l` | Show, follow, or search local Patroni logs |
 {.full-width}
 
-Use `pig pt restart CLUSTER` to restart PostgreSQL through Patroni.
-Use `pig pt svc restart` to restart the local Patroni daemon.
-
-## Inspect a cluster {#quick-start}
-
-On a configured Patroni node, inspect the cluster members and dynamic configuration.
-Replace `pg-meta` with your cluster name:
-
-```bash
-pig pt list pg-meta
-pig pt show-config pg-meta
-```
-
-Use `pig pt status` to inspect the local service and `pig pt log -f` to follow its logs.
+`pig pt restart CLUSTER` restarts PostgreSQL through Patroni. `pig pt svc restart` restarts the
+local Patroni daemon itself.
 
 ## PIG options {#pig-options}
 
-These PIG options **must precede the native command**; once the native command
-token appears, all remaining tokens belong to patronictl:
+PIG options must come before the native command. Once the native command name appears, every
+remaining argument belongs to patronictl.
 
-| Option          | Short | Description                                                  |
-|:----------------|:------|:-------------------------------------------------------------|
-| `--config-file` | `-c`  | Explicit Patroni/patronictl configuration file               |
-| `--dbsu`        |       | OS user used to execute patronictl (default `$PIG_DBSU` or `postgres`) |
-| `--dcs-url`     | `-d`  | Override the Patroni DCS URL (`--dcs` is an alias)           |
-| `--insecure`    | `-k`  | Allow TLS without certificate verification                   |
+| Option | Short | Description |
+|:---|:---|:---|
+| `--config-file` | `-c` | Patroni or patronictl configuration file |
+| `--dbsu` | | OS user that runs patronictl (default `$PIG_DBSU`, then `postgres`); there is no `-U` |
+| `--dcs-url` | `-d` | Override the DCS URL (`--dcs` is an alias) |
+| `--insecure` | `-k` | Allow TLS without certificate verification |
 {.full-width}
 
-```bash
-pig pt -c /path/patroni.yml list pg-meta   # PIG -c: config file
-pig pt query -c 'select 1'                 # native query -c: SQL
-```
+The position decides what `-c` means:
 
-Use the full `--dbsu` option; `pig pt` has no `-U` shorthand.
+```bash
+pig pt -c /path/patroni.yml list pg-meta  # before the command: PIG's config file
+pig pt query -c 'select 1'                # after: patronictl query's SQL
+```
 
 ## Config-File Resolution {#config-file-resolution}
 
-PIG selects the patronictl configuration file in this order:
+PIG passes patronictl the first configuration file found in this order:
 
-1. explicit `-c/--config-file` given before the command;
-2. non-empty `PATRONICTL_CONFIG_FILE` environment variable;
-3. `/etc/patroni/patroni.yml` (exists and readable as the DBSU);
-4. `/infra/conf/patronictl.yml` (exists and readable as the DBSU);
-5. otherwise `/etc/patroni/patroni.yml`; patronictl reports a missing file.
+1. `-c` / `--config-file` given before the command;
+1. `PATRONICTL_CONFIG_FILE`, if set and non-empty;
+1. `/etc/patroni/patroni.yml`, if the database user can read it;
+1. `/infra/conf/patronictl.yml`, if the database user can read it;
+1. otherwise `/etc/patroni/patroni.yml`, and patronictl reports that it is missing.
 
-PIG uses an explicit path or environment path even if the file is missing or unreadable.
-It resolves relative paths before switching operating-system user. It checks the two conventional
-paths as the selected user. Service commands and native help do not need a configuration file.
+A path from `-c` or the environment is used as given, with no fallback. Service commands and native
+help do not need a configuration file.
 
 ## Command dispatch and output {#command-dispatch-and-output}
 
-PIG handles the local commands listed above. It forwards any other command and every argument
-after that command to patronictl. Put PIG options before the native command:
+PIG handles `set`, `status`, `service`, `start`, `stop`, and `log` itself and forwards anything else.
+To reach a patronictl command whose name collides with a local one, put `--` before it:
+`pig pt -- COMMAND ...`.
 
-```bash
-pig pt -c /etc/patroni/patroni.yml list pg-meta
-pig pt list pg-meta --format json
-```
-
-Native commands keep interactive prompts, editor sessions, streamed output, and exit codes.
-Use the native `--format json` option for JSON. PIG's `-o json` and `-o yaml` cannot format
-these commands and are rejected before the native command token.
-
-Use `pig pt -- COMMAND ...` to forward a command whose name matches a local command.
-The local `set`, `status`, and `service` commands support PIG structured output.
-Log output has the formats described below.
+Forwarded commands keep patronictl's prompts, editor sessions, streaming output, and exit codes.
+For JSON, use patronictl's own `--format json`. PIG's `-o json` and `-o yaml` are rejected for
+forwarded commands, because PIG cannot reformat their output. The local `set`, `status`, and
+`service` commands support PIG's [structured output](/cmd/#automation); log output is described
+under [pt log](#pt-log).
 
 ## pt set {#pt-set}
 
-`pt set` updates the cluster selected by the configuration file:
+`pt set` changes the dynamic configuration of the cluster selected by the configuration file,
+without writing patronictl's `--set` and `--pg` paths by hand:
 
 ```bash
-pig pt set KEY=VALUE [KEY=VALUE ...] [--yes] [--plan]
+pig pt set KEY=VALUE [KEY=VALUE ...] [--plan] [--yes]
 ```
 
-Key classification rules:
+PIG sorts each key into one of three groups:
 
-- These scalar Patroni dynamic keys translate to native `--set`:
-  `loop_wait`, `ttl`, `retry_timeout`, `primary_race_backoff`,
-  `maximum_lag_on_failover`, `maximum_lag_on_syncnode`, `max_timelines_history`,
-  `primary_start_timeout`, `primary_stop_timeout`, `synchronous_mode`,
-  `synchronous_mode_strict`, `synchronous_node_count`, `failsafe_mode`,
-  `check_timeline`, `member_slots_ttl` (`pause` is deliberately excluded —
-  use native `pause`/`resume`);
-- every other key is treated as a PostgreSQL parameter and translates to native `--pg`
-  (including dotted custom GUCs like `timescaledb.telemetry_level`);
-- structural keys starting with `postgresql.`, `standby_cluster.`, `slots.`, or
-  `ignore_slots.` are **rejected**, pointing to native `pig pt edit-config --set`.
+- These scalar Patroni settings become native `--set`: `loop_wait`, `ttl`, `retry_timeout`,
+  `primary_race_backoff`, `maximum_lag_on_failover`, `maximum_lag_on_syncnode`,
+  `max_timelines_history`, `primary_start_timeout`, `primary_stop_timeout`, `synchronous_mode`,
+  `synchronous_mode_strict`, `synchronous_node_count`, `failsafe_mode`, `check_timeline`, and
+  `member_slots_ttl`. `pause` is not among them; use native `pause` and `resume`.
+- Keys starting with `postgresql.`, `standby_cluster.`, `slots.`, or `ignore_slots.` are rejected.
+  Change these structures with `pig pt edit-config`.
+- Every other key is a PostgreSQL parameter and becomes native `--pg`, including dotted custom
+  settings such as `timescaledb.telemetry_level`.
 
-All pairs merge into **one** native `edit-config` call in input order — one configuration diff and one confirmation:
+All pairs go into a single `edit-config` call, so you review one diff and confirm once:
 
 ```bash
 pig pt set ttl=60 max_connections=200 synchronous_mode=on
-# equivalent: patronictl -c <selected> edit-config --set ttl=60 --pg max_connections=200 --set synchronous_mode=on
+# runs: patronictl -c <config> edit-config \
+#   --set ttl=60 --pg max_connections=200 --set synchronous_mode=on
 ```
 
-- `--yes/-y` appends native `--force` to skip confirmation; otherwise patronictl shows the
-  diff and owns confirmation;
-- `--plan` mutates nothing and renders the selected config plus the translated native
-  command (including the values you supplied);
-- in structured output mode, execution requires an explicit `--yes`;
-- values parse as YAML: both `KEY=null` and `KEY=` remove a key, passed unchanged;
-- after changing restart-required PostgreSQL parameters, PIG suggests the follow-up:
-  first `pig pt list`, then `pig pt restart CLUSTER --pending` (explicit cluster required).
+- Values are parsed as YAML. `KEY=null` and `KEY=` both remove the key.
+- Without `--yes`, patronictl shows the diff and asks for confirmation. `--yes` passes native
+  `--force`. With JSON or YAML output, `--yes` is required, as described in
+  [Plans and confirmation](/cmd/#plan-and-confirm).
+- `--plan` changes nothing. It prints the selected configuration file and the native command,
+  including the values you gave.
+- If a changed parameter needs a restart, PIG reminds you to check `pig pt list` and then run
+  `pig pt restart CLUSTER --pending`.
 
 ## Service Management {#service-management}
 
 `pt service` (alias `pt svc`) manages the local `patroni` systemd unit:
 
-| Command              | Alias       | Description                 |
-|:---------------------|:------------|:----------------------------|
-| `pt service start`   | `pt svc up` | Start the Patroni service   |
-| `pt service stop`    | `pt svc dn` | Stop the Patroni service    |
-| `pt service restart` | `pt svc rs` | Restart the Patroni service |
-| `pt service reload`  | `pt svc rl` | Reload the Patroni service  |
-| `pt service status`  | `pt svc st` | Show service status         |
+| Command | Alias | Description |
+|:---|:---|:---|
+| `pt service start` | `pt svc up` | Start Patroni |
+| `pt service stop` | `pt svc dn` | Stop Patroni |
+| `pt service restart` | `pt svc rs` | Restart Patroni |
+| `pt service reload` | `pt svc rl` | Reload Patroni |
+| `pt service status` | `pt svc st` | Show the service status |
 {.full-width}
 
-`pt start` / `pt stop` (aliases `up` / `dn`) call the same service actions. Stopping the Patroni service may also stop PostgreSQL on this node
-(depending on Patroni configuration).
+`pt start` and `pt stop` are shortcuts for the first two.
+
+> [!WARNING]
+> Depending on its configuration, stopping Patroni can also stop PostgreSQL on this node. If the node
+> is the primary, check how the cluster will react before stopping it.
 
 ### pt status {#pt-status}
 
-Shows combined status: systemd service state, Patroni process info, and cluster members
-from patronictl.
+Show the systemd service state, the Patroni process, and the cluster members from patronictl.
 
 ```bash
 pig pt status
-pig pt st -o json                # structured output
+pig pt st -o json  # structured output
 ```
 
 ### pt log {#pt-log}
 
-View local Patroni logs. The log directory comes from `log.dir` in the selected config,
-falling back to `/pg/log/patroni`, or set it explicitly with `--log-dir`. Only `pt log` and
-`pt log show` support `-o json` (JSONL snapshot); `-f`, `tail`, and `grep` use text output. Log snapshots do not support YAML or `json-pretty`.
+View the local Patroni log. The directory is `log.dir` from the selected configuration file, then
+`/pg/log/patroni`; `--log-dir` overrides both.
 
 ```bash
-pig pt log                     # show last 50 lines
-pig pt log -f                  # follow log output
-pig pt log -n 100              # show last 100 lines
-pig pt log show -o json        # JSONL snapshot
-pig pt log tail -n 100         # follow logs
-pig pt log grep ERROR          # search logs
+pig pt log               # last 50 lines
+pig pt log -f            # follow
+pig pt log -n 100        # last 100 lines
+pig pt log show -o json  # JSONL snapshot
+pig pt log tail -n 100   # last 100 lines, then follow
+pig pt log grep ERROR    # search the log
 ```
 
-| Subcommand | Aliases        | Description               |
-|:-----------|:---------------|:--------------------------|
-| `show`     | `cat, c, s`    | Print recent Patroni logs |
-| `tail`     | `t, f, follow` | Follow Patroni logs       |
-| `grep`     | `g, search`    | Search Patroni logs       |
+| Subcommand | Aliases | Description |
+|:---|:---|:---|
+| `show` | `cat, c, s` | Print recent lines |
+| `tail` | `t, f, follow` | Follow the log |
+| `grep` | `g, search` | Search the log |
 {.full-width}
 
-| Option      | Short | Default | Description           |
-|:------------|:------|:--------|:----------------------|
-| `--follow`  | `-f`  | false   | Follow log output     |
-| `--lines`   | `-n`  | 50      | Lines for show/tail; grep searches all lines unless `-n` is set |
-| `--log-dir` |       | auto    | Log directory         |
+| Option | Short | Default | Description |
+|:---|:---|:---|:---|
+| `--follow` | `-f` | false | Follow the log |
+| `--lines` | `-n` | 50 | Lines for `show` and `tail`; `grep` searches the whole file unless `-n` is set |
+| `--log-dir` | | auto | Log directory |
 {.full-width}
 
-## Migrating from v1.5.x {#migrating-from-v15x}
-
-When upgrading from v1.5.x, update older scripts to use patronictl syntax:
-
-| v1.5.x usage                           | v1.6.0 usage                                                |
-|:---------------------------------------|:------------------------------------------------------------|
-| `pig pt failover <candidate>`          | `pig pt failover CLUSTER --candidate MEMBER` (the positional is now the **cluster**) |
-| `pig pt restart [member]` (auto scope) | `pig pt restart CLUSTER [MEMBER]` (explicit cluster)        |
-| `pig pt list -o json`                  | `pig pt list --format json` (native JSON, different schema) |
-| `pig pt config show`                   | `pig pt show-config`                                        |
-| `pig pt config edit`                   | `pig pt edit-config`                                        |
-| `pig pt config set K=V` / `pg K=V`     | `pig pt set K=V`                                            |
-| `pig pt restart -y` (PIG confirmation)         | native patronictl confirmation; `pt set -y` still works     |
-| `pig pt list -W` / `-w 5`              | native `pig pt list --watch` (patronictl semantics)         |
-| aliases `ls/rs/rl/ri/so/fo/p/r/c`      | removed — use full native command names                     |
-| `--dbsu -U`                            | `--dbsu` (`-U` shorthand removed)                           |
-{.full-width .wide .expand}
+`pt log` and `pt log show` accept `-o json` and print JSON Lines. Following and `grep` print text only.
 
 ## Requirements and privileges {#requirements-and-privileges}
 
-Service commands require Linux and systemd. Log commands need readable Patroni log files.
-PIG runs patronictl as the operating-system user selected by `--dbsu`, then `$PIG_DBSU`,
-then `postgres`. It executes directly as that user, uses `su` from root, or uses `sudo -H -u`
-from another account. Service management uses root privileges.
+PIG runs patronictl and reads logs as the database user, as described in
+[Running as the database user](/cmd/#run-as-dbsu). Service commands need systemd and root
+privileges.
 
 ## Design record {#design-record}
 
 [Let Patronictl Speak for Itself](/design/patronictl-passthrough/) records why PIG stopped
 mirroring the upstream command tree and which local responsibilities remain.
+
+## Migrating from v1.5.x {#migrating-from-v15x}
+
+v1.6.0 replaced PIG's own Patroni subcommands with native patronictl syntax. Update scripts written
+for v1.5.x as follows:
+
+| v1.5.x usage | v1.6.0 and later |
+|:---|:---|
+| `pig pt failover <candidate>` | `pig pt failover CLUSTER --candidate MEMBER` (the positional argument is now the cluster) |
+| `pig pt restart [member]` (cluster inferred) | `pig pt restart CLUSTER [MEMBER]` (cluster required) |
+| `pig pt list -o json` | `pig pt list --format json` (native JSON, different schema) |
+| `pig pt config show` | `pig pt show-config` |
+| `pig pt config edit` | `pig pt edit-config` |
+| `pig pt config set K=V` / `pg K=V` | `pig pt set K=V` |
+| `pig pt restart -y` (PIG confirmation) | Native patronictl confirmation; `pt set -y` still works |
+| `pig pt list -W` / `-w 5` | `pig pt list --watch` (patronictl semantics) |
+| Aliases `ls/rs/rl/ri/so/fo/p/r/c` | Removed; use the full native command names |
+| `--dbsu` / `-U` | `--dbsu` only |
+{.full-width .wide .expand}

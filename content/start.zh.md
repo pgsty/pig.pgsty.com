@@ -1,16 +1,19 @@
 ---
 title: "快速上手"
 linkTitle: "快速上手"
-description: "安装 PostgreSQL 与 pgvector，启动实例并启用扩展"
+description: "用 pig 安装 PostgreSQL 18 与 pgvector，启动一个测试实例，跑通第一条向量查询"
 weight: 10
 icon: fas fa-rocket
 categories: [教程]
 tags: [install, repo, ext]
 ---
 
-本教程安装 PostgreSQL 18 和 pgvector，启动本地测试实例，并在数据库中启用扩展。
+大约十分钟，你会装好 PostgreSQL 18 和 pgvector 扩展，在不影响主机上现有服务的前提下启动一个
+测试实例，并跑通一条向量查询。整个过程会用到 PIG 的三项基本功：配置软件仓库、把扩展名翻译成
+软件包、以正确的用户身份执行 PostgreSQL 工具。
 
-准备一台 [受支持的 Linux 测试主机](/zh/intro/#linux-compatibility)，确保能联网并已安装 `curl`。你需要 root 或 `sudo` 权限。按顺序执行以下命令。
+准备一台[受支持的 Linux 主机](/zh/intro/#linux-compatibility)，能联网，装有 `curl`，并有 root
+或 `sudo` 权限。最好是一台用完即弃的虚拟机。按顺序执行下面的命令。
 
 ## 安装 PIG {#installation}
 
@@ -19,7 +22,8 @@ curl -fsSL https://repo.pigsty.cc/pig | bash
 pig version
 ```
 
-中国大陆以外可使用 `https://repo.pigsty.io/pig`。安装脚本会选择与主机匹配的 RPM 或 DEB 包。其他方式见 [安装](/zh/install/)。
+中国大陆以外请使用 `https://repo.pigsty.io/pig`。脚本会安装与主机匹配的 RPM 或 DEB 包。
+其他安装方式见[安装](/zh/install/)。
 
 ## 检查主机 {#check-environment}
 
@@ -27,29 +31,37 @@ pig version
 pig status
 ```
 
-查看操作系统代码、CPU 架构和已检测到的 PostgreSQL 安装。此命令也会测试软件仓库的连通性。
+输出是 PIG 探测到的环境：操作系统代码（如 `el9`、`u24`）、CPU 架构、已安装的 PostgreSQL，
+以及软件仓库是否可达。后面选择包名时，PIG 依据的就是这些信息。
 
 ## 添加仓库 {#add-repositories}
 
-添加 PGDG 与 Pigsty PostgreSQL 仓库，并刷新软件包元数据：
+PostgreSQL 本身来自 PGDG 仓库，许多扩展来自 Pigsty 仓库。把两者都加上，并刷新软件包索引：
 
 ```bash
-sudo pig repo add pgsql --update
+sudo pig repo add pgsql --update --mirror
 ```
 
-需要中国镜像时，在命令后加上 `--mirror`。
+`--mirror` 使用国内镜像，中国大陆以外去掉即可。主机上原有的仓库文件不受影响；如果想整体替换，
+见 [`pig repo`](/zh/repo/)。
 
 ## 安装 PostgreSQL 与 pgvector {#install-pg}
+
+先看看 PIG 打算装什么：
+
+```bash
+pig install -v 18 pg18 vector --plan
+```
+
+计划里列出的是真实包名：`pg18` 展开为 PostgreSQL 18 的服务端、客户端与 contrib 软件包；
+`vector` 在 EL 上变成 `pgvector_18`，在 Debian 和 Ubuntu 上变成 `postgresql-18-pgvector`。
+`-v 18` 告诉 PIG 扩展是给哪个 PostgreSQL 版本装的。确认无误后安装：
 
 ```bash
 sudo pig install -v 18 pg18 vector
 ```
 
-检查包管理器列出的变更并确认。
-
-`pg18` 选择 PostgreSQL 18 软件包，`vector` 选择 pgvector。`-v 18` 指定扩展使用的 PostgreSQL 大版本。
-
-检查已安装的扩展文件：
+检查包管理器列出的变更并确认。然后确认 pgvector 的文件已经就位：
 
 ```bash
 pig ext status -v 18
@@ -57,21 +69,18 @@ pig ext status -v 18
 
 ## 启动测试实例 {#start-a-test-instance}
 
-本教程使用 `/pg/data-demo` 和 `15432` 端口，以避开 `5432` 端口上的默认集群。请使用尚未占用的目录和端口。
-
-创建空的数据目录，并将所有者设为操作系统用户 `postgres`：
-
-```bash
-sudo install -d -m 700 -o postgres -g postgres /pg/data-demo
-sudo pig pg init -v 18 -D /pg/data-demo
-```
-
-在 `15432` 端口启动实例：
+装包不会创建数据库。我们把测试实例放在单独的目录 `/pg/data-demo`，跑在 `15432` 端口，这样
+不会和占用默认端口 `5432` 的现有 PostgreSQL 冲突。
 
 ```bash
-sudo pig pg start -v 18 -D /pg/data-demo -O '-p 15432'
+sudo install -d -m 700 -o postgres -g postgres /pg/data-demo  # 属主为 postgres
+sudo pig pg init -v 18 -D /pg/data-demo                       # initdb，开启校验和
+sudo pig pg start -v 18 -D /pg/data-demo -O '-p 15432'        # -O：传给 postgres
 sudo pig pg status -v 18 -D /pg/data-demo
 ```
+
+这些命令以 root 执行，而 PostgreSQL 拒绝以 root 身份运行，所以 PIG 会自动切换到 `postgres`
+用户。`pig pg status` 应当显示服务正在运行。
 
 ## 启用并测试 pgvector {#enable-and-test-pgvector}
 
@@ -81,43 +90,55 @@ sudo pig pg status -v 18 -D /pg/data-demo
 sudo pig pg psql -v 18 -D /pg/data-demo
 ```
 
-PIG 从指定数据目录读取实例的连接信息。在 `psql` 提示符下执行：
+PIG 从数据目录里找到实例的端口和 socket，不用再写 `-p 15432`。在 `psql` 提示符下执行：
 
 ```sql
 CREATE EXTENSION vector;
-SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
 SELECT '[1,2,3]'::vector <-> '[4,5,6]'::vector AS distance;
 ```
 
-第一个查询返回已安装的 pgvector 版本，第二个查询返回约为 `5.196` 的距离值。输入 `\q` 退出 `psql`。
+第一个查询显示安装的 pgvector 版本，第二个返回约 `5.196` 的欧氏距离。输入 `\q` 退出 `psql`。
 
-`CREATE EXTENSION` 在当前连接的数据库中启用扩展。其他数据库需要 pgvector 时，也要分别执行此语句。
+`CREATE EXTENSION` 只在当前数据库中启用扩展。其他需要 pgvector 的数据库，要分别再执行一次。
 
-完成测试后停止实例：
+## 清理 {#clean-up}
+
+用完后停止实例：
 
 ```bash
 sudo pig pg stop -v 18 -D /pg/data-demo
 ```
 
-数据保留在 `/pg/data-demo` 中。再次执行启动命令即可继续使用。服务配置与其他操作见 [PostgreSQL 管理](/zh/pg/)。
+数据仍保留在 `/pg/data-demo`，再执行一次启动命令即可恢复。要彻底删除测试实例，停止后删掉该目录：
+
+```bash
+sudo rm -rf /pg/data-demo
+```
 
 ## 查找更多扩展 {#list-extensions}
 
 ```bash
-pig ext list                 # 列出扩展目录
-pig ext list duckdb          # 按名称或描述搜索
-pig ext info pg_duckdb       # 查看元数据和启用要求
-pig ext avail pg_duckdb      # 查看软件包可用矩阵
+pig ext list             # 整个扩展目录
+pig ext list duckdb      # 按名称和描述搜索
+pig ext info pg_duckdb   # 它需要什么：预加载、依赖、各平台包名
+pig ext avail pg_duckdb  # 哪些系统、架构和 PostgreSQL 版本有包
 ```
 
-安装其他扩展前，用 `info` 查看启用要求，用 `avail` 检查软件包是否可用。
+安装新扩展前先看 `pig ext info`。比如 pg_duckdb 必须加入 `shared_preload_libraries` 并重启，
+`CREATE EXTENSION` 才能成功。
 
-## 选择软件包与版本 {#alias-translation}
+## 换一个 PostgreSQL 版本 {#alias-translation}
 
-需要其他 PostgreSQL 大版本时，替换上述命令中的 `18`。
-软件包组、版本选择和已有安装的处理方式见 [扩展安装](/zh/ext/#ext-add)。
+把上面所有命令中的 `18` 换成其他受支持的版本即可，比如 `17`：`pg17` 选择 PostgreSQL 17 的
+软件包，`-v 17` 选择为它构建的扩展。其他包组别名（如只装客户端的 `pg18-client`）见
+[安装扩展](/zh/ext/#ext-add)。
 
-## 检查与更新 {#show-extensions}
+## 查看已安装的扩展 {#show-extensions}
 
-`pig ext status -v 18` 列出已安装的扩展文件。要查看数据库中已启用的扩展，在 `psql` 中执行 `\dx`。
-需要升级软件包及数据库中的扩展对象时，参阅 [扩展更新](/zh/ext/#ext-update)。
+`pig ext status -v 18` 列出文件已安装到 PostgreSQL 18 的扩展。要看某个数据库里启用了哪些，在
+`psql` 中执行 `\dx`。扩展发布新版本后，用 [`pig ext update`](/zh/ext/#ext-update) 升级软件包，
+再在每个数据库里执行 `ALTER EXTENSION ... UPDATE`。
+
+接下来，可以读 [`pig pg`](/zh/pg/) 了解如何把 PostgreSQL 作为服务运行，或者回到[简介](/zh/intro/)
+看看 PIG 还能做什么。

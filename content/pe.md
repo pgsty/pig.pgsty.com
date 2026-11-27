@@ -1,26 +1,30 @@
 ---
 title: "pig pe"
-description: "Read PostgreSQL metrics and reload pg_exporter configuration"
+description: "Check what pg_exporter is collecting on a node, and reload its configuration"
 weight: 175
 icon: fas fa-chart-line
 categories: [Reference]
 tags: [postgres, cli]
 ---
 
-Use `pig pe` to read metrics from a running [pg_exporter](https://github.com/Vonng/pg_exporter)
-and reload its configuration. The full command name is `pig pg_exporter`.
-Aliases are `pe`, `pgexp`, and `pgexporter`.
+`pig pe` talks to the [pg_exporter](https://github.com/Vonng/pg_exporter) running on a node. Use it
+to check whether a metric is actually being collected, see which metric families the current
+configuration produces, or reload the exporter after editing a collector, without remembering its
+port or endpoint paths. The full command name is `pig pg_exporter`; the aliases are `pe`, `pgexp`,
+and `pgexporter`.
 
 ```bash
-pig pe get                     # Show PostgreSQL metrics
-pig pe list                    # List PostgreSQL metric families
-pig pe stat                    # Show exporter statistics
-pig pe reload                  # Reload exporter configuration
+pig pe get                     # PostgreSQL metrics (names starting with pg_)
+pig pe list                    # one line per pg_ metric family
+pig pe stat                    # exporter's own statistics
+pig pe reload                  # reload the exporter configuration
 ```
+
+The exporter must already be installed and running. Install it with `pig ext add pg-exporter`.
 
 ## Select an exporter {#select-an-exporter}
 
-The default endpoint is `http://127.0.0.1:9630`. Use these options to select another instance:
+By default PIG connects to `http://127.0.0.1:9630`. Point it at another instance with these options:
 
 | Option | Default | Description |
 |:---|:---|:---|
@@ -33,19 +37,20 @@ pig pe --host pg-meta -p 9630 stat
 pig pe --host 10.10.10.10 get
 ```
 
-PIG uses HTTP and the standard `/metrics`, `/stat`, and `/reload` paths.
-For HTTPS, authentication, client certificates, or a custom path, use an HTTP client such as `curl`.
+PIG uses plain HTTP and the standard `/metrics`, `/stat`, and `/reload` paths. For HTTPS,
+authentication, client certificates, or a custom path, use `curl` or another HTTP client.
 
 ## pe get {#pe-get}
 
-Read `/metrics`. Print samples whose names start with `pg_`, plus their Prometheus `HELP` and `TYPE` lines.
+Read `/metrics` and print the samples whose names start with `pg_`, with their `HELP` and `TYPE`
+lines.
 
 ```bash
 pig pe get
 pig pe --host pg-meta get
 ```
 
-To include process and runtime metrics that do not start with `pg_`, read the complete endpoint:
+To include process and runtime metrics, which do not start with `pg_`, read the endpoint directly:
 
 ```bash
 curl -fsS http://127.0.0.1:9630/metrics
@@ -53,8 +58,8 @@ curl -fsS http://127.0.0.1:9630/metrics
 
 ## pe list {#pe-list}
 
-Read `/metrics`. Print one `HELP` line for each `pg_` metric family in the response.
-The list reflects the exporter's current configuration.
+Read `/metrics` and print one `HELP` line for each `pg_` metric family. The list reflects the
+collectors enabled in the exporter's current configuration.
 
 ```bash
 pig pe list
@@ -62,7 +67,8 @@ pig pe list
 
 ## pe stat {#pe-stat}
 
-Read `/stat` and print its response. The response format depends on the installed pg_exporter version.
+Read `/stat` and print the exporter's own statistics. The format depends on the installed
+pg_exporter version.
 
 ```bash
 pig pe stat
@@ -70,7 +76,8 @@ pig pe stat
 
 ## pe reload {#pe-reload}
 
-After editing the exporter's configuration, request a reload through `/reload`:
+Ask the exporter to reload its configuration through `/reload`, for example after editing a
+collector definition.
 
 ```bash
 pig pe reload
@@ -78,12 +85,6 @@ pig pe reload
 
 ## Output and errors {#output-and-errors}
 
-Use `-o json` or `-o yaml` for a PIG result that contains the command's text output.
-Prometheus metrics remain text inside that result.
-
-Network errors, response-read errors, and HTTP 4xx/5xx responses return a nonzero exit code.
-HTTP error details contain the status code and standard description, without the response body.
-Successful responses retain the filtering or raw text behavior described above.
-
-To install pg_exporter, use `pig ext add pg-exporter`. Configure and start the exporter before
-using `pig pe`; these commands access its HTTP API.
+A connection failure or an HTTP 4xx/5xx response makes the command exit nonzero, so scripts can
+check the result. With `-o json` or `-o yaml`, PIG wraps the command's text output in a
+[structured result](/cmd/#automation); the metrics inside it stay in Prometheus text format.

@@ -1,7 +1,7 @@
 ---
 title: "简介"
 linkTitle: "简介"
-description: "PIG 的用途、软件包安装方式与支持平台"
+description: "PIG 为什么存在、如何把扩展名变成正确的软件包、还能做什么，以及支持哪些平台"
 search_keywords: [概览, 架构, 职责边界, 软件包]
 search_boost: 1.25
 weight: 20
@@ -10,52 +10,76 @@ categories: [概念]
 tags: [catalog, ext]
 ---
 
-PIG 是 PostgreSQL 与扩展的命令行管理工具。它将扩展名转换为 RPM 或 DEB 软件包名，再调用 `apt`、`dnf` 或 `yum` 完成安装。
+PIG 是 PostgreSQL 扩展的包管理器，也是在 Linux 上运维 PostgreSQL 的命令行工具箱。你只需说出
+扩展的名字，PIG 会按你的发行版、CPU 架构和 PostgreSQL 版本找到对应的软件包，再交给 `apt` 或
+`dnf` 安装。
 
-扩展目录收录了 [{{< param pgext_count >}} 个条目](https://pigsty.cc/ext/list/)。PIG 根据 PostgreSQL 大版本、操作系统和 CPU 架构选择对应包名，也提供源码构建、本地 PostgreSQL 管理、备份恢复和 Pigsty 管理命令。
+## 为什么需要 PIG {#why-pig}
 
-## 可以做什么 {#what-you-can-do}
+扩展让 PostgreSQL 能当向量数据库、时序库、GIS 引擎来用。但把扩展装上服务器，往往比想象中麻烦：
 
-| 任务 | 命令 | 参考文档 |
-|:---|:---|:---|
-| 查找扩展，检查是否有包可用 | `pig ext list`、`pig ext avail` | [扩展管理](/zh/ext/) |
-| 添加 PGDG 与 Pigsty 仓库 | `pig repo add pgsql -u` | [软件仓库](/zh/repo/) |
-| 安装 PostgreSQL 18 与 pgvector | `pig install -v 18 pg18 vector` | [快速上手](/zh/start/) |
-| 从源码构建扩展包 | `pig build pkg NAME` | [构建](/zh/build/) |
-| 启动、检查或停止本地 PostgreSQL 实例 | `pig pg` | [PostgreSQL](/zh/pg/) |
-| 管理 Patroni 集群 | `pig pt` | [Patroni](/zh/pt/) |
-| 备份或恢复实例 | `pig pb`、`pig pitr` | [pgBackRest](/zh/pb/)、[PITR](/zh/pitr/) |
-| 配置 Pigsty 并执行剧本 | `pig sty`、`pig inventory`、`pig do` | [Pigsty](/zh/sty/) |
+- 来源分散。PGDG 打包了常用的一部分，其余散落在各家厂商的仓库、GitHub 源码里，有的干脆没人打包。
+- 包名随平台变化。PostgreSQL 18 的 pgvector，在 Rocky Linux 上叫 `pgvector_18`，在 Ubuntu 上叫
+  `postgresql-18-pgvector`；一个包里还可能装着好几个扩展。
+- 可用性因组合而异。某个扩展可能有 PG 17 的包却没有 PG 18 的，有 x86_64 的却没有 ARM 的，
+  往往要等安装失败才知道。
+- 装上不等于能用。有些扩展必须写进 `shared_preload_libraries` 并重启，`CREATE EXTENSION`
+  才能成功。
 
-从 [上手教程](/zh/start/) 开始，安装 PostgreSQL 并启用第一个扩展。
+PIG 用一份收录 [{{< param pgext_count >}} 个扩展](https://pigsty.cc/ext/list/)的目录解决这些
+问题：每个扩展在每个支持平台上的包名、为哪些 PostgreSQL 版本构建、运行时需要什么，都记在里面。
+软件包本身来自 PGDG 和 Pigsty 仓库，后者为同一批平台补齐了 PGDG 没有的扩展。
 
 ## 软件包如何安装 {#how-package-installation-works}
-
-例如，为 PostgreSQL 18 安装 pgvector：
 
 ```bash
 sudo pig install vector -v 18
 ```
 
-PIG 将 `vector` 转换为 EL 上的 `pgvector_18`，或 Debian、Ubuntu 上的 `postgresql-18-pgvector`。系统包管理器负责解析依赖并安装文件。
+1. PIG 在目录中查到 `vector`，在 EL 上解析为 `pgvector_18`，在 Debian 和 Ubuntu 上解析为
+   `postgresql-18-pgvector`。
+1. 把包名交给 `dnf` 或 `apt`，由它们处理依赖并安装文件。
+1. 在需要该扩展的每个数据库里启用它：
 
-要启用扩展，连接目标数据库后执行：
+   ```sql
+   CREATE EXTENSION vector;
+   ```
 
-```sql
-CREATE EXTENSION vector;
-```
+安装不熟悉的扩展之前，先跑一下 `pig ext info NAME`：它会告诉你这个扩展是否需要预加载、依赖哪些
+其他扩展、由哪个软件包提供。升级和卸载在包与数据库两层分别要做什么，见
+[软件包层与数据库层](/zh/ext/#package-layer-vs-database-layer)。
 
-部分扩展还需要设置 `shared_preload_libraries` 并重启 PostgreSQL。用 `pig ext info NAME` 查看这些要求。升级与移除的操作见 [软件包层与数据库层](/zh/ext/#package-layer-vs-database-layer)。
+PIG 不是运行时依赖。它装的是普通的 RPM 和 DEB 包，卸掉 PIG，PostgreSQL 和扩展照常运行；
+你也可以不用 PIG，直接用 `apt` 或 `dnf` 访问 [Pigsty 软件仓库](https://pigsty.cc/docs/repo/pgsql/)。
 
-PIG 只在执行命令时运行。PostgreSQL 与已安装的扩展可以独立运行。你也可以直接用 `apt` 或 `dnf` 访问 [Pigsty 软件仓库](https://pigsty.cc/docs/repo/pgsql/)。
+## 还能做什么 {#what-you-can-do}
+
+PostgreSQL 装好之后，日常运维也可以交给同一个工具。这些命令封装了 `pg_ctl`、`psql`、
+pgBackRest、patronictl 等标准工具，并且熟悉 Pigsty 的约定：数据在 `/pg/data`，操作系统用户是
+`postgres`，配置文件在惯常的位置。于是你只需敲 `pig pg restart`，不必先切到 `postgres` 用户、
+再找对应版本的 `pg_ctl`。可能丢数据的命令会先给出计划并征求确认；所有命令都能以 JSON 返回结果，
+方便脚本和 Agent 使用。
+
+| 任务 | 命令 | 参考 |
+|:---|:---|:---|
+| 查找扩展，确认在哪些平台可用 | `pig ext list`、`pig ext avail` | [扩展](/zh/ext/) |
+| 添加 PGDG 与 Pigsty 仓库 | `pig repo add pgsql -u` | [软件仓库](/zh/repo/) |
+| 安装 PostgreSQL 18 与 pgvector | `pig install -v 18 pg18 vector` | [快速上手](/zh/start/) |
+| 从源码构建扩展包 | `pig build pkg NAME` | [构建](/zh/build/) |
+| 启停、连接或复制本地实例 | `pig pg` | [PostgreSQL](/zh/pg/) |
+| 运维 Patroni 集群 | `pig pt` | [Patroni](/zh/pt/) |
+| 备份，或恢复到指定时间点 | `pig pb`、`pig pitr` | [pgBackRest](/zh/pb/)、[PITR](/zh/pitr/) |
+| 安装和管理 Pigsty | `pig sty`、`pig inventory`、`pig do` | [Pigsty](/zh/sty/) |
+{.full-width}
 
 ## Linux 兼容性 {#linux-compatibility}
 
-活跃支持窗口覆盖以下 Linux 版本上的 PostgreSQL **15–19**（默认主版本为 PostgreSQL **18**；PGDG 不为 `el8` 提供 PostgreSQL 19 软件包）。每个发行版均提供 **x86_64** 和 **aarch64** 两种架构的软件包。已退役版本（如 PostgreSQL 14）在配置了可用软件源时，仍可通过 `-v 14` 或 `pg14*` 别名显式操作。
+PIG 在下列发行版上支持 PostgreSQL 15 至 19，x86_64 与 aarch64 两种架构都有。不指定 `-v` 时，
+PIG 以主机上已安装的 PostgreSQL 为准，没有安装则默认 18。
 
 | OS 代码 | 发行版 | 版本 |
 |:---|:---|:---|
-| `el8` | RHEL、Rocky Linux、AlmaLinux | 8 |
+| `el8` | RHEL、Rocky Linux、AlmaLinux | 8（无 PostgreSQL 19，PGDG 未构建） |
 | `el9` | RHEL、Rocky Linux、AlmaLinux | 9 |
 | `el10` | RHEL、Rocky Linux、AlmaLinux | 10 |
 | `d12` | Debian | 12 |
@@ -63,23 +87,29 @@ PIG 只在执行命令时运行。PostgreSQL 与已安装的扩展可以独立�
 | `u22` | Ubuntu | 22.04 LTS |
 | `u24` | Ubuntu | 24.04 LTS |
 | `u26` | Ubuntu | 26.04 LTS |
+{.full-width}
 
-不同扩展支持的版本与平台组合有所不同。在目标主机上查询：
+并非每个扩展都覆盖所有组合。依赖某个扩展做规划之前，先查一下：
 
 ```bash
 pig ext avail vector
 ```
 
-{{< param pgext_count >}} 个目录条目中包含已打包的 SQL 工具，以及已移除扩展的保留记录。官网与 CLI 使用同一 [目录条目计数口径](/zh/ext/#catalog-count)。选择软件包时，请查看条目状态和可用矩阵。EL 7 与 Debian 11 不在当前软件包矩阵中。
+PostgreSQL 14 等更早的版本，只要已配置的仓库里有包，仍可以用 `-v 14` 或 `pg14` 别名选择。
+EL 7 和 Debian 11 已不再支持。
 
-macOS 版支持目录查询、配置清单编辑等操作。PostgreSQL 软件包安装使用 Linux 包管理器。二进制下载见 [安装](/zh/install/)。
+PIG 也能在 macOS 上运行，用于查询扩展目录、编辑配置清单等不需要安装 Linux 软件包的操作。
+下载方式见[安装](/zh/install/)。
 
 ## 选择工作流 {#choose-a-workflow}
 
-- **在已有主机上安装**：用 `pig repo add pgsql -u` 添加仓库，再安装所需软件包。
-- **统一配置新主机的仓库**：用 `pig repo set` 备份并替换现有仓库定义。
-- **构建软件包**：准备构建主机，再用 [`pig build`](/zh/build/) 执行维护好的构建规格。
-- **准备离线安装**：用 `pig ext import` 收集软件包，用 `pig repo create` 生成索引，再用 `pig repo cache` 打包。详见 [离线仓库](/zh/repo/)。
-- **编写脚本或 Agent 工作流**：用 `pig -o json --help` 查看命令能力，再按 [命令参考](/zh/cmd/) 选择输出格式与计划选项。
+- 给已有的 PostgreSQL 主机加扩展：`pig repo add pgsql -u`，再 `pig ext add NAME`。
+  [上手教程](/zh/start/)完整走了一遍。
+- 初始化一台新主机：`pig repo set` 先备份、再把主机的仓库定义替换为一套可用的组合，然后照上面安装。
+- 在无法联网的环境安装：用 `pig ext import` 下载软件包，`pig repo create` 建本地仓库，
+  `pig repo cache` 打包。见[离线仓库](/zh/repo/)。
+- 自己打包扩展：准备一台构建主机，运行 [`pig build`](/zh/build/)。
+- 部署完整的 PostgreSQL 平台：[`pig sty`](/zh/sty/) 安装 Pigsty，在此之上获得高可用、监控和备份。
+- 用脚本或 AI Agent 自动化：从[脚本与 Agent](/zh/cmd/#automation) 开始。
 
-[设计归档](/zh/design/) 解释主要实现决策，[发布注记](/zh/release/) 记录各版本的变化。
+[设计归档](/zh/design/)解释 PIG 为什么这样设计，[发布注记](/zh/release/)记录每个版本的变化。

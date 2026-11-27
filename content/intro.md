@@ -1,7 +1,7 @@
 ---
 title: "Introduction"
 linkTitle: "Introduction"
-description: "What PIG does, how package installation works, and which platforms it supports"
+description: "Why PIG exists, how it turns an extension name into the right package, what else it does, and which platforms it supports"
 search_keywords: [overview, architecture, scope, package boundary]
 search_boost: 1.25
 weight: 20
@@ -10,52 +10,82 @@ categories: [Concept]
 tags: [catalog, ext]
 ---
 
-PIG is a command-line tool for installing and managing PostgreSQL and its extensions. It maps extension names to RPM or DEB packages and uses `apt`, `dnf`, or `yum` to install them.
+PIG is a package manager for PostgreSQL extensions, and a command-line toolbox for running
+PostgreSQL on Linux. You name an extension; PIG finds the right package for your distribution,
+CPU architecture, and PostgreSQL version, and installs it with `apt` or `dnf`.
 
-The catalog contains [{{< param pgext_count >}} extension entries](https://pigsty.io/ext/list/). PIG selects package names for your PostgreSQL major version, operating system, and CPU architecture. It also provides commands for source builds, local PostgreSQL operations, backups, and Pigsty administration.
+## Why PIG {#why-pig}
 
-## What you can do {#what-you-can-do}
+Extensions are what make PostgreSQL a vector database, a time-series store, or a GIS engine. Getting
+them onto a server is harder than it should be:
 
-| Task | Command | Reference |
-|:---|:---|:---|
-| Find an extension and check package availability | `pig ext list`, `pig ext avail` | [Extensions](/ext/) |
-| Add PGDG and Pigsty repositories | `pig repo add pgsql -u` | [Repositories](/repo/) |
-| Install PostgreSQL 18 and pgvector | `pig install -v 18 pg18 vector` | [Getting started](/start/) |
-| Build an extension package from source | `pig build pkg NAME` | [Build](/build/) |
-| Start, inspect, or stop a local PostgreSQL instance | `pig pg` | [PostgreSQL](/pg/) |
-| Manage a Patroni cluster | `pig pt` | [Patroni](/pt/) |
-| Back up or restore an instance | `pig pb`, `pig pitr` | [pgBackRest](/pb/), [PITR](/pitr/) |
-| Configure Pigsty and run its playbooks | `pig sty`, `pig inventory`, `pig do` | [Pigsty](/sty/) |
+- **They are scattered.** PGDG packages the popular ones. The rest live in vendor repositories,
+  on GitHub as source code, or nowhere.
+- **Package names change with the platform.** pgvector for PostgreSQL 18 is `pgvector_18` on
+  Rocky Linux and `postgresql-18-pgvector` on Ubuntu, and one package may contain several
+  extensions.
+- **Availability varies.** An extension may exist for PostgreSQL 17 but not 18, or for x86_64
+  but not ARM. You often find out when the install fails.
+- **Installing is not enabling.** Some extensions must be preloaded through
+  `shared_preload_libraries` and need a restart before `CREATE EXTENSION` works.
 
-Start with the [tutorial](/start/) to install PostgreSQL and enable your first extension.
+PIG answers these with a catalog of [{{< param pgext_count >}} extensions](https://pigsty.io/ext/list/)
+that records, for each one, the package name on every supported platform, the PostgreSQL versions
+it is built for, and what it needs at runtime. The packages themselves come from PGDG and from the
+Pigsty repositories, which build the extensions PGDG lacks for the same set of platforms.
 
 ## How package installation works {#how-package-installation-works}
-
-For example, this command installs pgvector for PostgreSQL 18:
 
 ```bash
 sudo pig install vector -v 18
 ```
 
-PIG resolves `vector` to `pgvector_18` on EL or `postgresql-18-pgvector` on Debian and Ubuntu. The system package manager resolves dependencies and installs the files.
+1. PIG looks up `vector` in the catalog and resolves it to `pgvector_18` on EL or
+   `postgresql-18-pgvector` on Debian and Ubuntu.
+2. It hands that name to `dnf` or `apt`, which resolves dependencies and installs the files.
+3. You enable the extension in each database that needs it:
 
-To enable the extension, connect to the intended database and run:
+   ```sql
+   CREATE EXTENSION vector;
+   ```
 
-```sql
-CREATE EXTENSION vector;
-```
+Run `pig ext info NAME` before installing an unfamiliar extension: it tells you whether the
+extension needs preloading, which other extensions it depends on, and which package provides it.
+[Package and database operations](/ext/#package-layer-vs-database-layer) explains how upgrades
+and removal split between the two layers.
 
-Some extensions also need a setting in `shared_preload_libraries` and a PostgreSQL restart. Use `pig ext info NAME` to check these requirements. See [package and database operations](/ext/#package-layer-vs-database-layer) for updates and removal.
+PIG is not a runtime dependency. It installs ordinary RPM and DEB packages, so PostgreSQL and its
+extensions keep working if you remove PIG, and you can use the
+[Pigsty repositories](https://pigsty.io/docs/repo/pgsql/) with plain `apt` or `dnf` instead.
 
-PIG is needed only when you run its commands. PostgreSQL and installed extensions continue to work without it. You can also use the [Pigsty repositories](https://pigsty.io/docs/repo/pgsql/) directly with `apt` or `dnf`.
+## What else it does {#what-you-can-do}
+
+Once PostgreSQL is installed, the same tool covers routine work on the host. These commands wrap
+the standard tools (`pg_ctl`, `psql`, pgBackRest, patronictl) and know Pigsty's conventions: data
+in `/pg/data`, the `postgres` OS user, the usual config paths. You type `pig pg restart` instead of
+switching to the `postgres` user and finding the right `pg_ctl`. Commands that can lose data show
+a plan and ask before acting, and every command can report results as JSON for scripts and agents.
+
+| Task | Command | Reference |
+|:---|:---|:---|
+| Find an extension and check where it is available | `pig ext list`, `pig ext avail` | [Extensions](/ext/) |
+| Add the PGDG and Pigsty repositories | `pig repo add pgsql -u` | [Repositories](/repo/) |
+| Install PostgreSQL 18 and pgvector | `pig install -v 18 pg18 vector` | [Getting started](/start/) |
+| Build an extension package from source | `pig build pkg NAME` | [Build](/build/) |
+| Start, stop, connect to, or copy a local instance | `pig pg` | [PostgreSQL](/pg/) |
+| Operate a Patroni cluster | `pig pt` | [Patroni](/pt/) |
+| Back up, or restore to a point in time | `pig pb`, `pig pitr` | [pgBackRest](/pb/), [PITR](/pitr/) |
+| Install and administer Pigsty | `pig sty`, `pig inventory`, `pig do` | [Pigsty](/sty/) |
+{.full-width}
 
 ## Linux compatibility {#linux-compatibility}
 
-The active support window covers PostgreSQL **15–19** on these Linux releases (PostgreSQL **18** is the default major; PGDG does not publish PostgreSQL 19 packages for `el8`). Each release has packages for **x86_64** and **aarch64**. Retired majors such as PostgreSQL 14 remain explicitly addressable via `-v 14` or `pg14*` aliases when compatible repositories are configured.
+PIG supports PostgreSQL **15 to 19** on the distributions below, on both **x86_64** and
+**aarch64**. Without `-v`, PIG targets the PostgreSQL it finds on the host, or 18 if there is none.
 
-| OS code | Distribution | Release |
+| OS code | Distribution | Version |
 |:---|:---|:---|
-| `el8` | RHEL, Rocky Linux, AlmaLinux | 8 |
+| `el8` | RHEL, Rocky Linux, AlmaLinux | 8 (no PostgreSQL 19: PGDG does not build it) |
 | `el9` | RHEL, Rocky Linux, AlmaLinux | 9 |
 | `el10` | RHEL, Rocky Linux, AlmaLinux | 10 |
 | `d12` | Debian | 12 |
@@ -63,23 +93,33 @@ The active support window covers PostgreSQL **15–19** on these Linux releases 
 | `u22` | Ubuntu | 22.04 LTS |
 | `u24` | Ubuntu | 24.04 LTS |
 | `u26` | Ubuntu | 26.04 LTS |
+{.full-width}
 
-Package availability varies by extension and target. On the target host, run:
+Not every extension is built for every combination. Check before you plan around one:
 
 ```bash
 pig ext avail vector
 ```
 
-The {{< param pgext_count >}} catalog entries include packaged SQL utilities and retained records for removed extensions. The website and CLI use this same [catalog-entry count](/ext/#catalog-count). Check the entry's status and availability before selecting a package. EL 7 and Debian 11 are outside the current package matrix.
+Older PostgreSQL versions such as 14 can still be selected with `-v 14` or a `pg14` alias, as
+long as a configured repository provides the packages. EL 7 and Debian 11 are no longer supported.
 
-The macOS binary supports catalog queries and commands such as inventory editing. PostgreSQL package installation uses Linux package managers. See [Installation](/install/) for the binary downloads.
+PIG also runs on macOS, for catalog queries, inventory editing, and other commands that do not
+install Linux packages. See [Installation](/install/) for the downloads.
 
 ## Choose a workflow {#choose-a-workflow}
 
-- **Use an existing host:** add repositories with `pig repo add pgsql -u`, then install the required packages.
-- **Configure all repositories on a new host:** use `pig repo set`. It backs up and replaces the existing repository definitions.
-- **Build a package:** prepare a build host and use the maintained specifications with [`pig build`](/build/).
-- **Prepare an offline installation:** collect packages with `pig ext import`, index them with `pig repo create`, and archive them with `pig repo cache`. See [offline repositories](/repo/).
-- **Write a script or agent workflow:** inspect `pig -o json --help` and use the supported output and plan options in the [command reference](/cmd/).
+- **Add extensions to an existing PostgreSQL host:** `pig repo add pgsql -u`, then
+  `pig ext add NAME`. The [tutorial](/start/) walks through it.
+- **Set up a fresh host:** `pig repo set` replaces the host's repository definitions with a
+  known-good set (after backing them up), then install as above.
+- **Install without internet access:** download packages with `pig ext import`, build a local
+  repository with `pig repo create`, and pack it with `pig repo cache`. See
+  [offline repositories](/repo/).
+- **Package an extension yourself:** prepare a build host and run [`pig build`](/build/).
+- **Deploy a full PostgreSQL platform:** [`pig sty`](/sty/) installs Pigsty, which adds high
+  availability, monitoring, and backups on top.
+- **Automate with scripts or an AI agent:** start with [scripts and agents](/cmd/#automation).
 
-The [Design Records](/design/) explain the main implementation decisions. The [release notes](/release/) describe changes in each published version.
+[Design Records](/design/) explain why PIG works the way it does. [Release notes](/release/)
+list the changes in each version.

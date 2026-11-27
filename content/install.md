@@ -1,71 +1,48 @@
 ---
 title: "Installation"
 linkTitle: "Installation"
-description: "How to download and install the pig package manager"
+description: "Install, update, and remove pig on Linux or macOS: install script, package repository, release archive, or source"
 weight: 30
 icon: fas fa-download
 categories: [Task]
 tags: [install, repo]
 ---
 
-Install PIG with the Linux installer, a system package, or a release archive. The current version is **v{{< param version >}}**. The [download page](/download/) lists all release files.
+PIG is a single executable with no runtime dependencies. The current version is
+**v{{< param version >}}**; the [download page](/download/) lists every release file.
 
-## Script installation {#script-installation}
+| Method | Choose it when |
+|:---|:---|
+| [Install script](#script-installation) | You want PIG on a Linux host now. One command |
+| [Package repository](#repository-installation) | You want `apt upgrade` or `dnf update` to keep PIG current |
+| [Release archive](#download-release-artifacts) | You are on macOS, or the host cannot run the script |
+| [Source](#build-from-source) | You want to modify PIG or build an unreleased commit |
+{.full-width}
 
-On Linux, run:
+## Install script {#script-installation}
 
 ```bash
-curl -fsSL https://repo.pigsty.io/pig | bash
+curl -fsSL https://repo.pigsty.io/pig | bash  # global
+curl -fsSL https://repo.pigsty.cc/pig | bash  # mainland China mirror
 ```
 
-In mainland China, use:
-
-```bash
-curl -fsSL https://repo.pigsty.cc/pig | bash
-```
-
-The script detects the architecture, downloads the RPM or DEB package, and installs it with `rpm` or `dpkg`. Installation requires root or `sudo` access.
-
-Check the installed version:
+The script detects the CPU architecture, downloads the matching RPM or DEB package, and installs it
+with `rpm` or `dpkg`, so it needs root or `sudo`. Check the result:
 
 ```bash
 pig version
 ```
 
-To select a published version, pass its version number:
+To install a particular release, pass its version:
 
 ```bash
 curl -fsSL https://repo.pigsty.io/pig | bash -s {{< param version >}}
 ```
 
-## Download release artifacts {#download-release-artifacts}
+## Package repository {#repository-installation}
 
-Choose a file for your operating system and architecture on the [download page](/download/#packages) or [GitHub release](https://github.com/pgsty/pig/releases/tag/v{{< param version >}}).
-
-| System | Format | Architecture names |
-|:---|:---|:---|
-| EL | RPM | `x86_64`, `aarch64` |
-| Debian, Ubuntu | DEB | `amd64`, `arm64` |
-| Linux | tar.gz | `amd64`, `arm64` |
-| macOS | tar.gz | `amd64` (Intel), `arm64` (Apple Silicon) |
-
-For a release archive, extract it and install the `pig` executable in a directory on your `PATH`. For example, on Apple Silicon:
-
-```bash
-curl -fLO https://github.com/pgsty/pig/releases/download/v{{< param version >}}/pig-v{{< param version >}}.darwin-arm64.tar.gz
-tar -xzf pig-v{{< param version >}}.darwin-arm64.tar.gz
-sudo mkdir -p /usr/local/bin
-sudo install -m 0755 pig /usr/local/bin/pig
-pig version
-```
-
-The release includes [SHA-256 checksums](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt). Use `sha256sum` on Linux or `shasum -a 256` on macOS to compare your downloaded file with its listed hash.
-
-The macOS binary supports catalog queries, inventory editing, and other commands that do not need Linux package managers. Install PostgreSQL packages on a [supported Linux host](/intro/#linux-compatibility).
-
-## Repository installation {#repository-installation}
-
-To manage PIG with the system package manager, add the [Pigsty Infra repository](https://pigsty.io/docs/repo/infra/). Choose the tab for your host:
+PIG is published in the [Pigsty Infra repository](https://pigsty.io/docs/repo/infra/). Add it once
+and the system package manager installs and upgrades PIG like any other package:
 
 ```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
 sudo tee /etc/apt/sources.list.d/pigsty-infra.list > /dev/null <<EOF
@@ -90,50 +67,84 @@ sudo dnf makecache
 sudo dnf install -y pig
 ```
 
-These definitions disable signature checks for the Pigsty repository. For key handling and verification settings, see [repository keys](/repo/#repo-key).
+These snippets trust the repository without checking package signatures (`trusted=yes`,
+`gpgcheck=0`), which is also PIG's default. To verify signatures, install the Pigsty key and
+enable checking as described in [repository keys](/repo/#repo-key).
+
+## Release archive {#download-release-artifacts}
+
+Pick the file for your system on the [download page](/download/#packages) or the
+[GitHub release](https://github.com/pgsty/pig/releases/tag/v{{< param version >}}):
+
+| System | Format | Architecture names |
+|:---|:---|:---|
+| EL | RPM | `x86_64`, `aarch64` |
+| Debian, Ubuntu | DEB | `amd64`, `arm64` |
+| Linux | tar.gz | `amd64`, `arm64` |
+| macOS | tar.gz | `amd64` (Intel), `arm64` (Apple Silicon) |
+{.full-width}
+
+Extract the archive and put the `pig` executable in a directory on your `PATH`. On Apple
+Silicon, for example:
+
+```bash
+curl -fLO https://github.com/pgsty/pig/releases/download/v{{< param version >}}/pig-v{{< param version >}}.darwin-arm64.tar.gz
+tar -xzf pig-v{{< param version >}}.darwin-arm64.tar.gz
+sudo mkdir -p /usr/local/bin
+sudo install -m 0755 pig /usr/local/bin/pig
+pig version
+```
+
+Each release publishes [SHA-256 checksums](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt).
+Compare them with `sha256sum` on Linux or `shasum -a 256` on macOS.
+
+On macOS, PIG queries the extension catalog, edits Pigsty inventories, and runs other commands that
+do not install Linux packages. PostgreSQL packages are installed on a
+[supported Linux host](/intro/#linux-compatibility).
 
 ## Update {#update}
 
-On Linux, update the executable with:
-
 ```bash
-sudo pig update
+sudo pig update            # latest release via apt/dnf
+sudo pig update -v {{< param version >}}  # a specific release
+sudo pig update -m         # download from the China mirror
 ```
 
-Use `-m` (`--mirror`) for the China mirror or `-v {{< param version >}}` to select that version. For an archive installation on macOS, download the new archive and replace the installed executable.
+If you installed from an archive, or on macOS, download the new archive and replace the binary.
 
-Refresh the extension catalog separately:
+The extension catalog has its own update cycle, often faster than PIG releases. Refresh it without
+upgrading PIG:
 
 ```bash
 pig ext reload
 ```
 
-This updates catalog metadata, leaving installed packages unchanged.
+This downloads catalog metadata to `~/.pig/`; installed packages are not touched.
 
 ## Uninstall {#uninstall}
 
-Choose the command that matches your installation:
-
 ```bash
-sudo apt remove pig              # Debian / Ubuntu package
-sudo dnf remove pig              # EL package
-sudo rm /usr/local/bin/pig        # Archive installed at this path
+sudo apt remove pig         # installed as a DEB
+sudo dnf remove pig         # installed as an RPM
+sudo rm /usr/local/bin/pig  # installed from an archive to this path
 ```
 
-If you installed the archive elsewhere, remove that executable instead. PostgreSQL and its extensions continue to run without PIG.
+PostgreSQL and its extensions keep running without PIG. To remove its downloaded catalogs too,
+delete `~/.pig/`.
 
 ## Build from source {#build-from-source}
 
-Install Git, Make, and the Go toolchain specified in the project's [go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod). Build the current release:
+You need Git, Make, and the Go version named in
+[go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod):
 
 ```bash
 git clone --branch v{{< param version >}} https://github.com/pgsty/pig.git
 cd pig
-go mod download
 make build
 ./pig version
 ```
 
-`make build` produces `./pig` for the current platform. The release workflow uses GoReleaser to produce RPM, DEB, and tar.gz files.
+`make build` produces `./pig` for the current platform. Release RPM, DEB, and tar.gz files are
+built with GoReleaser.
 
-Continue with [Getting started](/start/) to install PostgreSQL and enable an extension.
+Next: [Getting started](/start/) installs PostgreSQL and enables a first extension.

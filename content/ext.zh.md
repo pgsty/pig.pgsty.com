@@ -1,365 +1,321 @@
 ---
 title: "pig ext"
-description: "使用 pig ext 检索扩展目录并管理 PostgreSQL 扩展软件包"
+description: "查找 PostgreSQL 扩展，并按操作系统、架构和 PostgreSQL 大版本安装正确的软件包"
 weight: 120
 icon: fas fa-puzzle-piece
 categories: [参考]
 tags: [ext, catalog]
 ---
 
-`pig ext` 查询扩展目录，安装、升级或移除主机上的 PostgreSQL 扩展软件包。它也支持 PostgreSQL 内核包。安装软件包后，按扩展要求在数据库中执行 SQL 并修改配置。
+PostgreSQL 扩展分散在好几个地方：PGDG 仓库、Pigsty 仓库，以及 TimescaleDB、Citus 这类厂商自己的仓库。
+同一个扩展在不同平台上的包名也不一样：PostgreSQL 18 的 pgvector，在 EL 上叫 `pgvector_18`，
+在 Debian / Ubuntu 上叫 `postgresql-18-pgvector`；换个架构或大版本，可能根本没有包。
 
-| 命令           | 描述             | 备注                |
-|:-------------|:---------------|:------------------|
-| `ext list`   | 搜索扩展           |                   |
-| `ext info`   | 显示扩展详细信息       |                   |
-| `ext avail`  | 显示扩展可用性矩阵      |                   |
-| `ext status` | 显示主机可见的扩展文件/软件包 | 不会逐库查询            |
-| `ext scan`   | 扫描已安装的控制文件/共享库  | 不会逐库查询            |
-| `ext add`    | 安装扩展           | 需要 sudo 或 root 权限 |
-| `ext rm`     | 移除扩展           | 需要 sudo 或 root 权限 |
-| `ext update` | 更新扩展           | 需要 sudo 或 root 权限 |
-| `ext import` | 下载扩展以供离线使用     | 需要 sudo 或 root 权限 |
-| `ext link`   | 链接 PG 版本到 PATH | 需要 sudo 或 root 权限 |
-| `ext reload` | 刷新扩展目录         |                   |
-{.full-width .wide .expand}
+`pig ext` 维护一份 {{< param pgext_count >}} 个条目的扩展目录，记录每个扩展在每种操作系统、架构和 PostgreSQL
+大版本上由哪个包提供。你只需要说出扩展名，PIG 会解析出包名交给 `dnf` 或 `apt`，依赖解析和安装仍由包管理器完成。
 
-## 快速入门 {#quick-start}
+使用前先用 [`pig repo`](/zh/repo/) 配好软件仓库。要和扩展一起安装普通系统软件包，用 [`pig install`](/zh/cmd/#pig-install)。
 
-以下示例使用已运行的 PostgreSQL 18 实例。安装与启动步骤见 [快速上手](/zh/start/)。
+## 快速上手 {#quick-start}
 
-添加 PostgreSQL 仓库，查询扩展，再安装软件包：
+查找扩展、确认它的要求，然后为 PostgreSQL 18 安装：
 
 ```bash
-pig repo add pgsql -u
-pig ext list vector
-pig ext info vector
-pig ext add vector -v 18
+pig repo add pgsql -u            # 每台主机做一次：添加 PGDG 与 Pigsty 仓库
+pig ext list vector              # 在目录中搜索
+pig ext info vector              # 包名、是否需要预加载、如何 CREATE EXTENSION
+pig ext add vector -v 18         # 安装 PostgreSQL 18 对应的包
 ```
 
-在目标数据库中启用扩展，例如：
+然后在需要它的每个数据库里启用：
 
 ```sql
 CREATE EXTENSION vector;
 ```
 
-其他扩展见 [扩展列表](https://pigsty.cc/ext/list/)。
-扩展需要预加载或额外配置时，先按 `pig ext info NAME` 的提示完成配置，再启用扩展。
+修改软件包的命令在非 root 用户下会通过 `sudo` 调用包管理器。不加 `-y` 时，包管理器会先列出事务内容并请你确认。
 
-### 选择 PostgreSQL 安装 {#select-a-postgresql-installation}
+## 软件包与数据库 {#package-layer-vs-database-layer}
 
-- `-v, --version 18`：指定 PostgreSQL 主版本。
-- `-p, --path /path/to/pg_config`：指定一套 PostgreSQL 安装的 `pg_config`。
-- 两个参数不能同时使用。省略时，PIG 尝试探测本机 PostgreSQL；自动化脚本建议显式传入 `-v`。
+`pig ext` 管的是软件包，只负责把扩展文件放到主机上。在 PostgreSQL 里启用扩展是另一步，PIG 不会替你做。
 
-PGDG 默认路径为 EL 的 `/usr/pgsql-18/bin/pg_config`，以及 Debian/Ubuntu 的 `/usr/lib/postgresql/18/bin/pg_config`。包管理器负责解析 RPM/DEB 依赖；`-y` 自动确认软件包操作。
-
-## 软件包与数据库操作 {#package-layer-vs-database-layer}
-
-| 任务 | PIG 操作 | 数据库操作 |
+| 任务 | 主机上（`pig ext`） | 每个数据库里（你来做） |
 |:---|:---|:---|
-| 安装 | `ext add NAME` | 按要求配置预加载并执行 `CREATE EXTENSION` |
-| 升级 | `ext update NAME` | 按扩展升级说明执行 `ALTER EXTENSION ... UPDATE` |
-| 移除 | `ext rm NAME` | 先在受影响数据库中移除或迁移依赖，再卸载软件包 |
-| 检查 | `ext status` / `ext scan` 检查主机文件 | 查询 `pg_extension` 查看数据库已启用扩展 |
-| 刷新目录 | `ext reload` 更新扩展元数据 | 无 |
+| 安装 | `ext add NAME` | 需要时加入 `shared_preload_libraries` 并重启，再执行 `CREATE EXTENSION` |
+| 升级 | `ext update NAME` | 按扩展的发布说明执行 `ALTER EXTENSION ... UPDATE` |
+| 卸载 | `ext rm NAME` | 先 `DROP EXTENSION` 或迁移依赖对象 |
+| 查看 | `ext status`、`ext scan` 读取主机上的文件 | `\dx` 或 `pg_extension` 查看数据库已启用的扩展 |
 {.wide .expand}
 
-`pg_available_extensions` 显示服务器可用的扩展，`pg_extension` 显示当前数据库已启用的扩展。
+`pig ext info NAME` 会告诉你需要哪些数据库步骤。属性串里的 `l` 表示必须预加载，`d` 表示需要执行
+`CREATE EXTENSION`，`b` 表示带有可执行程序。
 
-## ext list {#ext-list}
+## 选择 PostgreSQL 安装 {#select-a-postgresql-installation}
 
-列出（或搜索）扩展目录中的条目。
+包名取决于 PostgreSQL 大版本，所以每个子命令都要有一个目标：
 
-```bash
-pig ext list                     # 列出所有扩展
-pig ext list duck                # 搜索包含 "duck" 的扩展
-pig ext list -v 18               # 按 PG 18 判断可用性
-pig ext ls olap                  # 列出 olap 类别扩展
-pig ext ls gis -v 16             # 列出 GIS 条目及其在 PG 16 上的可用性
-pig ext ls rag                   # 列出 RAG 类别扩展
-```
-
-分类筛选通过查询参数直接指定分类名实现，支持的分类包括：`time`, `gis`, `rag`, `fts`, `olap`, `feat`, `lang`, `type`, `func`, `util`, `admin`, `stat`, `sec`, `fdw`, `sim`, `etl`。
-
-| 参数 | 说明 |
+| 参数 | 目标 |
 |:---|:---|
-| `-v, --version` | 指定判断可用性时使用的 PG 版本；不可用的条目仍会列出 |
-| `--pkg` | 显示包名而非扩展名，仅列出主导扩展 |
+| `-v, --version 18` | PostgreSQL 18 |
+| `-p, --path /usr/pgsql-18/bin/pg_config` | 这个 `pg_config` 所属的那套安装 |
 {.full-width}
 
-Status 列取值：
+两者只能选一个。都不给时，PIG 使用 `PATH` 中 `pg_config` 所属的安装（见 [`ext link`](#ext-link)），
+找不到就按 PostgreSQL 18 处理。脚本里请显式传 `-v`，免得结果随主机的 `PATH` 变化。
 
-- `installed`：扩展已安装（绿色）
-- `available`：扩展可用但未安装（黄色）
-- `not avail`：扩展在当前系统不可用（红色）
+PGDG 的 `pg_config` 在 EL 上位于 `/usr/pgsql-18/bin/pg_config`，在 Debian / Ubuntu 上位于
+`/usr/lib/postgresql/18/bin/pg_config`。
 
-可用性判断与 text/JSON/YAML 摘要使用同一平台、架构和 PostgreSQL 版本。平台有包矩阵时，
-以矩阵为准，缺少对应单元格即不可用；条目没有矩阵时，沿用 RPM/DEB 版本元数据与平台例外规则。
-`amd64`/`x86_64`、`arm64`/`aarch64` 分别等价。macOS 的此状态只表示声明支持的 PostgreSQL 版本，
-不表示存在可安装的 RPM/DEB 包。
+## 查找扩展 {#find-extensions}
 
-### 目录计数 {#catalog-count}
+### ext list {#ext-list}
 
-官网与 CLI 按全部目录记录统计，包括 `pg_relation_sql` 这类已打包的 SQL 工具，以及已移除扩展的保留记录。当前内嵌目录共 {{< param pgext_count >}} 个条目。这个总数不表示每个条目都支持 `CREATE EXTENSION`，也不表示它们在所有平台上都可安装。
-
-无筛选列表包含全部记录。文本行数与 JSON/YAML 的 `data.count` 都表示实际返回的条目数；搜索统计匹配条目，`--pkg` 统计主导包记录。`ext avail` 的全局文本摘要使用完整目录总数。`ext reload` 的 `data.extension_count` 表示实际下载目录的记录数。
-
-[计数决策](/zh/design/catalog-entry-count/) 说明了统一口径的原因。默认扩展目录定义在 [**`cli/ext/assets/extension.csv`**](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv)。
-
-可用 `pig ext reload` 命令更新到最新扩展目录，数据将下载到 `~/.pig/extension.csv`；在线最新版目录同步发布于 [**repo.pigsty.cc/ext/data/extension.csv**](https://repo.pigsty.cc/ext/data/extension.csv)。
-
-## ext info {#ext-info}
-
-显示指定扩展的详细信息。
+按名称、包名或描述搜索目录，或者列出某个分类：
 
 ```bash
-pig ext info postgis        # 显示 PostGIS 详细信息
-pig ext info timescaledb    # 显示 TimescaleDB 信息
-pig ext info vector postgis # 显示多个扩展信息
+pig ext list                     # 整个目录
+pig ext list duck                # 模糊搜索：pg_duckdb、duckdb_fdw……
+pig ext list gis -v 16           # GIS 分类，按 PostgreSQL 16 判断可用性
+pig ext list --pkg               # 按软件包而不是按扩展逐行列出
 ```
 
-## ext avail {#ext-avail}
+状态列表示该扩展在本机操作系统、架构和目标 PostgreSQL 下是已安装、可安装还是不可用；不可用的条目也会列出。
+在 macOS 上，可用性只反映扩展声明支持的 PostgreSQL 版本，那里没有可安装的软件包。
 
-显示扩展的可用性矩阵，展示扩展在不同操作系统、架构和 PostgreSQL 版本上的可用情况。
+分类：`time`（时序）、`gis`（地理）、`rag`（向量与 AI）、`fts`（全文检索）、`olap`（分析）、`feat`（功能）、
+`lang`（过程语言）、`type`（数据类型）、`util`（工具）、`func`（函数）、`admin`（管理）、`stat`（监控统计）、
+`sec`（安全）、`fdw`（外部数据包装器）、`sim`（兼容其他数据库）、`etl`（复制与 ETL）。
+
+#### 目录计数 {#catalog-count}
+
+{{< param pgext_count >}} 这个数字统计的是目录中的全部记录：扩展本身、`pg_relation_sql` 这类打包发布的 SQL 工具，
+以及已移除扩展的保留记录。所以并非每个条目都能 `CREATE EXTENSION`，也并非每个条目在所有平台上都有包。
+官网与 CLI 使用同一口径，原因见[设计记录](/zh/design/catalog-entry-count/)。
+
+目录源文件是 [`cli/ext/assets/extension.csv`](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv)，
+同时发布在 [repo.pigsty.cc/ext/data/extension.csv](https://repo.pigsty.cc/ext/data/extension.csv)。
+
+### ext info {#ext-info}
+
+显示目录中关于某个扩展的全部信息：描述、许可证、RPM 与 DEB 包名、支持的 PostgreSQL 版本、依赖关系，
+以及安装和启用它的命令。
 
 ```bash
-pig ext avail                     # 显示当前系统上所有包的可用性
-pig ext avail timescaledb         # 显示 timescaledb 的可用性矩阵
-pig ext avail postgis pg_duckdb   # 显示多个扩展的可用性
-pig ext av pgvector               # 显示 pgvector 的可用性
-pig ext matrix citus              # avail 命令的别名
+pig ext info postgis
+pig ext info vector timescaledb
 ```
 
-可用性矩阵会显示扩展在各个操作系统（EL8/9/10, Debian 12/13, Ubuntu 22/24/26）、架构（x86_64/aarch64）和活跃 PostgreSQL 版本（15-19）上的可用情况。单扩展矩阵中，不适用组合（例如 `el8` × PG 19 或扩展不支持的大版本）会显示为 `n/a`，以区别于留空的缺包单元；全局 `pig ext avail` 视图仅展示当前系统支持的活跃 PostgreSQL 大版本列（`el8` 为 `15–18`，EL 9/10 与 Debian/Ubuntu 为 `15–19`）。
+### ext avail {#ext-avail}
 
-## ext status {#ext-status}
-
-显示所选 PostgreSQL 安装在当前主机上可见的扩展文件/软件包状态。
+以「操作系统 × 架构 × PostgreSQL 版本」矩阵展示扩展在哪些地方有包。别名：`matrix`。
 
 ```bash
-pig ext status              # 显示已安装扩展
-pig ext status -c           # 包含 contrib 扩展
-pig ext status -v 16        # 显示 PG 16 已安装扩展
+pig ext avail timescaledb        # 一个扩展在所有平台上的情况
+pig ext avail postgis pg_duckdb  # 多个扩展
+pig ext avail                    # 本机操作系统和架构上的全部扩展
 ```
 
-| 参数 | 说明 |
-|:---|:---|
-| `-c, --contrib` | 结果中包含 contrib 扩展 |
-{.full-width}
+矩阵覆盖 EL 8/9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的 x86_64 与 aarch64，以及 PostgreSQL 15–19。
+`n/a` 表示不适用的组合，例如 EL 8 上的 PostgreSQL 19，或扩展本身不支持的大版本；空白单元格表示没有对应的包。
 
-## ext scan {#ext-scan}
+## 安装与卸载 {#install-and-remove}
 
-扫描所选 PostgreSQL 安装的扩展目录。
+### ext add {#ext-add}
 
-```bash
-pig ext scan [-v version]
-```
-
-该命令读取所选 PostgreSQL 安装目录中的控制文件及相关文件。
-同时按目录元数据匹配共享库名称，因此没有控制文件的条目也可以显示为已安装，
-但这不意味着该条目支持 `CREATE EXTENSION`。
-
-## ext add {#ext-add}
-
-安装一个或多个 PostgreSQL 扩展。`pig ext add` 的同级别名包括 `pig ext install`、`pig ext ins` 与 `pig ext a`。顶层 [`pig install`](/zh/cmd/#pig-install) 也接受扩展别名和普通系统软件包。
+安装扩展软件包。别名：`install`、`ins`、`a`。
 
 ```bash
-pig ext add pg_duckdb            # 安装 pg_duckdb
-pig ext add pg_duckdb -v 18      # 为 PG 18 安装
-pig ext add pg_duckdb -y         # 自动确认安装
-pig ext add vector postgis       # 安装多个扩展
-pig ext add postgis --plan       # 预览安装计划，不执行
-
-# 使用顶层软件包安装命令
-pig install pg_duckdb
-pig install pg_duckdb -v 18 -y
-
-# 安装 PostgreSQL 软件包
-pig ext add pg18                 # 安装 PostgreSQL 18
-pig ext add pg18-client          # 仅安装客户端工具
-```
-
-以下别名用于选择 PostgreSQL 软件包组：
-
-| 别名 | 软件包 |
-|:---|:---|
-| `pg18` | 服务端、客户端、contrib 模块与过程语言 |
-| `pg18-server` | 服务端与 contrib 模块 |
-| `pg18-contrib` | EL 上独立的 contrib 包；Debian/Ubuntu 不提供该映射 |
-| `pg18-client` | 客户端工具 |
-| `pg18-devel` | 开发文件 |
-| `pg18-basic` | pg_repack、wal2json 和 pgvector |
-| `pgsql-common` | patroni、pgbouncer、pgbackrest、pg-exporter、pgbackrest-exporter、vip-manager，以及 patroni-etcd（EL）或 python3-etcd（Debian/Ubuntu） |
-{.full-width}
-
-将 `18` 替换为所需的大版本，也可以用 `pgsql` 配合 `-v 18`。
-安装特定软件包版本时，使用 `NAME=VERSION`，版本必须存在于已配置的仓库中。
-
-`pig install openhalo-19` 安装 `openhalodb-19`，包内包含 `aux_mysql` 2.0。
-`openhalo`、`openhalodb` 和 `openhalo19` 都固定指向这个包，即使主机默认使用其他 PostgreSQL 大版本。显式传入 `-v` 时只能选择 19。
-支持 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的 x86-64 和 ARM64。
-按路径选择这套安装时，用 `-p /usr/halo-19/bin/pg_config`。
-
-### 分类别名 {#category-aliases}
-
-分类别名会根据当前平台和 PostgreSQL 大版本矩阵选择软件包。带数字的形式从别名中取得目标大版本；
-`pgsql-<category> -v N` 与 `pgN-<category>` 使用相同的目标大版本。
-
-```bash
-pig ext add pg14-gis --plan
-pig ext add pgsql-gis -v 14 --plan
-pig install pg14-gis --plan
-```
-
-`pgsql-<category>` 未指定版本时，沿用现有命令的版本探测与默认选择；解析器使用最终得到的目标版本，
-未探测到实例且未指定目标时默认为推荐版本 PostgreSQL 18。活跃版本（15–19）严格使用所选操作系统和架构对应的矩阵行。
-已知操作系统缺少的矩阵单元仍视为不可用；可见的主导非 contrib 条目解析到相同软件包时会去重。已退役大版本
-（`pg10`–`pg14`）仍可显式调用：矩阵中仍有对应单元时按矩阵判断，矩阵裁剪后按非 fork 条目的 `rpm_pg`/`deb_pg`
-元数据回退解析。当前 Beta PostgreSQL 目标（`pg20`）继续沿用借用最新稳定版（`19`）矩阵且仅保留 PGDG 来源条目的兼容策略。
-
-软件包名称由目录针对目标大版本给出。例如 EL 上 PG14/15 的 pgaudit 会解析为 `pgaudit_14`/`pgaudit_15`，
-PostGIS 3.7 系列会解析为 `postgis37_N`；地址标准化器和 PG16 以上的 Tiger Geocoder 使用各自独立的目录条目。
-已配置的软件源必须提供所选软件包。
-
-| 参数 | 说明 |
-|:---|:---|
-| `-v, --version` | 指定 PG 大版本 |
-| `-y, --yes` | 自动确认安装 |
-| `--plan` | 预览安装计划，不执行包管理器命令 |
-{.full-width}
-
-软件包安装成功，只代表主机上已有扩展文件。请按照 `ext info` 给出的提示完成预加载、重启与 `CREATE EXTENSION`。
-
-## ext rm {#ext-rm}
-
-通过扩展名或显式软件包组别名，选择要卸载的操作系统软件包。
-
-```bash
-pig ext rm pg_duckdb             # 移除 pg_duckdb
-pig ext rm pg_duckdb -v 18       # 移除 PG 18 版本
-pig ext rm pgvector -y           # 自动确认移除
-pig ext rm pgvector --plan       # 预览移除计划，不执行
-pig ext rm plpython3u -v 18      # 移除独立语言包
-pig ext rm pg18-contrib --plan   # 预览整个 contrib 包的卸载（仅 EL）
-pig ext rm pg18-server --plan    # 预览显式 server 软件包组的卸载
-pig ext rm orioledb-server -v 18 --plan  # 预览 OrioleDB 内核的卸载
+pig ext add pg_duckdb -v 18      # 为 PostgreSQL 18 安装一个扩展
+pig ext add vector postgis       # 一次装多个
+pig ext add postgis --plan       # 只显示解析出的软件包，不安装
+pig ext add pg_duckdb -y         # 让包管理器直接执行，不再询问
+pig ext add postgis=3.5 -v 18    # 锁定仓库中存在的某个版本
 ```
 
 | 参数 | 说明 |
 |:---|:---|
-| `-v, --version` | 指定 PG 大版本 |
-| `-y, --yes` | 自动确认移除 |
-| `--plan` | 预览移除计划，不执行包管理器命令 |
+| `-v, --version` | 目标 PostgreSQL 大版本 |
+| `-y, --yes` | 自动确认包管理器的事务 |
+| `--plan` | 打印解析出的软件包，不调用包管理器 |
 {.full-width}
 
-该命令移除的是操作系统软件包，而不是数据库对象。删除共享文件前，应先在所有受影响数据库中移除或迁移依赖它的扩展。
+参数必须是目录中的扩展名或下面的别名，其他名称会报错。`pig install` 接受同样的名称，
+并且会把不认识的名称原样当作系统软件包传给包管理器。
 
-server、contrib 集合与受支持的替代内核包受卸载保护。通过 `pg_trgm`、`earthdistance`、
-`tablefunc`、`plpgsql` 等扩展名，不能卸载提供该扩展的 server 或 contrib 包。
-确实要卸载整个软件包组时，必须显式选择对应别名：
+安装成功只代表文件已就位，还要完成[软件包与数据库](#package-layer-vs-database-layer)中的数据库步骤。
 
-| 选择方式 | 卸载规则 |
-|:---|:---|
-| `pg18-server`、`pgsql-server -v 18` | 允许显式 server 包组；EL 上还包含 libraries 和 contrib |
-| `pg18`、`pg18-mini`、`pg18-core`、`pg18-full`、`pg18-main`、`postgresql -v 18` | 允许选定的 PostgreSQL 软件包组 |
-| `pg18-contrib`、`pgsql-contrib -v 18` | EL 允许；Debian/Ubuntu 的映射没有独立 contrib 包，因此拒绝 |
-| `plpython3u`、`pltcl`、`pltclu`、`plperl`、`plperlu` | 允许独立语言包，包括共用同一包的受信与非受信变体 |
-| `spock`、`snowflake`、`lolor`、`orioledb`、`pg_tde`、`aux_mysql` | 通过扩展名命中内核包，拒绝 |
-| `pgedge -v 18`、`orioledb-server -v 18`、`ivorysql -v 18`、`babelfish -v 18`、`openhalo -v 19`、`openhalo-19`、`openhalo19` | 允许显式选定的内核软件包组 |
+#### 软件包别名 {#package-aliases}
+
+别名用来安装 PostgreSQL 本身和常用的软件包组合。把 `18` 换成你需要的大版本即可；
+`pgsql-…` 加 `-v 18` 与 `pg18-…` 等价。
+
+| 别名 | 安装内容 | 典型用途 |
+|:---|:---|:---|
+| `pg18` | 服务端、客户端、contrib、PL/Perl、PL/Python、PL/Tcl | 常规 PostgreSQL 安装 |
+| `pg18-mini` | 服务端、客户端与 contrib | 最小服务端 |
+| `pg18-main` | `pg18` 加 pg_repack、wal2json、pgvector | Pigsty 节点默认组合 |
+| `pg18-full` | `pg18` 加开发文件（EL 还包括 JIT 与测试包） | 构建主机 |
+| `pg18-server` | 服务端与 contrib | 不需要额外过程语言的服务端 |
+| `pg18-client` | `psql`、`pg_dump` 等客户端工具 | 应用服务器、跳板机 |
+| `pg18-devel` | 头文件与 `pg_config` | 编译扩展 |
+| `pg18-contrib` | contrib 包（仅 EL；Debian / Ubuntu 的 contrib 包含在服务端包里） | |
+| `pg18-basic` | pg_repack、wal2json、pgvector | 给已有服务端补齐常用扩展 |
+| `pg18-gis`、`pgsql-gis` | 某个目录分类下的全部软件包 | 见[分类别名](#category-aliases) |
+| `pgsql-common` | Patroni、pgBouncer、pgBackRest、pg_exporter、pgbackrest_exporter、vip-manager | 高可用与备份组件 |
 {.full-width}
 
-带数字的别名使用自己的大版本：`pg18-server -v 17` 仍选择 PostgreSQL 18。
-既有固定版本别名 `pgtde`、`percona-core`、`percona-main` 选择 PG 18。
-`orioledb` 保留扩展含义；明确卸载内核时使用 `orioledb-server`。
-分类别名和扩展包简称都不能授予内核卸载权限。
+带数字的别名始终使用自己的大版本：`pg18-server -v 17` 选中的仍然是 PostgreSQL 18。
 
-每项输入都在软件包去重前检查。任意一项违反保护规则，整次请求都会在调用 sudo 或包管理器前拒绝。
-将 `pg18-server` 加到含 `pg_trgm` 的请求中，也不会为后者授权；参数顺序和 `--yes` 都不改变判定。
-执行返回错误码 `100102`、退出状态 `2`。被阻止的 `--plan` 同样退出 `2`，包含失败的前置条件，
-不包含卸载动作；结构化 stdout 仍只有一个计划对象。
+PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedge`、`ivorysql`、`babelfish`、`polardb`、
+`percona-core`。`openhalo` 安装 OpenHalo，它只基于 PostgreSQL 19 构建：显式 `-v` 只能是 `19`，
+提供 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的包。装好后用 `-p /usr/halo-19/bin/pg_config` 选中这套内核。
 
-允许执行的计划列出操作系统软件包及其在目录中提供的扩展，包括同包内其他扩展，
-但不模拟 APT/DNF 可能追加的依赖卸载。边界说明见[设计记录](/zh/design/protected-package-removal/)。
+#### 分类别名 {#category-aliases}
 
-## ext update {#ext-update}
-
-将指定软件包更新到已配置仓库提供的版本。不带参数时，命令不执行更新。
+分类别名会安装某个目录分类下、在本机操作系统和架构上有目标 PostgreSQL 版本软件包的全部扩展。
+contrib 模块不包括在内，服务端已经自带。
 
 ```bash
-pig ext update                   # no-op：必须显式指定目标
-pig ext update pg_duckdb         # 更新特定扩展
-pig ext update postgis timescaledb  # 更新多个扩展
-pig ext update pg_duckdb -y      # 自动确认更新
-pig ext update pg_duckdb -m      # 先从中国镜像刷新扩展目录
+pig ext add pg17-gis --plan      # PostgreSQL 17 的全部 GIS 扩展
+pig ext add pgsql-olap -v 18     # 用 -v 指定版本的写法
+pig install pg18-rag --plan      # pig install 同样接受分类别名
 ```
+
+不带数字也不带 `-v` 时，`pgsql-<分类>` 按[选择 PostgreSQL 安装](#select-a-postgresql-installation)中的规则确定目标。
+先用 `--plan` 看一眼清单：一个分类可能有几十个包。
+
+有两类目标的解析方式不同。已退役的大版本（`pg10`–`pg14`）使用目录中仍为它们记录的包名，其中一些包可能已经不在仓库里了。
+Beta 大版本（`pg20`）只包含 PGDG 的包，因为 Pigsty 不为 PostgreSQL Beta 构建扩展。
+这样设计的原因见[设计记录](/zh/design/category-alias-target-version/)。
+
+### ext rm {#ext-rm}
+
+从主机上卸载扩展软件包。别名：`remove`、`r`。
+
+```bash
+pig ext rm pg_duckdb -v 18       # 卸载一个扩展包
+pig ext rm vector --plan         # 查看会卸载哪些包、影响哪些扩展
+pig ext rm plpython3u -v 18      # 过程语言包可以直接按名称卸载
+pig ext rm pg18-contrib --plan   # 卸载整个 contrib 包（仅 EL）
+```
+
+> [!WARNING]
+> `ext rm` 删除的是文件，不是数据库对象。先在每个用到该扩展的数据库里删除或迁移它；
+> 数据库仍引用已被删掉的共享库时，加载就会失败。
+
+有些扩展装在你几乎不会想卸载的包里：`pg_trgm`、`earthdistance` 属于 contrib，`plpgsql` 属于服务端，
+`spock`、`aux_mysql` 属于替代内核。「卸载提供 `pg_trgm` 的那个包」等于把 PostgreSQL 一起卸掉。
+因此，扩展名或分类别名永远不会卸载服务端、contrib 包或内核包。确实要卸载这些包时，直接写出整组的名字：
+
+| 要卸载的对象 | 写法 |
+|:---|:---|
+| PostgreSQL 服务端 | `pg18-server`（EL 上同时包括 libs 与 contrib） |
+| 整套 PostgreSQL | `pg18`、`pg18-mini`、`pg18-core`、`pg18-full` 或 `pg18-main` |
+| contrib 包 | `pg18-contrib`（仅 EL） |
+| 替代内核 | `orioledb-server`、`pgedge`、`ivorysql`、`babelfish` 或 `openhalo`，配合 `-v` |
+{.full-width}
+
+一次请求里只要有一个名称被拦下，PIG 就在执行任何操作前拒绝整个请求，`--yes` 也不能绕过。
+计划会列出要卸载的包，以及这些包提供的全部目录扩展，但不包括包管理器可能连带卸载的依赖包，
+所以还要看一眼包管理器的事务内容。完整规则见[设计记录](/zh/design/protected-package-removal/)。
+
+### ext update {#ext-update}
+
+把指定的扩展包升级到已配置仓库中的最新版本。
+
+```bash
+pig ext update pg_duckdb         # 升级一个扩展
+pig ext update postgis timescaledb -y
+pig ext update pg_duckdb -m      # 先从 pigsty.cc 镜像刷新扩展目录
+```
+
+必须写出扩展名：不带参数的 `pig ext update` 什么也不做，避免误把所有东西都升级了。
+这个命令只升级软件包，之后请按扩展的发布说明，在每个数据库里执行 `ALTER EXTENSION ... UPDATE`。
 
 | 参数 | 说明 |
 |:---|:---|
-| `-v, --version` | 指定 PG 大版本 |
-| `-y, --yes` | 自动确认更新 |
-| `-m, --mirror` | 更新软件包前，优先从 `pigsty.cc` 镜像刷新扩展目录；软件包仍从已配置的系统仓库下载 |
+| `-v, --version` | 目标 PostgreSQL 大版本 |
+| `-y, --yes` | 自动确认包管理器的事务 |
+| `-m, --mirror` | 先从 `pigsty.cc` 刷新扩展目录；软件包仍从已配置的仓库下载 |
 {.full-width}
 
-该命令不会执行 SQL 迁移。软件包升级完成后，请按扩展发布说明，在每个适用数据库中执行 `ALTER EXTENSION ... UPDATE`。
+## 查看主机 {#inspect-the-host}
 
-## ext import {#ext-import}
+### ext status {#ext-status}
 
-下载扩展包到本地仓库，便于离线安装。
+列出本机目标 PostgreSQL 已安装的扩展。
 
 ```bash
-pig ext import postgis                # 导入 PostGIS 包
-pig ext import timescaledb pg_cron    # 导入多个扩展包
-pig ext import pg16                   # 导入 PostgreSQL 16 包
-pig ext import pgsql-common           # 导入常用工具包
-pig ext import -d /www/pigsty postgis # 指定路径导入
+pig ext status                   # 当前活跃的安装
+pig ext status -v 16             # PostgreSQL 16
+pig ext status -c                # 包含 contrib 模块
 ```
+
+它读取安装目录中的文件，不连接任何数据库。要看某个数据库启用了哪些扩展，在 `psql` 里执行 `\dx`。
+
+### ext scan {#ext-scan}
+
+扫描目标安装的扩展目录，把控制文件和共享库与目录逐一比对。
+
+```bash
+pig ext scan -v 18
+```
+
+因为也会比对共享库，`scan` 可能列出没有控制文件的模块，例如只需预加载的库。被列出不代表它能 `CREATE EXTENSION`。
+
+## 离线软件包与运行环境 {#catalog-and-environment}
+
+### ext import {#ext-import}
+
+把扩展软件包及其依赖下载到本地目录，用来制作离线仓库。别名：`get`。
+
+```bash
+pig ext import postgis timescaledb pg_cron   # 下载到 /www/pigsty
+pig ext import pg18 pgsql-common             # 别名同样可用
+pig ext import -d /srv/repo postgis          # 下载到其他目录
+```
+
+请在与目标主机相同的操作系统版本和架构上执行。下载完成后，按[离线仓库](/zh/repo/#offline-repository)中的步骤建索引、打包。
+
+部分名称无法解析时，PIG 仍会下载其余的包，然后以失败退出；输出会列出哪些下载了、哪些失败了。
+下载失败也可能在目录里留下不完整的文件。
 
 | 参数 | 说明 |
 |:---|:---|
-| `-d, --repo` | 指定仓库目录（默认 `/www/pigsty`） |
+| `-d, --repo` | 目标目录（默认 `/www/pigsty`） |
 {.full-width}
 
-部分名称无法解析时，已解析出的包仍会下载，但命令以失败退出。结构化结果保留 `requested`、
-已解析的 `packages`、确认完成的 `downloaded` 与无法解析的 `failed` 名称。
-原生下载命令失败也可能在目标目录留下文件；失败不表示回滚，也不表示下载完整。
+### ext link {#ext-link}
 
-Debian/Ubuntu 上，`<virtual-package>` 这样的虚拟依赖标记不会加入下载包名列表，
-真实软件包依赖仍参与下载。
-
-JSON/YAML 输出及 `PIG_NON_INTERACTIVE=1` 使用非交互 sudo。提权需要密码时，命令直接失败，
-不会等待输入；请先配置适当的 sudo 权限。
-
-## ext link {#ext-link}
-
-将指定 PG 版本链接到系统 PATH。
+把某一套 PostgreSQL 设为本机默认。PIG 让 `/usr/pgsql` 指向它，并写入 `/etc/profile.d/pgsql.sh`，
+把它的 `bin` 目录加入 `PATH`。此后 `psql`、`pg_config` 都指向这个版本，PIG 和构建工具也把它当作活跃安装。
 
 ```bash
-pig ext link 18                  # 链接 PG 18 到 PATH
-pig ext link pg17                # pg 前缀会被剥离，链接 PG 17
-pig ext link 16                  # 链接 PG 16 到 /usr/pgsql
-pig ext link /usr/pgsql-16       # 从指定路径链接到 /usr/pgsql
-pig ext link polar               # 链接 PolarDB / PolarPG 安装
-pig ext link /usr/polar-17       # 从指定 PolarDB 路径链接
-pig ext link null                # 取消当前 PostgreSQL 链接
-pig ext link none                # null / none / nil / nop / no 均可取消链接
+pig ext link 18                  # 指向 PG 18 的安装目录
+pig ext link /usr/pgsql-16       # 指定安装目录
+pig ext link polar               # PolarDB for PostgreSQL
+pig ext link none                # 删除链接和 profile 脚本
 ```
 
-相对安装路径以调用者的当前工作目录解析。空路径、`/usr/` 等系统根路径，以及包含 shell
-展开字符或换行的路径，会在修改链接或 profile 前被拒绝。
-
-该命令创建 `/usr/pgsql` 软链接，并写入 `/etc/profile.d/pgsql.sh`。在当前 Shell 中加载配置：
+在当前 Shell 中加载 profile：
 
 ```bash
 . /etc/profile.d/pgsql.sh
 ```
 
-## ext reload {#ext-reload}
+### ext reload {#ext-reload}
 
-刷新扩展元数据。
+从 repo.pigsty.io 下载最新的扩展目录（失败时改用 repo.pigsty.cc），保存到 `~/.pig/extension.csv`。
 
 ```bash
-pig ext reload                   # 刷新扩展目录
+pig ext reload
 ```
 
-更新后的文件会放置于 `~/.pig/extension.csv` 中。
+`~/.pig/extension.csv` 存在时 PIG 使用它，否则使用内嵌目录。删除该文件即可回到当前 PIG 版本自带的目录。
+刷新只影响元数据，已安装的软件包不受影响。
+
+## 设计记录 {#design-records}
+
+- [官网与 CLI 统一按目录条目计数](/zh/design/catalog-entry-count/)
+- [分类别名按目标 PostgreSQL 大版本解析](/zh/design/category-alias-target-version/)
+- [受保护软件包只能通过显式内核别名卸载](/zh/design/protected-package-removal/)

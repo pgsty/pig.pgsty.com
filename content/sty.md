@@ -1,361 +1,370 @@
 ---
 title: "pig sty"
-description: "Manage Pigsty installation with pig sty"
+description: "Install Pigsty from a controller node: download it, prepare Ansible, generate the configuration, and deploy"
 weight: 150
 icon: fas fa-server
 categories: [Reference]
 tags: [sty]
 ---
 
-`pig sty` installs Pigsty, prepares the controller, generates configuration, and runs deployment playbooks. It also manages dashboards through the Grafana HTTP API.
+Pigsty is deployed from one controller node, which runs Ansible against the hosts declared in its
+Inventory (`pigsty.yml`). `pig sty` handles the controller side: it downloads Pigsty, gets Ansible
+working (online or from an offline package), generates `pigsty.yml` from a template, and starts
+the deployment playbook. It also loads and exports the Grafana dashboards that ship with Pigsty.
+
+Use [`pig inventory`](/inventory/) to review or edit the generated configuration, and
+[`pig do`](/do/) to run individual administration playbooks after deployment.
+
+## Install Pigsty {#quick-start}
+
+Run these steps on the controller:
+
+1. Download Pigsty into `~/pigsty`.
+
+   ```bash
+   pig sty init
+   ```
+
+1. Make the controller able to run Ansible. Boot installs Ansible and its Python dependencies,
+   configures package repositories, and stages an offline package if one is present.
+
+   ```bash
+   pig sty boot
+   ```
+
+1. Generate `pigsty.yml` from a template. `-g` replaces the template's well-known demo passwords
+   with random ones; use it for anything other than a throwaway sandbox.
+
+   ```bash
+   pig sty conf -g
+   ```
+
+1. Review the target hosts and settings, then validate the file.
+
+   ```bash
+   pig inventory edit
+   pig inventory validate
+   ```
+
+1. Deploy.
+
+   ```bash
+   pig sty deploy
+   ```
+{.steps}
+
+The [Pigsty installation guide](https://pigsty.io/docs/setup/install/) covers the deployment
+itself, including hardware, network, and template choices.
 
 | Command | Purpose |
 |:---|:---|
-| `sty init` | Download and extract Pigsty into an installation directory |
-| `sty boot` | Install Ansible dependencies and prepare the controller |
-| `sty conf` | Generate and validate an inventory from a template |
-| `sty deploy` | Run the deployment playbook |
-| `sty list` / `sty get` | List or download Pigsty releases |
-| `sty grafana` | Manage Grafana dashboards, language, and theme; alias `gf` |
-
-## Quick Start {#quick-start}
-
-Run these commands on the controller:
-
-```bash
-pig sty init                     # download Pigsty
-pig sty boot                     # prepare Ansible and the controller
-pig sty conf -g                  # generate configuration with random passwords
-pig inventory edit              # review target hosts and deployment settings
-pig sty deploy                   # run the deployment
-```
-
-`deploy` starts the playbook immediately and changes the hosts selected by the inventory. See the [Pigsty installation guide](https://pigsty.io/docs/setup/install/) for the full procedure.
-
-`boot` also attempts to initialize a missing `~/pigsty` directory. Run `init` first to select a version or path. Use [`pig inventory`](/inventory/) to edit and validate an existing configuration.
+| [`sty init`](#sty-init) | Download and extract Pigsty |
+| [`sty boot`](#sty-boot) | Prepare Ansible, repositories, and an offline package on the controller |
+| [`sty conf`](#sty-conf) | Generate and validate `pigsty.yml` from a template |
+| [`sty deploy`](#sty-deploy) | Run the deployment playbook |
+| [`sty list`](#sty-list) / [`sty get`](#sty-get) | List or download Pigsty releases |
+| [`sty grafana`](#sty-grafana) | Load, export, and clean Grafana dashboards; alias `gf` |
+{.full-width}
 
 ## sty init {#sty-init}
 
-Download and install the Pigsty distribution into `~/pigsty`.
+Download a Pigsty release and extract it into `~/pigsty`. The default is the latest release.
 
 ```bash
-pig sty init                   # install latest version to ~/pigsty
-pig sty init -f                # install and overwrite existing pigsty directory
-pig sty init -m                # prefer the pigsty.cc mirror for downloads
-pig sty init -p /tmp/pigsty    # install to selected directory /tmp/pigsty
-pig sty init -v {{< param pigsty_version >}}       # install this documented Pigsty version
-pig sty init 4                 # install the latest release in the 4.x series
+pig sty init                 # latest release into ~/pigsty
+pig sty init -v {{< param pigsty_version >}}        # a specific version
+pig sty init 4               # latest release in the 4.x series
+pig sty init -p /opt/pigsty  # another directory
+pig sty init -m              # download from the pigsty.cc mirror first
+pig sty init -f              # replace an existing directory
 ```
 
 | Option | Description |
 |:---|:---|
-| `-p`, `--path` | Target installation directory (default `~/pigsty`) |
-| `-f`, `--force` | Force overwrite of existing pigsty directory |
+| `-v`, `--version` | Pigsty version; also accepted as a positional argument |
+| `-p`, `--path` | Installation directory (default `~/pigsty`) |
+| `-f`, `--force` | Overwrite an existing installation directory |
 | `-m`, `--mirror` | Prefer the `pigsty.cc` mirror |
-| `-v`, `--version` | Pigsty version |
-| `-d`, `--dir` | Download directory (default `/tmp`) |
-| `--accept-eula` | Accept the Pigsty Pro EULA without an interactive prompt; applies to Pro releases |
+| `-d`, `--dir` | Download directory for the tarball (default `/tmp`) |
+| `--accept-eula` | Accept the Pigsty Pro EULA without a prompt (Pro releases only) |
 {.full-width}
+
+An existing directory is left alone unless you pass `-f`. With `-f` its contents are replaced,
+including a `pigsty.yml` you edited there, so copy the configuration out first.
 
 ## sty boot {#sty-boot}
 
-Prepare Ansible and its Python dependencies, configure online or offline repositories, and check localhost SSH and the Pigsty directory.
+A fresh controller usually cannot run Pigsty's playbooks yet: Ansible is missing, the package
+repositories may be unreachable, and an offline package may still be sitting in a tarball. Boot
+fixes these in one step.
 
 ```bash
-pig sty boot                         # online bootstrap with the default region
-pig sty boot -r china                # use China-region repositories
-pig sty boot -m                      # equivalent to --region china
-pig sty boot -k                      # preserve existing repository definitions
-pig sty boot -p /path/to/pkg.tgz     # use an explicit offline package
-pig sty boot -p https://host/pkg.tgz # download and use an offline package
-pig sty boot -o json                 # machine-readable result and warnings
+pig sty boot                      # online, region detected automatically
+pig sty boot -m                   # use the China-region mirrors (same as -r china)
+pig sty boot -p /path/to/pkg.tgz  # use an offline package
+pig sty boot -p https://host/pkg.tgz # download an offline package, then use it
+pig sty boot -k                   # keep the existing repository definitions
 ```
-
-You may invoke the command without `sudo`. Pig resolves and downloads an explicit source first,
-then re-executes itself through `sudo` once when root access is required. Set `PIG_NO_SUDO=1` to
-disable automatic elevation. JSON/YAML output and `PIG_NON_INTERACTIVE=1` make sudo
-non-interactive; if elevation requires a password, the command fails without waiting for input.
-
-### Bootstrap stages {#bootstrap-stages}
-
-1. On Debian 12/13, check and attempt to repair the `en_US.UTF-8` locale.
-2. Check that Ansible runs and that its Python environment provides `yaml`, `jmespath`, and either `cryptography` or `OpenSSL`.
-3. Prepare the selected offline repository. If Ansible is unusable, install controller dependencies and check it again.
-4. Check helper tools, prepare key-based SSH to `127.0.0.1` for the invoking administrator, and attempt to initialize a missing `~/pigsty`.
-
-PIG prepares a selected or discovered offline repository even when Ansible already works. Use this command to stage offline packages on a ready controller.
-
-### Source selection and modes {#source-selection-and-modes}
-
-The result records one of four bootstrap modes:
-
-| Mode | Meaning |
-|------|---------|
-| `ready` | Ansible was already usable and no offline source needed preparation. |
-| `offline` | An explicit, discovered, or existing offline repository was selected. |
-| `online` | Regional online repositories were configured to repair the controller. |
-| `existing` | An online refresh failed under `--keep`, and existing repository definitions were successfully used as a fallback. |
-
-PIG selects a source as follows:
-
-- `--path` accepts a local archive or an HTTP(S) URL. URL credentials are rejected, and a bad
-  explicit source is a hard error rather than an online fallback.
-- Automatic discovery tries `/var/tmp/pkg.tgz`, then `/tmp/pkg.tgz` only if the first path does
-  not exist. An unreadable or unsafe first candidate does not select the legacy file. The selected
-  archive must be a regular, non-group/world-writable file
-  owned by root or the invoking sudo user. Unsafe candidates are ignored with a warning.
-- A complete `/www/pigsty` repository takes precedence over a selected package. If both exist,
-  the existing repository is reused and the package is left untouched with a warning.
-- Archives are downloaded and extracted by Pig itself. If `/www` does not exist, Pig creates
-  `/data/nginx` and the expected `/www -> /data/nginx` symbolic link before committing content.
-
-Offline mode enables only the strict `pigsty-local` repository. Online mode configures the
-selected region and installs the `node` and `pigsty` controller modules. It reuses or installs
-Pigsty's embedded signing key and enables signature checks when key preparation succeeds.
-If implicit-key preparation fails, it records a warning and continues with the selected Pigsty
-repositories' signature checks disabled. With explicit `gpgkey` or `signed-by` metadata,
-failure to prepare the referenced key is fatal; see [`pig repo`](/repo/#trust-and-configuration-ownership).
-
-### Repository replacement and recovery {#repository-replacement-and-recovery}
-
-By default, PIG backs up existing definitions before writing new ones. If repository setup or package installation fails, it attempts to restore the backup and reports the result. `--keep` preserves existing definitions and allows a fallback to them if an online refresh fails.
-
-Ansible installation or validation failure makes the command fail. Incomplete SSH, locale, or Pigsty-directory setup produces warnings.
 
 | Option | Description |
 |:---|:---|
-| `-r`, `--region` | Region, such as `default`, `china`, or `europe` |
-| `-m`, `--mirror` | Equivalent to `--region china`; mutually exclusive with `--region` |
-| `-p`, `--path` | Offline package file or HTTP(S) URL; an invalid explicit source is a hard error |
-| `-k`, `--keep` | Preserve existing repositories instead of replacing them |
+| `-r`, `--region` | Repository region, such as `default`, `china`, or `europe` |
+| `-m`, `--mirror` | Same as `--region china`; cannot be combined with `--region` |
+| `-p`, `--path` | Offline package: a local file or an HTTP(S) URL |
+| `-k`, `--keep` | Keep existing repository definitions instead of replacing them |
 {.full-width}
+
+You can run boot without `sudo`. When a step needs root, PIG re-executes itself through `sudo`
+once. Set `PIG_NO_SUDO=1` to disable that.
+
+### What boot does {#bootstrap-stages}
+
+1. On Debian 12/13, checks the `en_US.UTF-8` locale and tries to repair it, because Ansible
+   cannot start without it.
+1. Checks that Ansible runs and that its Python environment has `yaml`, `jmespath`, and
+   `cryptography` or `OpenSSL`.
+1. Prepares the offline repository, if one is selected or found. If Ansible is not usable, installs
+   it from that repository or from the online repositories.
+1. Sets up key-based SSH from your account to `127.0.0.1`, and initializes `~/pigsty` if it is
+   missing.
+
+A failure to get Ansible working fails the command. Problems in the last stage (SSH, locale,
+`~/pigsty`) are reported as warnings so you can fix them by hand.
+
+### Online or offline {#source-selection-and-modes}
+
+Boot uses an offline package when you pass `-p`, or when it finds `/var/tmp/pkg.tgz` (or the older
+`/tmp/pkg.tgz`). A package found automatically is used only if it is owned by root or by the user
+who ran `sudo` and is not writable by group or others; otherwise boot ignores it with a warning.
+The package is extracted under `/www`, which boot creates as a link to `/data/nginx` if it does not
+exist. If `/www/pigsty` already holds a complete local repository, boot reuses it and leaves the
+package untouched. Boot prepares the offline repository even when Ansible already works, so you
+can also use it to stage packages on a ready controller.
+
+Offline mode enables only the local `pigsty-local` repository. Online mode configures the `node`
+and `pigsty` repository modules for the selected region and enables Pigsty package signature
+checks when the signing key can be prepared (see [repository keys](/repo/#repo-key)).
+
+The result reports which mode was used:
+
+| Mode | Meaning |
+|------|---------|
+| `ready` | Ansible already worked and there was no offline package to prepare |
+| `offline` | An offline package or existing local repository was used |
+| `online` | Online repositories were configured to install Ansible |
+| `existing` | The online refresh failed under `--keep`, and the existing repositories were used instead |
+{.full-width}
+
+### Repository replacement and recovery {#repository-replacement-and-recovery}
+
+By default boot backs up the controller's repository definitions before writing new ones. If
+repository setup or package installation fails, it restores the backup and reports whether the
+restore worked. Use `-k` when the existing repositories are managed by another tool and must stay
+as they are.
 
 ### Structured output {#boot-structured-output}
 
-`-o json` or `-o yaml` returns a `pig.sty.boot/v2` result with Ansible state, mode, sources, repository recovery results, localhost SSH, Pigsty directory status, and warnings.
-
-See [Pigsty offline installation](https://pigsty.io/docs/setup/offline/#bootstrap) for the offline procedure.
+`-o json` or `-o yaml` returns a `pig.sty.boot/v2` result with the mode, Ansible state, sources,
+repository recovery, SSH and `~/pigsty` status, and warnings; see [scripts and
+agents](/cmd/#automation). For the offline procedure, see [Pigsty offline
+installation](https://pigsty.io/docs/setup/offline/#bootstrap).
 
 ## sty conf {#sty-conf}
 
-Generate an inventory from a template under `<PIGSTY_HOME>/conf`. The command edits the YAML configuration, validates the complete result, and writes the output atomically with mode `0600`.
+Pigsty ships configuration templates under `~/pigsty/conf`: single node, HA clusters, PostgreSQL
+forks, applications, and more. `sty conf` turns one of them into `pigsty.yml` and fills in what is
+specific to your environment: host IPs, region, PostgreSQL version, and passwords. The result is
+validated before it is written.
 
 ```bash
-pig sty conf                         # use conf/meta.yml and write pigsty.yml
-pig sty conf -g                      # generate random passwords (recommended)
-pig sty conf rich                    # positional mode selects conf/rich.yml
-pig sty conf -c full                 # finds conf/ha/full.yml; same as positional full
-pig sty conf ha/trio --ip 10.0.0.10,10.0.0.11,10.0.0.12
-pig sty conf --domain infra.example.com
-pig sty conf rich -v 18              # request PostgreSQL 18 for a generic template
-pig sty conf -r china -s             # China region, placeholder IP, no admin preflight
-pig sty conf -x                       # materialize proxy environment variables
-pig sty conf full -g -O ha.yml          # custom owner-only output file
-pig sty conf -n --ip 10.0.0.10 -o json
+pig sty conf -g                 # default template (meta), random passwords
+pig sty conf rich -g            # another template
+pig sty conf ha/trio -g --ip 10.0.0.10,10.0.0.11,10.0.0.12
+pig sty conf rich -v 17         # PostgreSQL 17 instead of the template default
+pig sty conf -m                 # China-region mirrors
+pig sty conf -s                 # keep placeholder IPs, skip SSH/sudo checks
+pig sty conf full -g -O ha.yml  # write to another file
 ```
 
-The default mode is `meta`; `pig sty c` and `pig sty configure` are command aliases. Note that
-`-O` selects the Inventory output file, while the global lowercase `-o` selects text, JSON, or
-YAML command output.
+| Option | Description |
+|:---|:---|
+| `-c`, `--conf` | Template name; same as the positional argument, use one or the other |
+| `-g`, `--generate` | Replace the template's demo passwords with random 24-character values |
+| `--ip` | Up to ten comma-separated IPv4 addresses for the template's placeholder IPs |
+| `-v`, `--version` | PostgreSQL major version: `15` to `19`, or `20` for the beta |
+| `-r`, `--region` | Repository region, such as `default`, `china`, or `europe` |
+| `-m`, `--mirror` | Same as `--region china`; cannot be combined with `--region` |
+| `--domain` | Replace the `i.pigsty` placeholder domain |
+| `-x`, `--proxy` | Write the current proxy environment variables into the configuration |
+| `-s`, `--skip` | Keep placeholder IPs and skip the SSH/sudo checks; cannot be combined with `--ip` |
+| `-n`, `--non-interactive` | Fail instead of asking when the controller has several IP addresses |
+| `-p`, `--port` | SSH port used by the preflight check |
+| `-O`, `--output-file` | Output file (default `pigsty.yml`) |
+{.full-width}
 
-### Template and output paths {#template-and-output-paths}
+`-O` (capital) names the configuration file. Lowercase `-o` is the global option that selects
+text, JSON, or YAML command output.
 
-Ordered short-name lookup is available in the current development source. Older PIG binaries
-may require the exact template mode supported by that release, such as `ha/full`.
+### Choose a template {#template-and-output-paths}
 
-Template names are relative to `<PIGSTY_HOME>/conf`. Bare names search for a `.yml` file in this order:
+Without a template name, conf uses `meta`. A bare name is looked up in this order, and the first
+match wins:
 
 ```text
 conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 ```
 
-The first matching file wins. A root template keeps precedence, including templates in older
-Pigsty installations. Search does not recurse into other directories. An explicit relative path
-such as `ha/full` selects only that path; it does not fall back to another directory. Once selected,
-an unreadable or invalid template fails configuration rather than selecting a later match.
+So `full` finds `conf/ha/full.yml` and `halo` finds `conf/fork/halo.yml`. To pick a file
+explicitly, give its path relative to `conf/`, such as `ha/full`. The `conf/` prefix and `.yml`
+suffix are optional; absolute paths and `..` are not accepted.
 
-The `conf/` prefix, leading `./`, and `.yml` suffix are optional. With the standard templates,
-`full`, `ha/full`, `ha/full.yml`, and `./conf/ha/full.yml` all select `conf/ha/full.yml`.
-`halo` selects `fork/halo`, while `mysql` selects `demo/mysql` when those files are installed.
-Use a relative name without any `..` path component; absolute template paths are rejected.
+The output path is relative to the Pigsty directory unless it is absolute. The file is written
+with mode `0600` because it holds passwords. If anything fails, the existing output file is left
+unchanged.
 
-Relative output paths resolve under `<PIGSTY_HOME>`. Absolute paths are also accepted. The output must be a different file from the template and cannot be a symlink. A parsing, transformation, or validation error leaves the existing output unchanged.
+### What conf changes {#structural-mutations}
 
-### Structural mutations {#structural-mutations}
-
-The command applies these changes to the template:
-
-| Input | Configuration change |
+| Input | Change to the template |
 |-------|-----------------|
-| `--ip A,B,...` | Replaces `10.10.10.10` through `10.10.10.19` with up to ten distinct addresses, in order. Replacements are simultaneous; other VIPs remain unchanged. |
-| no `--ip` | Detects local interfaces. Interactive mode asks when selection is ambiguous; `--non-interactive` or closed stdin fails with guidance to pass `--ip`. |
-| `--domain NAME` | Replaces only the exact `i.pigsty` token, not names such as `cli.pigsty` or `i.pigsty.cc`; NAME must be a valid DNS domain. |
-| small controller | When detected CPU count is below four, rewrites `node_tune: oltp` and `pg_conf: oltp.yml` to their `tiny` profiles. |
-| `--region REGION` | Writes the selected region to `all.vars.region`, including `default`. `china` also activates template-provided Docker and pip mirrors, using values already present in the template. |
-| `--proxy` | Reads `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY`, each falling back to its lowercase spelling. Missing HTTP/HTTPS values fall back to ALL_PROXY. Writes non-empty values to `all.vars.proxy_env` and supplies a default no-proxy list when needed. |
-| `--version MAJOR` | Updates generic templates for PostgreSQL 15-19, plus explicit `20` beta (when omitted, templates keep their default PG 18) and selects the matching locale. Version-pinned `fork/mssql`, `fork/polar`, legacy root `mssql`/`polar`, and root `pgNN` modes keep their template version and report a warning. Selecting PG 19 or 20 on a Linux `el8` host emits a non-fatal warning while still allowing EL 8 to configure remote hosts on another OS. |
-| `--generate` | Generates one 24-character value per known credential identifier and consistently replaces its active values and documented placeholders. |
-
-An IP mapping that creates a duplicate key fails. PIG warns if a supplied address has no matching placeholder in the template.
-
-An explicit `--region` or `--mirror` takes precedence; otherwise PIG detects the region. The
-selected value replaces the template's region in both directions: a template containing `china`
-is changed to `default` when that is the detected region. The result reports the value written.
-If the template omits region and the selected value is `default`, the default remains implicit.
-
-When PostgreSQL 20 beta is requested, Pig also enables the `beta` repository after `pgsql` when
-the template contains the expected repository list (stable PostgreSQL 19 uses standard `pgsql`
-repositories without `beta`). Modes below `conf/build/` intentionally bypass
-IP mapping and controller-admin preflight so build templates remain portable. These rules use the
-resolved mode: `oss` behaves like `build/oss`, and `mssql` behaves like `fork/mssql` when it selects
-that file.
-
-Active password identifiers are `grafana_admin_password`, `pg_admin_password`,
-`pg_monitor_password`, `pg_replication_password`, `patroni_password`,
-`haproxy_admin_password`, `minio_secret_key`, and `etcd_root_password`. Generation also covers
-the documented `DBUser.Meta`, `DBUser.Viewer`, `S3User.Backup`, `S3User.Meta`, `S3User.Data`,
-`DBUser.Supa`, and `Vibe.Coding` placeholders. Repeated occurrences of one identifier receive the
-same generated value.
-
-| Option | Description |
-|:---|:---|
-| `-c`, `--conf` | Template mode, equivalent to positional `[mode]`; the two forms are exclusive |
-| `--ip` | Up to ten distinct comma-separated IPv4 addresses |
-| `--domain` | Replace the exact `i.pigsty` placeholder with a valid DNS domain |
-| `-v`, `--version` | PostgreSQL major version (`19`/`18`/`17`/`16`/`15`; `20` beta can be specified explicitly; templates default to `18` when omitted) |
-| `-r`, `--region` | Upstream repository region, such as `default`, `china`, or `europe` |
-| `-m`, `--mirror` | Equivalent to `--region china`; mutually exclusive with `--region` |
-| `-O`, `--output-file` | Output config file path (default `pigsty.yml`) |
-| `-s`, `--skip` | Keep the placeholder IP and skip admin SSH/sudo preflight; exclusive with `--ip` |
-| `-p`, `--port` | SSH port |
-| `-x`, `--proxy` | Write non-empty proxy environment variables into `all.vars.proxy_env` |
-| `-n`, `--non-interactive` | Refuse ambiguous IP selection instead of prompting |
-| `-g`, `--generate` | Replace known demo credentials with random 24-character values |
+| `--ip A,B,...` | Replaces the placeholders `10.10.10.10`, `10.10.10.11`, ... `10.10.10.19` in order |
+| no `--ip` | Uses the controller's IPv4 address for `10.10.10.10`; asks when there are several, and fails under `-n` or structured output |
+| `-g` | Sets random values for `grafana_admin_password`, `pg_admin_password`, `pg_monitor_password`, `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `minio_secret_key`, `etcd_root_password`, and the documented `DBUser.*`, `S3User.*`, and `Vibe.Coding` placeholder passwords |
+| `-v N` | Sets the PostgreSQL version and matching locale; with `20`, also adds the `beta` repository |
+| `-r` / `-m` | Writes `all.vars.region`; `china` also turns on the template's Docker and pip mirrors |
+| `--domain NAME` | Replaces the exact `i.pigsty` token, not names that merely contain it |
+| `-x` | Writes `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY` into `all.vars.proxy_env` |
+| fewer than 4 CPUs | Switches `node_tune` and `pg_conf` to the `tiny` profiles |
 {.full-width}
+
+Without `-r` or `-m`, conf detects the region from network conditions and writes it, replacing the
+template's own value. Templates pinned to a PostgreSQL version, such as `fork/polar` or `fork/mssql`,
+keep their version and warn when `-v` asks for another. Templates under `conf/build/` keep their
+placeholder IPs and skip the SSH/sudo checks, because they describe build hosts rather than this
+controller.
+
+Generated passwords are written only to `pigsty.yml`; the command output names the identifiers it
+changed, not their values.
 
 ### Preflight and validation {#preflight-and-validation}
 
-PIG checks the operating system, package manager, controller resources, SSH, sudo, and Ansible. `--port` selects the SSH check port. `--skip` bypasses administrator SSH/sudo preflight and preserves placeholder IPs; other checks still run.
-
-The output must pass inventory validation. If `ansible-inventory` is available, PIG also uses it to parse the result. Argument, template, and validation errors prevent writing. Issues that allow configuration to continue are reported as warnings.
+Before writing, conf checks the operating system, package manager, controller resources, SSH to
+the admin IP, sudo, and Ansible. These problems are reported as warnings. Argument, template, and
+validation errors stop the command. The result must pass [inventory
+validation](/inventory/#inv-validate), and also `ansible-inventory` parsing when Ansible is installed.
 
 ### Structured output {#conf-structured-output}
 
-`-o json` or `-o yaml` returns `pig.sty.configure/v1`, including the template, output path, region, IPs, domain, SSH port, PostgreSQL versions, and warnings. Generated passwords are written only to the inventory; the result lists their identifiers.
-
-`mode` contains the resolved name relative to `conf/`, without `.yml` (for example, `ha/full`
-even when the input is `full`); `template_path` identifies the selected file.
-
-See the [Pigsty configuration guide](https://pigsty.io/docs/setup/install/#configure) for the procedure.
+`-o json` or `-o yaml` returns a `pig.sty.configure/v1` result with the resolved template (for
+example `ha/full` for input `full`), output path, region, IPs, PostgreSQL version, generated password
+identifiers, and warnings.
 
 ## sty deploy {#sty-deploy}
 
-`sty deploy` uses the Inventory source already selected by configuration. `-i` and
-`PIGSTY_INVENTORY` relative paths resolve from the invoking directory; quoted `~/` expands from
-the user's home. The selected absolute path is passed with `-i`, including the default source,
-while Ansible runs in Pigsty home. A missing source fails without fallback. Deploy still
-requires a regular file; dynamic source execution remains Ansible's responsibility.
-
-Deploy Pigsty with the `deploy.yml` playbook.
+Run Pigsty's `deploy.yml` playbook against the active Inventory. Older Pigsty releases that have
+only `install.yml` run that instead.
 
 ```bash
-pig sty deploy       # run deploy.yml, falling back to install.yml if not found
-pig sty d            # short alias
-pig sty de           # short alias
+pig sty deploy
 ```
 
-This command runs the `deploy.yml` playbook from your Pigsty installation directory. For backward compatibility, if `deploy.yml` does not exist but `install.yml` exists, `install.yml` is used instead.
+> [!WARNING]
+> Deploy starts immediately: there is no confirmation prompt and no `--yes` gate. It installs and
+> configures every host in the Inventory. Run `pig inventory status` and `pig inventory validate`
+> first, and press Ctrl+C if you started it by mistake.
 
-The playbook starts immediately, without a confirmation prompt. Review the selected inventory before running it.
+Deploy uses the Inventory that `pig inventory status` reports (see [source
+selection](/inventory/#source-selection)) and passes it to Ansible explicitly. That source must be
+a regular file; a missing file is an error, not a fallback to another inventory.
 
 ## sty list {#sty-list}
 
-List available Pigsty versions.
+List available Pigsty releases.
 
 ```bash
-pig sty list                     # list recent versions
-pig sty list all                 # list all available versions
-pig sty list 4                   # list from the latest stable 4.x version onward
+pig sty list      # recent releases
+pig sty list all  # every release
+pig sty list 4    # from the latest stable 4.x release onward
 ```
 
-A version prefix selects the highest matching stable version as the starting point, using the
-same completion rule as `sty get`. Matching respects component boundaries (`1.1` does not match
-`1.10`). Exact versions, including prereleases, and `latest` keep their existing meaning.
+A version prefix matches whole components: `1.1` does not match `1.10`.
 
 ## sty get {#sty-get}
 
-Download the Pigsty source tarball.
+Download a Pigsty release tarball without extracting it, for example to copy it to an offline host.
 
 ```bash
-pig sty get                      # download latest version
-pig sty get {{< param pigsty_version >}}       # download the documented Pigsty version
-pig sty get -m                   # prefer the pigsty.cc mirror
+pig sty get        # latest release into /tmp
+pig sty get {{< param pigsty_version >}}  # a specific version
+pig sty get -m     # prefer the pigsty.cc mirror
 ```
 
 ## sty grafana {#sty-grafana}
 
-`pig sty grafana` (alias `gf`) manages dashboards through the HTTP API. The optional `PATH` selects a Grafana root directory, one direct subdirectory, or one dashboard JSON file. The default is `<PIGSTY_HOME>/files/grafana`.
+Pigsty's monitoring dashboards are JSON files under `~/pigsty/files/grafana`. `sty grafana` (alias
+`gf`) moves them between that directory and a running Grafana through its HTTP API: load them after
+a fresh install or after editing the files, and export them after editing dashboards in the UI.
 
 ```bash
-pig sty grafana info             # check Grafana health, authentication, and basic info
-pig sty grafana list             # list all dashboards in the active organization
-pig sty grafana boot             # bootstrap Grafana around the existing pigsty dashboards
-pig sty grafana init             # load the complete dashboard corpus, then bootstrap
-pig sty grafana load [PATH]      # load dashboards selected by a local path
-pig sty grafana dump [PATH]      # export remote dashboards into a local path
-pig sty grafana clean [PATH]     # delete dashboards selected by a path (--dry-run/--yes)
-pig sty grafana lang zh-Hans     # set the organization and current-user language
-pig sty grafana style dark       # set the organization and current-user visual style
+pig sty grafana info             # check health and credentials
+pig sty grafana init             # load all, then set the home page
+pig sty grafana load pgsql       # load one folder (or one JSON file)
+pig sty grafana dump             # export all remote dashboards to the local files
+pig sty grafana list             # list remote dashboards
+pig sty grafana clean --dry-run  # preview which dashboards clean would delete
+pig sty grafana lang zh-Hans     # set the organization and user language
+pig sty grafana style dark       # dark, light, or auto
 ```
 
-### Select the operation scope {#select-the-operation-scope}
+### Operations {#select-the-operation-scope}
 
-- `list` shows all dashboards in the current organization.
-- `load` creates or updates dashboards by UID from local files and preserves other remote dashboards.
-- `boot` renames the current organization to Pigsty, stars the existing `pigsty` dashboard, and makes it the organization and current-user home.
-- `init` loads the complete dashboard root, then runs `boot`. Use `load` for a single folder or file.
-- `dump -d DIR` exports to a chosen directory. `--dir` and positional `PATH` are mutually exclusive.
-- `clean PATH` deletes remote dashboards declared by that local path. `clean --all` deletes every dashboard and folder in the current organization.
-- `style` accepts `dark`, `light`, or `auto`.
+The optional `PATH` selects the whole dashboard directory, one folder in it, or one JSON file. The
+default is `<PIGSTY_HOME>/files/grafana`.
 
-Preview the deletion scope, then confirm it:
-
-```bash
-pig sty grafana clean --dry-run
-pig sty grafana clean --yes
-```
-
-Connection and credentials:
-
-| Option            | Description                                                     |
-|:------------------|:----------------------------------------------------------------|
-| `--endpoint`      | Grafana origin and optional path prefix (default `http://i.pigsty/ui`) |
-| `--username`      | Grafana API username                                            |
-| `--password`      | Grafana API password (**insecure**: visible in process arguments and shell history) |
-| `--password-file` | Owner-only file containing the password (recommended)           |
+| Command | What it does |
+|:---|:---|
+| `info` | Check Grafana health; with credentials, also report the organization, dashboard counts, and preferences |
+| `list` | List all dashboards in the current organization |
+| `load [PATH]` | Create or update dashboards from local files; other remote dashboards are kept |
+| `boot` | Rename the organization to Pigsty, star the `pigsty` dashboard, and make it the home page |
+| `init [PATH]` | `load` the whole directory, then `boot`; boot is skipped if any load fails |
+| `dump [PATH]` | Export remote dashboards into local files; `-d DIR` exports everything to another directory. Never deletes local files |
+| `clean [PATH]` | Delete the remote dashboards that the local files declare |
+| `lang LANG` / `style MODE` | Set the language or theme for the organization and the current user |
 {.full-width}
 
-Choose `--password` or `--password-file`; they are mutually exclusive. Without either option, PIG uses `GRAFANA_PASSWORD`, then `all.vars.grafana_admin_password` from the inventory.
-The HTTP client enforces timeouts and response-size limits, refuses redirects, and
-verifies TLS certificates by default.
+> [!WARNING]
+> `clean` deletes dashboards in Grafana. By default it deletes only the dashboards whose UIDs appear
+> in the selected local files. `clean --all` deletes every dashboard and folder in the organization,
+> including ones you created by hand. Run it with `--dry-run` first; it then asks for confirmation,
+> or takes `--yes` in scripts.
 
-### Legacy dashboards and schema v2 resources {#legacy-dashboards-and-schema-v2-resources}
+### Connection and credentials {#grafana-credentials}
 
-`load` and `init` accept both classic Grafana dashboard JSON and the resource form whose identity is exactly:
+Each setting comes from the first source that has it:
 
-```json
-{"apiVersion":"dashboard.grafana.app/v2","kind":"Dashboard","metadata":{"name":"pgsql-overview","namespace":"default"},"spec":{}}
-```
+| Setting | Option | Environment | Inventory (`all.vars`) | Default |
+|:---|:---|:---|:---|:---|
+| Endpoint | `--endpoint` | `GRAFANA_ENDPOINT` | `grafana_endpoint` | `http://i.pigsty/ui` |
+| User | `--username` | `GRAFANA_USERNAME` | `grafana_admin_username` | `admin` |
+| Password | `--password-file` or `--password` | `GRAFANA_PASSWORD` | `grafana_admin_password` | none |
+{.full-width .wide .expand}
 
-Each format uses its corresponding API:
+On a Pigsty controller this usually means no options at all: the password comes from `pigsty.yml`.
+Prefer `--password-file`, which must be readable only by its owner. A value passed with `--password`
+is visible to other users in the process list and stays in your shell history.
 
-- Classic JSON takes its UID from top-level `uid` and uses the legacy dashboard API.
-- Schema v2 takes its UID from `metadata.name`, defaults a missing namespace to `default`, requires an object-valued `spec`, and uses Grafana's dashboard resource API.
-- The JSON filename (without `.json`) must match the resolved UID. Only one local folder layer is allowed; its directory name becomes the Grafana folder UID.
-- For schema v2, PIG preserves `spec` and the `grafana.app/message` annotation, sets `grafana.app/folder` from the local folder, and deliberately removes server-managed metadata/status before upsert.
-- `dump` preserves schema v2 only when the target file already exists locally in v2 form; it then fetches the native v2 resource using that file's namespace. A new dump target defaults to classic JSON. Local-only files are never deleted by `dump`.
+The client verifies TLS certificates, does not follow redirects, and limits request time and
+response size.
 
-Other `dashboard.grafana.app/*` versions are unsupported. To preserve v2 format during export, keep the existing local v2 file.
+### Dashboard formats {#legacy-dashboards-and-schema-v2-resources}
+
+`load` accepts both classic dashboard JSON and Grafana schema v2 resources
+(`apiVersion: dashboard.grafana.app/v2`). In both cases the file name without `.json` must equal the
+dashboard UID (`uid` for classic JSON, `metadata.name` for v2), and dashboards sit at most one folder
+deep; the folder name becomes the Grafana folder UID.
+
+`dump` writes classic JSON unless the local file already exists in v2 form; then it exports the v2
+resource. Other `dashboard.grafana.app` versions are not supported.
 
 ## Design records {#design-records}
 

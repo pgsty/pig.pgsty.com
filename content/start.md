@@ -1,16 +1,20 @@
 ---
 title: "Getting Started"
 linkTitle: "Getting Started"
-description: "Install PostgreSQL and pgvector, start an instance, and enable the extension"
+description: "Install PostgreSQL 18 and pgvector with pig, start a test instance, and run your first vector query"
 weight: 10
 icon: fas fa-rocket
 categories: [Tutorial]
 tags: [install, repo, ext]
 ---
 
-This tutorial installs PostgreSQL 18 and pgvector, starts a local test instance, and enables the extension in a database.
+In about ten minutes you will install PostgreSQL 18 and the pgvector extension, start a test
+instance next to anything already running on the host, and run a vector query. Along the way you
+will see the three things PIG does: configure repositories, translate extension names into
+packages, and run PostgreSQL tools as the right user.
 
-Use a [supported Linux test host](/intro/#linux-compatibility) with internet access and `curl` installed. You need root or `sudo` access. Run the commands in order.
+You need a [supported Linux host](/intro/#linux-compatibility) with internet access, `curl`, and
+root or `sudo`. A disposable VM is ideal. Run the commands in order.
 
 ## Install PIG {#installation}
 
@@ -19,7 +23,8 @@ curl -fsSL https://repo.pigsty.io/pig | bash
 pig version
 ```
 
-In mainland China, use `https://repo.pigsty.cc/pig` instead. The installer selects the RPM or DEB package for your host. See [Installation](/install/) for other methods.
+In mainland China, use `https://repo.pigsty.cc/pig` instead. The script installs the RPM or DEB
+package that matches the host. [Installation](/install/) lists other methods.
 
 ## Check the host {#check-environment}
 
@@ -27,29 +32,40 @@ In mainland China, use `https://repo.pigsty.cc/pig` instead. The installer selec
 pig status
 ```
 
-Check the OS code, architecture, and detected PostgreSQL installations. This command also tests repository connectivity.
+The output shows what PIG detected: the OS code (such as `el9` or `u24`), the CPU architecture,
+any PostgreSQL already installed, and whether the package repositories are reachable. PIG uses
+these facts to choose package names later.
 
 ## Add repositories {#add-repositories}
 
-Add PGDG and Pigsty PostgreSQL repositories, then refresh package metadata:
+PostgreSQL itself comes from the PGDG repository; many extensions come from the Pigsty repository.
+Add both and refresh the package index:
 
 ```bash
 sudo pig repo add pgsql --update
 ```
 
-For China mirrors, add `--mirror` to this command.
+In mainland China, add `--mirror` to use domestic mirrors. Your existing repository files are left
+alone; [`pig repo`](/repo/) explains how to replace them instead.
 
 ## Install PostgreSQL and pgvector {#install-pg}
+
+First, look at what PIG is about to install:
+
+```bash
+pig install -v 18 pg18 vector --plan
+```
+
+The plan lists the real package names: `pg18` expands to the PostgreSQL 18 server, client, and
+contrib packages, and `vector` becomes `pgvector_18` on EL or `postgresql-18-pgvector` on Debian
+and Ubuntu. `-v 18` tells PIG which PostgreSQL version the extension is for. Now install:
 
 ```bash
 sudo pig install -v 18 pg18 vector
 ```
 
-Review the package manager's transaction and confirm it.
-
-`pg18` selects the PostgreSQL 18 packages. `vector` selects pgvector. The `-v 18` option selects the extension's PostgreSQL major version.
-
-Check the installed extension files:
+Review the package manager's transaction and confirm. Then check that pgvector's files are in
+place:
 
 ```bash
 pig ext status -v 18
@@ -57,21 +73,18 @@ pig ext status -v 18
 
 ## Start a test instance {#start-a-test-instance}
 
-This tutorial uses `/pg/data-demo` and port `15432` to avoid the default cluster on port `5432`. Use an unused directory and port.
-
-Create an empty data directory owned by the `postgres` operating-system user:
-
-```bash
-sudo install -d -m 700 -o postgres -g postgres /pg/data-demo
-sudo pig pg init -v 18 -D /pg/data-demo
-```
-
-Start the instance on port `15432`:
+The packages do not create a database. Create one in its own directory, `/pg/data-demo`, and run
+it on port `15432`, so it cannot collide with a PostgreSQL already using the default port `5432`.
 
 ```bash
-sudo pig pg start -v 18 -D /pg/data-demo -O '-p 15432'
+sudo install -d -m 700 -o postgres -g postgres /pg/data-demo  # owned by postgres
+sudo pig pg init -v 18 -D /pg/data-demo                       # initdb, checksums on
+sudo pig pg start -v 18 -D /pg/data-demo -O '-p 15432'        # -O: postgres options
 sudo pig pg status -v 18 -D /pg/data-demo
 ```
+
+You run these as root, but PostgreSQL refuses to run as root: PIG switches to the `postgres` user
+for you. `pig pg status` should report that the server is running.
 
 ## Enable and test pgvector {#enable-and-test-pgvector}
 
@@ -81,43 +94,61 @@ Connect to the test instance:
 sudo pig pg psql -v 18 -D /pg/data-demo
 ```
 
-PIG reads the instance's connection information from the specified data directory. At the `psql` prompt, run:
+PIG finds the instance's port and socket from its data directory, so you do not pass `-p 15432`
+again. At the `psql` prompt:
 
 ```sql
 CREATE EXTENSION vector;
-SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
 SELECT '[1,2,3]'::vector <-> '[4,5,6]'::vector AS distance;
 ```
 
-The first query returns the installed pgvector version. The second returns a distance of approximately `5.196`. Exit `psql` with `\q`.
+The first query shows the installed pgvector version; the second returns a Euclidean distance of
+about `5.196`. Type `\q` to leave `psql`.
 
-`CREATE EXTENSION` enables an extension in the connected database. Repeat it in each database that needs pgvector.
+`CREATE EXTENSION` enables the extension in the current database only. Run it again in every
+database that needs pgvector.
 
-Stop the test instance when you finish:
+## Clean up {#clean-up}
+
+Stop the instance when you are done:
 
 ```bash
 sudo pig pg stop -v 18 -D /pg/data-demo
 ```
 
-The data stays in `/pg/data-demo`. Run the start command again to reuse the instance. See [PostgreSQL management](/pg/) for service configuration and other operations.
+The data stays in `/pg/data-demo`; the start command brings it back. To remove the test instance
+completely, delete the directory after stopping it:
+
+```bash
+sudo rm -rf /pg/data-demo
+```
 
 ## Find more extensions {#list-extensions}
 
 ```bash
-pig ext list                 # List the catalog
-pig ext list duckdb          # Search by name or description
-pig ext info pg_duckdb       # Show metadata and setup requirements
-pig ext avail pg_duckdb      # Show package availability
+pig ext list             # the whole catalog
+pig ext list duckdb      # search names and descriptions
+pig ext info pg_duckdb   # what it needs: preloading, dependencies, package names
+pig ext avail pg_duckdb  # which OS / arch / PG have packages
 ```
 
-Before installing another extension, use `info` to check its setup requirements and `avail` to check package availability.
+Read `pig ext info` before installing anything new. pg_duckdb, for example, must be added to
+`shared_preload_libraries` and needs a restart before `CREATE EXTENSION` works.
 
-## Select packages and versions {#alias-translation}
+## Use another PostgreSQL version {#alias-translation}
 
-To use another PostgreSQL major version, replace `18` in the commands above.
-See [extension installation](/ext/#ext-add) for package groups, version selection, and existing installations.
+Replace `18` with another supported version, such as `17`, in every command above: `pg17` selects
+the PostgreSQL 17 packages and `-v 17` selects extensions built for it.
+[Installing extensions](/ext/#ext-add) lists the other package aliases, such as `pg18-client` for
+client tools only.
 
-## Inspect and update {#show-extensions}
+## See what is installed {#show-extensions}
 
-`pig ext status -v 18` lists installed extension files. To list extensions enabled in a database, run `\dx` in `psql`.
-See [extension updates](/ext/#ext-update) when you need to upgrade a package and its database objects.
+`pig ext status -v 18` lists the extensions whose files are installed for PostgreSQL 18. To see
+which are enabled in a database, run `\dx` in `psql`. When a new extension version is released,
+[`pig ext update`](/ext/#ext-update) upgrades the package; you then run `ALTER EXTENSION ... UPDATE`
+in each database.
+
+Next, read [`pig pg`](/pg/) to run PostgreSQL as a service, or the [introduction](/intro/) for
+everything else PIG does.

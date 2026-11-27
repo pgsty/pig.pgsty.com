@@ -1,462 +1,366 @@
 ---
 title: "pig pgbackrest"
-description: "Create, inspect, restore, and expire pgBackRest backups"
+description: "Take, inspect, and expire pgBackRest backups without repeating the stanza, config path, or database user"
 weight: 180
 icon: fas fa-database
 categories: [Reference]
 tags: [pgbackrest]
 ---
 
-`pig pgbackrest` (alias `pig pb`) creates backups, restores data, and manages pgBackRest stanzas.
-It runs pgBackRest as the PostgreSQL operating-system user, selected by `--dbsu` or `$PIG_DBSU`
-(default `postgres`).
+[pgBackRest](https://pgbackrest.org/) is the backup tool behind Pigsty's PostgreSQL backups.
+Running it by hand means switching to the `postgres` user and passing `--stanza` and `--config`
+on every call. `pig pgbackrest` (alias `pig pb`) does that for you: it runs pgBackRest as the
+[database OS user](/cmd/#run-as-dbsu), reads the stanza from `pgbackrest.conf`, and turns the
+everyday tasks (back up, inspect, expire, manage stanzas, read logs) into one short command each.
 
-Before the first backup, install pgBackRest and configure the stanza and repository in `pgbackrest.conf`.
-A *stanza* groups the backup configuration for one PostgreSQL cluster.
-In PostgreSQL, enable `archive_mode` and set `archive_command` to call pgBackRest.
+`pig pb restore` only restores files and expects you to stop and start PostgreSQL yourself.
+To roll a running instance or Patroni member back to a point in time, use [`pig pitr`](/pitr/),
+which also handles the services.
 
-Use [`pig pitr`](/pitr/) when recovery must also stop Patroni and PostgreSQL, then restart PostgreSQL.
-Use `pig pb restore` when you manage those steps yourself.
+## Command overview {#command-overview}
 
-## Command Overview {#command-overview}
-
-Information query:
-
-| Command | Alias | Description | Implementation |
+| Command | Alias | Runs | Purpose |
 |:---|:---|:---|:---|
-| `pb info` | `i` | Show backup repository info | `pgbackrest info` |
-| `pb list` | `ls` | List backup sets, repos, and stanzas | `pgbackrest info` and configuration |
+| `pb info` | `i` | `info` | Show backups and the archived WAL range |
+| `pb list` | `ls` | `info`, config | List backups, repositories, or stanzas |
+| `pb backup` | `b` | `backup` | Take a full, differential, or incremental backup |
+| `pb expire` | `e` | `expire` | Delete backups by retention policy or by label |
+| `pb restore` | `r` | `restore` | Restore files into a stopped data directory |
+| `pb create` | `c` | `stanza-create` | Initialize a stanza before the first backup |
+| `pb upgrade` | `u` | `stanza-upgrade` | Update a stanza after a PostgreSQL major upgrade |
+| `pb delete` | `d` | `stanza-delete` | Delete a stanza and all of its backups |
+| `pb check` | `ck` | `check` | Verify configuration, repository access, and WAL archiving |
+| `pb start` | `up` | `start` | Allow pgBackRest operations again |
+| `pb stop` | `dw` | `stop` | Block new pgBackRest operations for maintenance |
+| `pb log` | `l` | | Show, list, or follow pgBackRest logs |
 {.full-width}
 
-Backup and restore:
+## Take the first backup {#quick-start}
 
-| Command | Alias | Description | Implementation |
-|:---|:---|:---|:---|
-| `pb backup` | `b` | Create backup | `pgbackrest backup` |
-| `pb restore` | `r` | Restore backup files | `pgbackrest restore` |
-| `pb expire` | `e` | Clean up expired backups | `pgbackrest expire` |
-{.full-width}
+pgBackRest needs three things before the first backup: a repository, a stanza in
+`pgbackrest.conf` that points at the data directory, and PostgreSQL archiving WAL through
+pgBackRest. Pigsty configures all three. On a hand-built host, a minimal setup looks like this:
 
-Stanza management:
+```ini
+# /etc/pgbackrest/pgbackrest.conf
+[global]
+repo1-path=/pg/backup
+repo1-retention-full=2
 
-| Command | Alias | Description | Implementation |
-|:---|:---|:---|:---|
-| `pb create` | `c` | Create stanza (first-time setup) | `pgbackrest stanza-create` |
-| `pb upgrade` | `u` | Upgrade stanza after PG major upgrade | `pgbackrest stanza-upgrade` |
-| `pb delete` | `d` | Delete stanza and its backups | `pgbackrest stanza-delete` |
-{.full-width}
-
-Control commands:
-
-| Command | Alias | Description | Implementation |
-|:---|:---|:---|:---|
-| `pb check` | `ck` | Check stanza configuration and WAL archiving | `pgbackrest check` |
-| `pb start` | `up` | Enable pgBackRest operations | `pgbackrest start` |
-| `pb stop` | `dw` | Disable pgBackRest operations | `pgbackrest stop` |
-| `pb log` | `l` | View logs | latest log snapshot / tail |
-{.full-width}
-
-## Create the first backup {#quick-start}
-
-After configuring pgBackRest and WAL archiving, create the stanza and check the configuration:
-
-```bash
-pig pb create
-pig pb check
+[pg-meta]
+pg1-path=/pg/data
 ```
 
-If the check succeeds, create a full backup and inspect it:
-
-```bash
-pig pb backup full
-pig pb info
+```ini
+# postgresql.conf (changing archive_mode needs a restart)
+archive_mode = on
+archive_command = 'pgbackrest --stanza=pg-meta archive-push %p'
 ```
 
-## Global Options {#global-options}
+See the [pgBackRest user guide](https://pgbackrest.org/user-guide.html) for repository types
+and other settings. Then create the stanza, check that archiving works, and take a full backup:
 
-These options apply to all `pig pb` subcommands:
+```bash
+pig pb create       # initialize the stanza in the repository
+pig pb check        # confirm WAL archiving and repository access
+pig pb backup full  # first full backup
+pig pb info         # list backups and the archived WAL range
+```
+
+## Global options {#global-options}
+
+These options apply to every `pig pb` subcommand:
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--stanza` | `-s` | pgBackRest stanza name (auto-detected) |
-| `--config` | `-c` | Config file path |
-| `--repo` | `-r` | Repository number (multi-repo scenario) |
-| `--dbsu` | `-U` | PostgreSQL operating-system user (default: `$PIG_DBSU` or `postgres`) |
+| `--stanza` | `-s` | Stanza name; detected from the config file when omitted |
+| `--config` | `-c` | Config file; default `/etc/pgbackrest/pgbackrest.conf` |
+| `--repo` | `-r` | Repository number (`1`, `2`, …) when several are configured |
+| `--dbsu` | `-U` | Database OS user; default `$PIG_DBSU`, then `postgres` |
 {.full-width}
 
-Stanza auto-detection:
+Without `-s`, PIG uses the first section of the config file whose name does not start with
+`global`. If the file defines several stanzas, PIG warns and still uses the first one, so pass
+`-s` explicitly. `pb delete` never guesses: with several stanzas it requires `-s`.
 
-If `-s` is not specified, PIG detects the stanza name from the config file:
-
-1. Read the config file (default `/etc/pgbackrest/pgbackrest.conf`)
-2. Find sections that do not start with `[global*]`
-3. Use the first stanza found
-
-If the config file contains multiple stanzas, PIG emits a warning and uses the first one (except `pb delete`, which refuses auto-selection and requires an explicit `--stanza`). When multiple stanzas exist, specify `--stanza` explicitly.
-
-Multi-repo support:
-
-pgBackRest supports multiple repositories (repo1, repo2, etc.). Use `-r` to choose the target repository:
+With more than one repository, `-r` selects where to back up or what to inspect:
 
 ```bash
-pig pb backup -r 1                   # Backup to repo1
-pig pb backup -r 2                   # Backup to repo2
-pig pb info -r 2                     # View repo2 backup info
+pig pb backup -r 2  # back up to repo2
+pig pb info -r 2    # show repo2 only
 ```
 
-## Information Commands {#information-commands}
+## Information commands {#information-commands}
 
 ### pb info {#pb-info}
 
-Show detailed backup repository information, including all backup sets and WAL archive status.
+Show every backup set with its type, time, and size, plus the archived WAL range. The WAL range
+tells you how far forward a recovery can go.
 
 ```bash
-pig pb info                          # Show all backup info
-pig pb info --raw --raw-output json  # Raw JSON output
-pig pb info --set 20250101-120000F   # Show details for a specific backup set
+pig pb info                          # formatted summary
+pig pb info --set 20250101-120000F   # details for one backup set
+pig pb info --raw --raw-output json  # pgBackRest's native JSON
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--raw` | `-R` | Raw output mode (passes through pgBackRest output) |
-| `--raw-output` | | Raw output format: text, json (only in `--raw` mode) |
-| `--set` | | Show details for a specific backup set |
+| `--set` | | Show one backup set |
+| `--raw` | `-R` | Print pgBackRest's own output unchanged |
+| `--raw-output` | | Raw format with `--raw`: `text` or `json` |
 {.full-width}
 
-### pb ls {#pb-ls}
+### pb list {#pb-ls}
 
-List resources in the backup repository.
+List backups (the default), configured repositories, or stanzas.
 
 ```bash
-pig pb ls                            # List all backups (default)
-pig pb ls backup                     # List all backups (explicit)
-pig pb ls repo                       # List configured repos
-pig pb ls stanza                     # List all stanzas
+pig pb ls         # backup sets, from pgbackrest info
+pig pb ls repo    # repositories defined in pgbackrest.conf
+pig pb ls stanza  # stanzas defined in pgbackrest.conf
 ```
 
-| Type | Description | Data Source |
-|:---|:---|:---|
-| backup | List all backup sets (default) | pgbackrest info |
-| repo | List configured repos | Parse pgbackrest.conf |
-| stanza | List all stanzas | Parse pgbackrest.conf |
-{.full-width}
-
-## Backup Commands {#backup-commands}
+## Backup commands {#backup-commands}
 
 ### pb backup {#pb-backup}
 
-Create a physical backup. PIG checks that the local instance is a primary before running pgBackRest.
+Take a physical backup. pgBackRest backs up the primary, so PIG checks the local instance's role
+first and stops if it is a replica, is not running, or cannot be identified.
 
 ```bash
-pig pb backup                        # Auto mode
-pig pb backup full                   # Full backup
-pig pb backup diff                   # Differential backup
-pig pb backup incr                   # Incremental backup
-pig pb backup --force                # Skip primary role check
+pig pb backup       # pgBackRest default: incremental, or full if none exists yet
+pig pb backup full  # copy everything
+pig pb backup diff  # changes since the last full backup
+pig pb backup incr  # changes since the last backup of any type
 ```
+
+A full backup is the slowest to take and the simplest to restore. An incremental backup is the
+cheapest, but restoring it needs every backup back to the last full one. A common schedule is a
+weekly full backup with daily incrementals.
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--force` | `-f` | Skip primary role check |
+| `--force` | `-f` | Skip PIG's primary check; pgBackRest still applies its own checks |
 {.full-width}
 
-Backup types:
-
-| Type | Description |
-|:---|:---|
-| (empty) | Use pgBackRest configuration; by default, incremental, or full when no full backup exists |
-| full | Full backup: backup all data |
-| diff | Differential backup: changes since the last full backup |
-| incr | Incremental backup: changes since the last backup of any type |
-{.full-width}
-
-A replica, stopped instance, or unknown role fails this check. Use `--force` only when you intend
-to delegate role handling to your pgBackRest configuration. It skips the PIG check; pgBackRest still
-applies its own backup requirements.
+Use `--force` only when your pgBackRest configuration handles the role question itself.
 
 ### pb expire {#pb-expire}
 
-Remove backups and WAL archives according to the configured retention policy.
-Use an exact backup label with `--set`; this also expires backups that depend on that set.
-WAL retention still applies during this operation. See the [pgBackRest expire reference](https://pgbackrest.org/command.html#command-expire).
-
-```bash
-pig pb expire                        # Clean up per policy
-pig pb expire --set 20250101-120000F       # Delete a specific backup set
-pig pb expire --set 20250101-120000F -y    # Skip confirmation when deleting backup set
-pig pb expire --plan                 # Preview cleanup plan only, do not delete
-```
-
-| Option | Short | Description |
-|:---|:---|:---|
-| `--set` | | Delete a specific backup set |
-| `--plan` | | Preview cleanup plan only, do not delete backups |
-| `--yes` | `-y` | Skip confirmation prompt when used with `--set` |
-{.full-width}
-
-`--plan` runs a pgBackRest dry run. With structured output, the PIG plan includes the dry-run
-output when it is available. Review that output to see the affected backups.
-
-Retention policy is configured in `pgbackrest.conf`:
+Delete backups and archived WAL that the retention policy no longer needs. The policy lives in
+`pgbackrest.conf`:
 
 ```ini
 [global]
-repo1-retention-full=2               # Full backups to retain
-repo1-retention-diff=4               # Differential backups to retain
-repo1-retention-archive=2            # WAL archive retention policy
+repo1-retention-full=2  # keep the two newest full backups and their dependents
+repo1-retention-diff=4  # keep four differential backups
 ```
 
-## Restore Commands {#restore-commands}
+```bash
+pig pb expire --plan                     # dry run: what would be removed
+pig pb expire                            # apply the retention policy
+pig pb expire --set 20250101-120000F -y  # delete one backup set
+```
+
+| Option | Short | Description |
+|:---|:---|:---|
+| `--plan` | | Run pgBackRest's dry run and show what would be removed |
+| `--set` | | Delete this backup set, plus every backup that depends on it |
+| `--yes` | `-y` | Skip the confirmation that `--set` requires |
+{.full-width}
+
+`--set` asks for confirmation because it also deletes the incremental and differential backups
+built on that set. WAL retention still applies. See
+[`pgbackrest expire`](https://pgbackrest.org/command.html#command-expire) for the exact rules.
+
+## Restore commands {#restore-commands}
 
 ### pb restore {#pb-restore}
 
-Restore backup files into the target data directory. PostgreSQL must be stopped.
-Select exactly one recovery target: `-d`, `-I`, `-t`, `--name`, `--lsn`, or `--xid`.
-A missing target returns an error; text mode also shows help.
+Restore backup files into a data directory and write the recovery settings. PostgreSQL must
+already be stopped, and you start it afterwards. Choose between the two restore commands by how
+much you want PIG to do:
+
+| Step | `pig pitr` | `pig pb restore` |
+|:---|:---|:---|
+| Stop Patroni on the target directory | Automatic if it is active | Refuses while Patroni is active there |
+| Stop PostgreSQL | Stops it, with retries | Must already be stopped |
+| Restore files with pgBackRest | Yes | Yes |
+| Start PostgreSQL | Automatic unless `--no-restart` | You start it |
+| Verify, promote, resume Patroni | You, with printed commands | You |
+{.full-width}
+
+Use `pb restore` when you control the service lifecycle yourself, such as in a script or on a
+standalone instance. Otherwise use [`pig pitr`](/pitr/).
 
 ```bash
-# Recovery target (mutually exclusive options)
-pig pb restore -d                    # Restore to latest (explicit)
-pig pb restore -I                    # Restore to backup consistency point
-pig pb restore -t "2025-01-01 12:00:00+08"  # Restore to specific time
-pig pb restore -t "2025-01-01"       # Restore to date (00:00:00 that day)
-pig pb restore -t "12:00:00"         # Restore to time (today)
-pig pb restore --name my-savepoint   # Restore to named restore point
-pig pb restore --lsn "0/7C82CB8"     # Restore to LSN
-pig pb restore --xid 12345           # Restore to transaction ID
-
-# Backup set selection (must combine with a recovery target)
-pig pb restore -b 20251225-120000F -d  # Restore from specific backup set to latest
-
-# Other options
-pig pb restore -t "2025-01-01 12:00:00+08" -X           # Exclusive mode (stop before target)
-pig pb restore -t "2025-01-01 12:00:00+08" --target-action=promote  # Promote after reaching target
-pig pb restore -t "2025-01-01 12:00:00+08" -T current   # Recover along current timeline
-pig pb restore -d --plan             # Preview restore plan only
-pig pb restore -d -y                 # Skip interactive y/yes confirmation
-pig pb restore -d -- --delta         # Pass native pgBackRest restore args after --
+pig pb restore -d                           # latest: replay all archived WAL
+pig pb restore -t "2025-01-01 12:00:00+08"  # stop at a point in time
+pig pb restore -I                           # stop once the backup is consistent
+pig pb restore -b 20251225-120000F -d       # start from a specific backup set
+pig pb restore -d --plan                    # show the plan, change nothing
+pig pb restore -d -- --delta                # reuse matching files in place
 ```
 
-Recovery target options:
-
 | Option | Short | Description |
 |:---|:---|:---|
-| `--default` | `-d` | Restore to end of WAL stream (latest data) |
-| `--immediate` | `-I` | Restore to backup consistency point |
-| `--time` | `-t` | Restore to specific timestamp |
-| `--name` | | Restore to named restore point |
-| `--lsn` | | Restore to specific LSN |
-| `--xid` | | Restore to specific transaction ID |
-{.full-width}
+| `--default` | `-d` | Recover to the end of the archived WAL |
+| `--immediate` | `-I` | Recover to the backup's consistency point |
+| `--time` | `-t` | Recover to a timestamp |
+| `--name` | | Recover to a named restore point |
+| `--lsn` | | Recover to an LSN |
+| `--xid` | | Recover to a transaction ID |
+| `--set` | `-b` | Backup set to start from; combine with a target |
+| `--data` | `-D` | Target data directory; default `pg1-path`, then `$PGDATA`, then `/pg/data` |
+| `--exclusive` | `-X` | Stop just before the target instead of after it |
+| `--target-action` | | At the target: `pause`, `promote`, or `shutdown` |
+| `--target-timeline` | `-T` | Timeline: `latest`, `current`, a number, or `0xHEX` |
+| `--plan` | | Show the plan without restoring |
+| `--yes` | `-y` | Skip the confirmation prompt |
+{.full-width .wide .expand}
 
-Backup set and other options:
+Exactly one recovery target is required; without one, the command prints help and exits.
+Target rules, time formats, and the pgBackRest options you may add after `--` are the same as for
+`pig pitr`: see [recovery target](/pitr/#recovery-target), [time format](/pitr/#time-format), and
+[native restore options](/pitr/#native-restore-options). Restore
+[asks for confirmation](/cmd/#plan-and-confirm) because it overwrites the target directory.
 
-| Option | Short | Description |
-|:---|:---|:---|
-| `--set` | `-b` | Restore from a specific backup set (can combine with target) |
-| `--data` | `-D` | Target data directory |
-| `--exclusive` | `-X` | Exclusive mode: stop before target |
-| `--target-action` | | Action after reaching recovery target: pause/promote/shutdown |
-| `--target-timeline` | `-T` | Recovery timeline: latest/current/N/0xN |
-| `--plan` | | Preview restore plan only, do not execute |
-| `--yes` | `-y` | Skip interactive y/yes confirmation |
-| Native args after `--` | | Pass through pgBackRest restore args, for example `-- --delta` |
-{.full-width}
-
-**Combination rules**: `--target-action` cannot be used with `--default`, because `--default` already means recovery to the end of the WAL stream. `--exclusive/-X` must be used with an explicit stop target: `--time`, `--lsn`, or `--xid`.
-
-Set the target, data directory, stanza, repository, and config through PIG options.
-PIG rejects native arguments that would override them, including `--repoN-*` and `--recovery-option`.
-This also applies to their `--reset-*` and `--no-*` forms. An explicitly empty or whitespace-only
-`-D/--data` is rejected; only omission selects the configured default. Rejection messages omit option values.
-Pass other restore options after `--`, for example `--delta`, `--tablespace-map`, `--link-map`, or `--link-all`.
-Use `-- --delta` to restore over an existing data directory with checksum-based file reuse.
-
-Supports multiple time formats and auto-completes timezones (including non-integer-hour zones such as +05:30):
-
-| Format | Example | Description |
-|:---|:---|:---|
-| Full format | `2025-01-01 12:00:00+08` | Complete timestamp with timezone |
-| Date only | `2025-01-01` | Auto-completes to 00:00:00 that day (current timezone) |
-| Time only | `12:00:00` | Auto-completes to today (current timezone) |
-{.full-width}
-
-Restore flow:
-
-1. Validate parameters and environment
-2. Check that PostgreSQL is stopped
-3. Show restore plan and wait for interactive `y`/`yes` confirmation
-4. Execute pgbackrest restore
-5. Provide post-restore guidance
-
-For a standalone instance at `/pg/data`, inspect the plan, stop the instance, then restore:
+A complete manual restore of a standalone instance at `/pg/data`:
 
 ```bash
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan
+pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan    # review first
 pig pg stop -D /pg/data
 pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" -- --delta
 pig pg start -D /pg/data
-pig pg psql -D /pg/data
+pig pg psql -D /pg/data       # check the data; replay pauses at the target
+pig pg promote -D /pg/data    # make it writable once the data is right
 ```
 
-For another path, pass the same `-D` to each command. Verify the recovered data before promotion.
-When Patroni is active for the managed directory, `pb restore` refuses the operation;
-use [`pig pitr`](/pitr/).
+## Stanza management commands {#stanza-management-commands}
 
-Text mode asks for `y` or `yes` before restore. In scripts with `-o json` or `-o yaml`,
-add `--yes` to execute, or use `--plan` to inspect the operation.
-
-## Stanza Management Commands {#stanza-management-commands}
+A stanza is pgBackRest's name for one PostgreSQL cluster's backup configuration and the backups
+stored for it.
 
 ### pb create {#pb-create}
 
-Initialize a new stanza. Must run before the first backup.
+Initialize the stanza in the repository. Run it once before the first backup.
 
 ```bash
-pig pb create                        # Create stanza
-pig pb create --no-online            # Create when PostgreSQL is not running
-pig pb create --force                # Force create
+pig pb create              # PostgreSQL is running (normal case)
+pig pb create --no-online  # PostgreSQL is not running
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--no-online` | | Create when PostgreSQL is not running |
-| `--force` | `-f` | Force create |
+| `--no-online` | | Create the stanza without connecting to PostgreSQL |
+| `--force` | `-f` | Pass `--force` to `stanza-create` |
 {.full-width}
 
 ### pb upgrade {#pb-upgrade}
 
-Update stanza after a PostgreSQL major version upgrade.
+After a PostgreSQL major upgrade, for example from 17 to 18, update the stanza so it accepts
+backups and WAL from the new version. Backups taken before the upgrade stay in the repository.
 
 ```bash
-pig pb upgrade                       # Upgrade stanza
-pig pb upgrade --no-online           # Upgrade when PostgreSQL is not running
+pig pb upgrade
+pig pb upgrade --no-online  # PostgreSQL is not running
 ```
-
-| Option | Description |
-|:---|:---|
-| `--no-online` | Upgrade when PostgreSQL is not running |
-{.full-width}
-
-After a PostgreSQL major version upgrade (for example, 16 -> 17), run this command to update stanza metadata.
 
 ### pb delete {#pb-delete}
 
-Delete a stanza and all its backups.
+Delete a stanza together with all of its backups and archived WAL.
+
+> [!WARNING]
+> This permanently removes every backup of the stanza. There is no undo, and without backups
+> you cannot recover to any earlier point in time. Run `pig pb info` first and keep a copy of
+> anything you still need.
 
 ```bash
-pig pb delete                        # Delete stanza (interactive y/N confirmation)
-pig pb delete --yes                  # Skip interactive y/yes confirmation
-pig pb delete --plan                 # Preview delete plan
+pig pb stop -s pg-old           # pgBackRest requires the stanza to be stopped first
+pig pb delete -s pg-old --plan  # show what will be deleted
+pig pb delete -s pg-old         # asks you to type y or yes
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--plan` | | Preview delete plan only, do not execute |
-| `--yes` | `-y` | Skip interactive y/yes confirmation |
+| `--plan` | | Show the deletion plan without deleting |
+| `--yes` | `-y` | Skip the confirmation prompt |
 {.full-width}
 
-Deletion permanently removes the selected stanza's backups. In text mode, enter `y` or `yes`
-to confirm, or use `--yes`. Structured execution requires `--yes`.
-When the configuration has several stanzas, `pb delete` refuses auto-selection; select one explicitly with `--stanza`.
-
-## Control Commands {#control-commands}
+## Control commands {#control-commands}
 
 ### pb check {#pb-check}
 
-Check stanza configuration, repository access, and WAL archiving.
+Verify that the stanza is configured correctly, the repository is reachable, and PostgreSQL can
+archive WAL through pgBackRest. Run it after any configuration change.
 
 ```bash
-pig pb check                         # Check configuration and archiving
+pig pb check
 ```
 
-This command checks:
-
-- WAL archive configuration correctness
-- Repository accessibility
-- Stanza configuration validity
-
-`check` does not read every backup file to verify its contents. Use pgBackRest
-[`verify`](https://pgbackrest.org/command.html#command-verify) when you need backup and archive checksum verification.
+`check` does not read backup files. To verify the checksums of stored backups and WAL, run
+pgBackRest's [`verify`](https://pgbackrest.org/command.html#command-verify) command directly.
 
 ### pb start {#pb-start}
 
-Enable pgBackRest operations.
+Allow pgBackRest operations again after `pb stop`.
 
 ```bash
-pig pb start                         # Enable operations
+pig pb start
 ```
-
-Use this command after `pb stop` to resume normal operations.
 
 ### pb stop {#pb-stop}
 
-Disable pgBackRest operations for maintenance.
+Block new pgBackRest processes on this host, for example during maintenance.
 
 ```bash
-pig pb stop                          # Disable operations
-pig pb stop --force                  # Terminate running operations
+pig pb stop          # let running operations finish
+pig pb stop --force  # also terminate running operations
 ```
 
-| Option | Short | Description |
-|:---|:---|:---|
-| `--force` | `-f` | Terminate running operations |
-{.full-width}
+While pgBackRest is stopped, `archive-push` fails too, so WAL accumulates in `pg_wal` until you
+run `pig pb start`.
 
-Use this command during system maintenance to prevent new backup operations from starting.
-
-## Log Commands {#log-commands}
+## Log commands {#log-commands}
 
 ### pb log {#pb-log}
 
-View pgBackRest log files. The log directory is read from pgBackRest config `log-path` first, and falls back to `/pg/log/pgbackrest/` when not configured. The parent command shows the latest log snapshot by default; use `tail` or `-f` for live follow. Only `pb log` and `pb log show` support `-o json` JSONL output; log snapshots do not support `yaml` or `json-pretty`, and follow/tail does not support structured output.
+Read pgBackRest logs from `log-path` in the config file, or `/pg/log/pgbackrest` when it is not
+set. If your account cannot read the directory, PIG reads it as the database OS user.
 
 ```bash
-pig pb log                           # Show latest log lines
-pig pb log list                      # List log files
-pig pb log tail                      # Real-time view latest log
-pig pb log tail -n 100               # Show last 100 lines and follow
-pig pb log show                      # Show latest log content
-pig pb log show -n 50                # Show last 50 lines
-pig pb log cat                       # Alias for show
+pig pb log         # last 50 lines of the newest log
+pig pb log -n 200  # last 200 lines
+pig pb log -f      # follow the newest log
+pig pb log list    # list log files, newest first
+pig pb log show    # same as pig pb log (alias: cat)
+pig pb log tail    # follow (aliases: t, f, follow)
 ```
-
-Subcommands:
-
-| Subcommand | Aliases | Description |
-|:---|:---|:---|
-| list | ls | List log files |
-| show | cat, c | Show latest log content |
-| tail | t, f, follow | Real-time follow latest log |
-{.full-width}
-
-Options:
 
 | Option | Short | Default | Description |
 |:---|:---|:---|:---|
 | `--lines` | `-n` | 50 | Number of lines to show |
-| `--follow` | `-f` | false | Follow with `pb log`; `pb log tail` always follows |
+| `--follow` | `-f` | false | Follow the log; `tail` always follows |
 {.full-width}
 
-If the current user does not have permission to read the log directory, the command automatically retries with `sudo`.
+`pb log` and `pb log show` can emit JSON Lines with `-o json`. Following is text only.
 
-## Paths and privileges {#paths-and-privileges}
+## Defaults and privileges {#paths-and-privileges}
 
 | Setting | Default |
 |:---|:---|
-| Configuration file | `/etc/pgbackrest/pgbackrest.conf` |
-| Log directory | Configured `log-path`, then `/pg/log/pgbackrest` |
-| Restore data directory | `--data`, configured `pg1-path`, `$PGDATA`, then `/pg/data` |
+| Config file | `/etc/pgbackrest/pgbackrest.conf` |
+| Stanza | First non-`global` section of the config file |
+| Log directory | `log-path`, then `/pg/log/pgbackrest` |
+| Restore data directory | `--data`, then `pg1-path`, `$PGDATA`, `/pg/data` |
 {.full-width}
 
-PIG runs pgBackRest directly when the current user is the selected database operating-system user.
-From root, it uses `su`; from another account, it uses `sudo -H -u`.
-The user must be able to read the configuration and access the data and repository paths.
-
-These commands use Linux and Pigsty defaults. Set the configuration path and stanza explicitly
-for other layouts. For pgBackRest operations without a PIG command, run `pgbackrest` directly.
+pgBackRest runs as the [database OS user](/cmd/#run-as-dbsu), which must be able to read the
+config file and reach the data directory and repository. Relative `-c` and `-D` paths are
+resolved from your current directory. For pgBackRest commands without a PIG wrapper, run
+`pgbackrest` directly.
 
 ## Design record {#design-record}
 
-[PIG's Operations CLI Safety Contract](/design/ops-cli-safety/) explains the boundary between
-the low-level `pb restore` primitive and the orchestrated `pig pitr` workflow.
+[PIG's Operations CLI Safety Contract](/design/ops-cli-safety/) explains why the `pb restore`
+primitive and the `pig pitr` workflow stay separate commands.

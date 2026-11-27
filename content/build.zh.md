@@ -1,54 +1,56 @@
 ---
 title: "pig build"
-description: "使用 pig build 子命令从源码构建扩展"
+description: "用 Pigsty 仓库背后的同一套构建配方，从源码构建 PostgreSQL 扩展的 RPM 与 DEB 包"
 weight: 130
 icon: fas fa-hammer
 categories: [参考]
 tags: [build, ext]
 ---
 
-`pig build` 使用 Pigsty 的构建配方下载源码、安装依赖并生成 RPM/DEB 软件包。它适用于 EL、Debian 和 Ubuntu 构建主机；Rust、pgrx 和 Xray 客户端也支持各自的 macOS 使用场景。
+`pig build` 把扩展源码打成 RPM 或 DEB 包，用的正是 Pigsty 扩展仓库自己的构建配方。
+仓库里还没有你要的包时才需要它：上游刚发了新版本、目录尚未覆盖某个 PostgreSQL 大版本或平台、
+需要打补丁构建，或者你本来就在维护扩展包。如果 `pig ext avail NAME` 已经列出了当前平台的包，
+直接用 [`pig ext add`](/zh/ext/#ext-add) 安装即可。
 
-| 命令            | 描述                 | 备注                |
-|:--------------|:-------------------|:------------------|
-| `build spec`  | 初始化构建规范目录          |                   |
-| `build repo`  | 初始化所需仓库            | 需要 sudo 或 root 权限 |
-| `build tool`  | 初始化构建工具            | 需要 sudo 或 root 权限 |
+每个包的构建分三步：下载源码包、安装构建依赖、执行配方里的 `make` 目标。`pig build pkg`
+一次跑完三步；`get`、`dep`、`ext` 三个分步命令用于排除问题后单独重跑某一步。
+构建主机可以是 EL、Debian 或 Ubuntu；Rust、pgrx 与 Xray 客户端的安装命令也能在 macOS 上用。
+
+## 快速上手 {#quick-start}
+
+请在专用的构建主机或虚拟机上操作，用有 sudo 权限的普通用户执行：PIG 安装软件包时会自己调用
+`sudo`，构建产物放在当前用户的家目录下。
+
+```bash
+pig build repo                  # 用 node、infra、pgsql 替换现有仓库定义
+pig build tool                  # 编译器、打包工具、PostgreSQL 开发包
+pig build spec                  # 下载构建配方
+pig build pkg citus --pg 18     # 下载源码、装依赖、为 PG 18 构建
+ls ~/ext/pkg/                   # 构建好的包；RPM 可能在按架构划分的子目录里
+```
+
+> [!WARNING]
+> `pig build repo` 实际执行的是 [`pig repo set`](/zh/repo/#repo-set)：写入新定义之前，
+> 会把主机上现有的仓库定义挪到备份目录。想保留现有仓库配置的主机不要运行它，
+> 改用 `pig repo add pgsql -u` 补上 PostgreSQL 仓库即可。
+
+构建好的包怎么装，见[构建并安装本地包](#build-and-install-a-local-package)。
+
+| 命令 | 用途 | 执行身份 |
+|:---|:---|:---|
+| `build repo` | 配置构建所需的软件仓库 | sudo |
+| `build tool` | 安装编译器、打包工具与 PostgreSQL 开发包 | sudo |
+| `build spec` | 下载配方，创建构建目录 | 当前用户 |
 | `build rust` | 安装 Rust 工具链 | 当前用户 |
-| `build pgrx` | 安装并初始化 pgrx | 当前用户 |
-| `build proxy` | 设置 Xray 客户端与服务端 | Linux 使用 root；macOS 客户端使用普通用户 |
-| `build get`   | 下载源代码 tarball      |                   |
-| `build dep`   | 安装扩展构建依赖           | 需要 sudo 或 root 权限 |
-| `build ext` | 构建扩展包 | 当前用户 |
-| `build pkg`   | 完整构建流程：get、dep、ext | 需要 sudo 或 root 权限 |
+| `build pgrx` | 为 Rust 扩展安装并初始化 pgrx | 当前用户 |
+| `build get` | 下载源码包 | 当前用户 |
+| `build dep` | 安装某个包的构建依赖 | sudo |
+| `build ext` | 用已下载的源码构建软件包 | 当前用户 |
+| `build pkg` | 对每个包依次执行 `get`、`dep`、`ext` | 当前用户，`dep` 阶段用 sudo |
+| `build proxy` | 为受限网络配置 Xray 代理 | Linux 用 root，macOS 用当前用户 |
 {.full-width .wide .expand}
 
-## 快速入门 {#quick-start}
-
-构建主机需要配置软件源时，运行 `pig build repo`。它会备份并替换现有仓库定义。
-已有合适的软件源时，跳过此步骤。
-
-然后安装构建工具、下载配方并构建扩展：
-
-```bash
-pig build tool                  # 安装构建工具与 PostgreSQL 开发包
-pig build spec                  # 下载构建配方并建立目录
-pig build pkg citus --pg 18     # 下载源码、安装依赖、构建 PG 18 软件包
-```
-
-软件包写入 `~/ext/pkg/`，RPM 产物可能位于其架构子目录中。
-
-需要分别运行各阶段时，使用：
-
-```bash
-pig build get citus
-pig build dep citus --pg 18
-pig build ext citus --pg 18
-```
-
-`build pkg` 组合的是这三个阶段。它不会替你安装通用构建工具或下载构建配方。
-
-## 构建基础设施 {#build-infrastructure}
+## 构建环境 {#build-infrastructure}
 
 ### 目录结构 {#directory-layout}
 
@@ -72,326 +74,203 @@ pig build ext citus --pg 18
   - BUILD/   {open=false}
 ```
 
-`~/ext/` 是真实工作目录：`pkg` 保存构建产物，`src` 保存源码压缩包，`log` / `tmp` 分别保存构建日志和临时文件；平台专用目录则把输出与源码位置链接回这里。
+构建产生的东西都在 `~/ext/` 里：`src` 放源码包，`pkg` 放构建出的软件包，`log` 里每个构建目标一份日志。
+配方放在 `~/rpmbuild`（EL）或 `~/debbuild`（Debian/Ubuntu），其中的 `Makefile` 为每个包定义一个目标；
+`RPMS`/`DEBS` 与 `SOURCES` 两个目录都链接回 `~/ext`。
 
-构建输出位置：
-
-- **EL 系统**：`~/ext/pkg/`，并通过 `~/rpmbuild/RPMS/` 软链接访问
-- **Debian 系统**：`~/ext/pkg/`，并通过 `~/debbuild/DEBS/` 软链接访问
+源码包从 Pigsty 仓库下载（`repo.pigsty.io/ext/src/`，加 `-m` 时优先 `repo.pigsty.cc`），
+而不是去各个上游项目拉取，所以下载这一步不需要能访问 GitHub 等上游站点。
 
 ## build spec {#build-spec}
 
-设置构建规范与目录结构。
+下载当前平台的配方压缩包，并创建上面的目录结构。
 
 ```bash
-pig build spec                   # 在默认位置初始化 ~/ext
-pig build spec -f                # 强制重新下载构建规范 tarball
-pig build spec -m                # 优先使用 pigsty.cc 中国镜像
+pig build spec                   # 准备 ~/ext 以及 ~/rpmbuild 或 ~/debbuild
+pig build spec -f                # 重新下载配方压缩包
+pig build spec -m                # 优先从 pigsty.cc 镜像下载
 ```
 
-功能：
-
-1. 下载 RPM 或 DEB 构建规范 tarball
-2. 创建 `~/ext/{pkg,src,log,tmp}` 与平台构建目录
-3. 将 `RPMS/DEBS` 与 `SOURCES` 软链接到 `~/ext/pkg` 和 `~/ext/src`
-4. 通过增量 `rsync` 同步 makefile、spec 与 Debian 打包文件
-
-**工作目录**：默认使用 `~/ext/` 保存源码、产物、日志与临时文件；平台打包目录为 `~/rpmbuild/` 或 `~/debbuild/`。
+压缩包保存在 `~/ext/` 下，再用 `rsync` 同步进配方目录。再次运行时会复用已下载的压缩包，
+想拿到最新配方要加 `-f`。同步会覆盖压缩包里也有的配方文件，你自己新增的文件会保留。
 
 ## build repo {#build-repo}
 
-初始化构建扩展所需的包仓库。
+配置构建扩展所需的软件仓库。它等同于默认模块集合 `all` 的 [`pig repo set`](/zh/repo/#repo-set)：
+备份并移除现有定义，添加 `node`、`infra`、`pgsql`，然后刷新软件包缓存。
 
 ```bash
-pig build repo                   # 等同于：pig repo set
-pig build repo -m                # 选择内置的中国区域镜像
-pig build repo --beta            # 同时启用 PostgreSQL 20 测试/Beta 仓库模块
+pig build repo                   # node + infra + pgsql
+pig build repo -m                # 使用中国区镜像
+pig build repo --beta            # 同时添加 PostgreSQL 20 Beta 仓库
 ```
 
-**功能**：以 `pig repo set` 初始化构建所需仓库：移除旧仓库、添加所需仓库并更新包缓存。稳定默认路径覆盖 PostgreSQL 15–19（`el8` 上 PGDG 不提供 PG 19，覆盖 `15–18`）。`--beta/-b` 用于在 EL 9/10、Debian 12/13 与 Ubuntu 22/24/26 上追加 PostgreSQL 20 测试/Beta 仓库模块（在 `el8` 与 `d11` 上安全跳过）。
-
-| 选项 | 说明 |
+| 参数 | 说明 |
 |:---|:---|
-| `-b`, `--beta` | 额外启用 PostgreSQL beta 仓库模块 |
-| `-m`, `--mirror` | 选择内置的 `china` 仓库定义 |
+| `-b`, `--beta` | 添加 `beta` 模块，提供 PostgreSQL 20 测试包 |
+| `-m`, `--mirror` | 使用内置的 `china` 区域仓库定义 |
 {.full-width}
+
+在参数里写模块名会替换默认集合。`beta` 模块只在 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 上有；
+`el8` 上 PGDG 既没有 PostgreSQL 19 也没有 20，那里只能构建 15–18。
 
 ## build tool {#build-tool}
 
-安装必要的开发工具和编译器。
+安装配方用到的编译器、库与打包工具。
 
 ```bash
-pig build tool                   # 安装默认工具集
-pig build tool mini              # 最小工具集
-pig build tool full              # 完整工具集
-pig build rust                   # 单独安装 Rust 工具链
-pig build tool --beta            # 额外安装 PG20 测试/Beta 构建依赖
+pig build tool                   # 完整工具集（等同 pig build tool full）
+pig build tool mini              # 不含 PostgreSQL 包的工具集
+pig build tool --beta            # 额外安装 PostgreSQL 20 Beta 开发包
 ```
 
-工具包：
-
-- **最小（`mini`）**：构建工具和开发库，从安装列表中排除 PostgreSQL 与 PGDG 包
-- **默认 / `full`**：Make、CMake、开发库、打包工具和 PostgreSQL 构建依赖。EL9/10 安装 PG15-19 server/devel 包（`el8` 安装 PG15-18）；Debian/Ubuntu 使用 `postgresql-all` 与 `postgresql-server-dev-all`
-- **`--beta`**：在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26）额外安装 PG20 测试/Beta 的 server/devel 包（`el8`/`d11` 上自动跳过）；`mini` 仍排除 PostgreSQL 包
+完整工具集包括 Make、CMake、Ninja、常用开发库、`rpmdevtools` 或 `debhelper`/`devscripts`，
+以及当前系统支持的每个 PostgreSQL 大版本的服务端与开发包：EL 上是 `postgresqlN-server` 和
+`postgresqlN-devel`，Debian/Ubuntu 上是 `postgresql-all` 和 `postgresql-server-dev-all`。
+`mini` 去掉 PostgreSQL 与 PGDG 相关的包。Rust 工具链另用 `pig build rust` 安装。
 
 ## build rust {#build-rust}
 
-安装 Rust 编程语言工具链，基于 Rust 的扩展所需。
+为当前用户安装 Rust 工具链。用 pgrx 等方式编写的 Rust 扩展需要它。
 
 ```bash
-pig build rust                   # Cargo 不存在时安装
-pig build rust -y                # 强制重新安装 Rust 工具链
-pig build rust -m                # 使用中国镜像安装 Rust，并写入 Cargo 镜像配置
+pig build rust                   # ~/.cargo/bin/cargo 不存在时用 rustup 安装
+pig build rust -y                # 已有 Cargo 也重新安装
+pig build rust -m                # 使用 rsproxy.cn 镜像，并写入 Cargo 镜像配置
 ```
 
-PIG 通过 rustup 为当前用户安装 Rust，不询问交互确认。如果 `~/.cargo/bin/cargo` 已存在，默认跳过安装；`-y` 强制重新安装。`-m` 为 rustup 选择 `rsproxy.cn`，并写入 Cargo 镜像配置，即使 Rust 已安装也会写入该配置。
+PIG 以非交互方式运行 rustup 安装脚本。Rust 已经装好时，`-m` 仍会写入 Cargo 镜像配置。
 
 ## build pgrx {#build-pgrx}
 
-安装并初始化 PGRX（Rust 的 PostgreSQL 扩展框架）。
+安装 [pgrx](https://github.com/pgcentralfoundation/pgrx)（用 Rust 写 PostgreSQL 扩展的框架），
+并针对本机的 PostgreSQL 完成初始化。
 
 ```bash
-pig build pgrx                   # 安装默认版本 (0.20.1)
-pig build pgrx -v 0.20.1         # 安装特定版本
-pig build pgrx --pg 19,18,17     # 为指定 PG 版本初始化 pgrx
-pig build pgrx --pg init         # 只执行 cargo pgrx init，不传 PG 参数
-pig build pgrx -b                # 自动探测时包含 PostgreSQL 20 Beta 的 pg_config
+pig build pgrx                   # 安装 pig 固定的默认版本，初始化探测到的大版本
+pig build pgrx -v 0.16.1         # 安装配方要求的 pgrx 版本
+pig build pgrx --pg 19,18,17     # 只初始化这几个大版本
+pig build pgrx --pg init         # 不带参数执行 cargo pgrx init
+pig build pgrx -b                # 存在 PostgreSQL 20 Beta 时一并初始化
 ```
 
-**前提条件**：必须先安装 Rust 工具链与 PostgreSQL 开发头文件。Cargo 查找顺序依次为 `CARGO_HOME/bin/cargo`、`~/.cargo/bin/cargo` 与 `PATH`。默认自动探测覆盖当前系统支持的活跃主版本（EL 9/10 与 Debian/Ubuntu 为 `15–19`，`el8` 为 `15–18`）；`-b|--beta` 在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26、macOS）纳入 PostgreSQL 20 Beta，也可直接显式传入 `--pg 20`。显式 `--pg` 会校验系统兼容性，并在 Linux 上检查对应 `pg_config` 是否存在。
-
-## build proxy {#build-proxy}
-
-旧源码生成的无管理注释 macOS LaunchAgent，在完整内容匹配时可直接升级，无需 `--replace`。
-识别依据是完整生成内容，不能只凭管理注释接管文件。外来或修改过的服务文件仍需
-`--replace --yes`。一次性迁移注释后，相同配置重复执行不会重启服务。
-此兼容结论针对已验证的旧源码格式，不代表覆盖所有已发布二进制。
-
-为互联网访问受限的构建环境设置 Xray 客户端与服务端，保留 `x` 别名。
-不带参数的 `pig build proxy` 只安装或确认 Xray。
-设计依据见 [Xray 设计记录](/zh/design/xray-client-server/)。
-
-### 客户端 {#client}
-
-一行命令按需安装 Xray、写入客户端配置、启动服务，并分别检查 HTTP 与 SOCKS 的 HTTPS 请求。
-首次监听默认使用 **`127.0.0.1:12345`**，同一端口提供 HTTP 和 SOCKS。
-已有受支持客户端省略 `--listen` 时保留原监听地址。
-协议采用 VLESS、RAW/TCP、REALITY 与 `xtls-rprx-vision`，使用 Chrome 指纹并禁用 mux。
-
-```bash
-pig build proxy client 'vless://UUID@proxy.example.com:443?encryption=none&security=reality&type=tcp&flow=xtls-rprx-vision&sni=www.sraoss.co.jp&fp=chrome&pbk=PUBLIC_KEY&sid=SHORT_ID&pqv=VERIFY_KEY'
-pig build proxy client --server proxy.example.com:443 --id UUID --sni www.sraoss.co.jp --public-key PUBLIC_KEY --short-id SHORT_ID --pqv VERIFY_KEY
-pig build proxy client --from ./client.uri
-pig build proxy client --from ./client.uri --listen 127.0.0.1:8888
-pig build proxy client --from ./client.uri --plan
-```
-
-连接输入三选一：位置参数 URI、直接连接参数，或 `--from FILE/-`。
-`client.uri` 只是包含一条标准 `vless://` URI 的文本文件，可以有末尾换行，文件名任意。
-`--from -` 从标准输入读取，不能混用不同输入方式。
-服务端启用 ML-DSA-65 时，`--pqv` 提供验证密钥。
-不支持的传输、重复 URI 参数及有歧义的输入会在设置前被拒绝。
-
-**Linux** 需要 root 或 `sudo`、运行中的 systemd，以及已配置的 Pigsty `xray` 软件仓库，
-例如先运行 `sudo pig repo add infra -u`。
-配置使用 `/etc/xray.json`，权限 0640、所有者 `root:xray`；服务使用 `xray` 账户及 PIG 管理的 systemd drop-in。
-**macOS** 使用普通用户运行，需要已有 Homebrew；配置使用 `~/.config/xray/pig-proxy.json`，
-权限 0600，服务由独立的 `com.pigsty.xray-proxy` LaunchAgent 管理。
-
-已有服务端可以将连接 URI 直接传给客户端：
-
-```bash
-# Linux 客户端：远端只读取并导出现有服务端连接。
-ssh root@proxy.example.com 'pig build proxy server --host proxy.example.com --export-only --export -' | sudo pig build proxy client --from -
-# macOS 客户端：不加 sudo。
-ssh root@proxy.example.com 'pig build proxy server --host proxy.example.com --export-only --export -' | pig build proxy client --from -
-```
-
-重复运行会复用匹配的配置和服务。替换不同的已有客户端配置时，使用 `--replace --yes`；用 `--plan` 预览操作。
-
-设置完成后，PIG 分别通过 HTTP 与 SOCKS 访问 `https://www.google.com/generate_204`，并要求返回 HTTP 204。检查失败时恢复原有配置与服务状态，已安装的软件包保留。
-
-生成的 Shell 文件提供 `po`、`px`、`pck`。在当前 Shell 中启用代理变量：
-
-```bash
-# Linux
-source /etc/profile.d/proxy.sh
-po
-# macOS
-source ~/.config/xray/proxy.sh
-po
-```
-
-### 服务端 {#server}
-
-服务端设置支持 Linux，需要相同的软件包、root 与 systemd 条件。
-必须提供公网发布地址 `--host` 与 REALITY 伪装目标 `--target host:port`。
-首次直连默认监听 `0.0.0.0:443`；`--port` 改变发布的公网端口及首次直连监听端口，
-`--listen` 可指定独立的绑定地址。target 必须支持 TLS 1.3 与 HTTP/2。
-
-```bash
-# 直连公网入口，显式导出受保护的客户端 URI 文件。
-sudo pig build proxy server --host proxy.example.com --target www.sraoss.co.jp:443 --export ./client.uri
-# 已有可信 PROXY protocol 前端的后端：127.0.0.1:9443。
-sudo pig build proxy server --host proxy.example.com --target www.sraoss.co.jp:443 --proxy-protocol --export ./client.uri
-# 读取已有受支持服务端并输出连接，不更改部署。
-sudo pig build proxy server --host proxy.example.com --export-only --export -
-```
-
-首次设置生成 UUID、X25519 密钥对、short ID，以及 ML-DSA-65 seed 和验证密钥。SNI 默认取 `--target` 的主机名。重复设置保留这些凭据。省略 `--listen` 时保留监听地址，指定时更新监听地址。匹配的配置不触发重启。需要更改目标或已有配置不受支持时，命令会报错。
-
-连接导出选项：
-
-| 选项 | 用途 |
-|:---|:---|
-| `--export FILE` | 将客户端 URI 写入权限为 `0600` 的文件；相同内容可重复导出，不覆盖不同内容 |
-| `--export -` | 向标准输出写入完整客户端 URI，诊断写入标准错误 |
-| `--export-only` | 读取现有配置并导出，不修改配置或服务；必须与 `--export` 一起使用 |
-| `--plan` | 预览设置操作 |
-
-导出必须使用文本输出。URI 包含客户端凭据，请通过文件或标准输入传递；导出内容不含服务端私钥或 seed。导出现有服务端时，`--host` 与 `--port` 指定客户端实际访问的公网地址，不是后端监听地址。
-
-设置成功后，从真实客户端检查连通性。按网络环境开放防火墙或云安全组；`--proxy-protocol` 需要已有可信前端并使用回环监听。PIG 不会停止占用端口的其他服务或移除已有 V2Ray。
-
-### 历史 VMess 形式 {#historical-vmess-form}
-
-历史位置参数语法继续保留 V2Ray/VMess 行为，首次客户端端口仍为 12345：
-
-```bash
-pig build proxy user@host:8080
-pig build proxy user@host:8080 127.0.0.1:1080
-```
-
-这个 Linux 兼容路径仍需要提供 `vray` 的仓库，写入 `/etc/v2ray.json` 与 `/etc/profile.d/proxy.sh`，
-并重启 `v2ray`。需要 root 或 `sudo`；HTTPS 检查失败时返回非零。
-远端用户 ID 属于凭据，普通结果会脱敏。
+先装好 Rust 和 PostgreSQL 开发包。PIG 用 `cargo install --locked` 安装 `cargo-pgrx`，
+再带上各个选定大版本的 `pg_config` 执行 `cargo pgrx init`。不指定 `--pg` 时，
+使用本机已安装、且当前系统支持的大版本；在 Linux 上，`--pg` 列出的每个大版本都必须装有 `pg_config`。
 
 ## build get {#build-get}
 
-下载扩展源代码 tarball。
+把源码包下载到 `~/ext/src`。已存在的文件会跳过，加 `-f` 才重新下载。
 
 ```bash
 pig build get citus              # 单个扩展
 pig build get citus pgvector     # 多个扩展
-pig build get pdu pgdog          # 使用内置源码别名
-pig build get citus -f           # 已存在时仍重新下载
-pig build get citus -m           # 优先使用 pigsty.cc 中国镜像
+pig build get citus -f           # 重新下载
+pig build get citus -m           # 优先尝试 pigsty.cc 镜像
 ```
 
-`pig build get` 的参数是扩展名、包名或源码文件名；未知名称会按源码文件名处理。它不会把 `all` 或 `std` 展开为内置集合。需要批量下载时，请显式列出目标包名。
+参数可以是扩展名、包名或源码文件名，无法识别的名字按文件名处理。没有 `all` 这样的批量写法，
+要构建哪些包就逐个列出。
 
-一些源码包并不直接对应扩展名，`pig build get` 内置了特殊别名以便直接下载源码。
-
-```bash
-pig build get pdu                # 下载 pdu-3.0.25.12.tar.gz
-pig build get pgdog              # 下载 pgdog-0.1.32.tar.gz
-pig build get pgedge             # 同时下载 PostgreSQL 与 spock 源码
-pig build get onesparse          # 同时下载 onesparse、graphblas、lagraph
-```
-
-当前常见的特殊源码别名包括：`babelfish`、`agensgraph`、`orioledb`、`cloudberry`、`pgedge`、`pdu`、`pgdog`、`rdkit`、`onesparse`、`libpgfeutils`。
+有些配方需要的源码对应不到单个扩展名，可以用这些别名下载：`babelfish`、`agensgraph`、`orioledb`、
+`cloudberry`、`pgedge`、`pdu`、`pgdog`、`rdkit`、`onesparse`、`libpgfeutils`。
+例如 `pgedge` 会同时下载 PostgreSQL 与 Spock 的源码。
 
 ### OpenHalo 内核 {#openhalo}
 
-`pig build pkg openhalo-19` 下载 `openhalodb-19.0.0.tar.gz`，在 EL 上从
-`openhalodb-19.spec` 读取构建依赖，在 Debian/Ubuntu 上从 `openhalodb-19/debian/control`
-读取依赖，最后执行 `make openhalodb-19`。用 `pig build spec` 准备包含这些配方的工作目录。
+`openhalo-19` 构建 OpenHalo 内核及其自带的 `aux_mysql` 扩展。`openhalo`、`openhalodb`、`openhalo19`、
+`openhalodb-19` 和 `aux_mysql` 选中的都是同一个配方。OpenHalo 只能为 PostgreSQL 19 构建：
+不写 `--pg`，或写 `--pg 19`。
 
-`openhalo`、`openhalodb`、`openhalo19`、`openhalodb-19` 和内置扩展名 `aux_mysql`
-都与 `openhalo-19` 使用同一份配方。构建只支持 PG19，可以省略 `--pg` 或传入 `--pg 19`。
-安装时使用 `pig install openhalo-19`。[软件包别名](/zh/ext/#ext-add)
+```bash
+pig build pkg openhalo-19        # 从源码构建
+pig install openhalo-19          # 或者直接安装已发布的包
+```
 
 ## build dep {#build-dep}
 
-安装构建扩展所需的依赖。
+安装配方声明的构建依赖：EL 上读 `.spec` 文件，Debian/Ubuntu 上读 `debian/control`。
 
 ```bash
 pig build dep citus              # 单个扩展
 pig build dep citus pgvector     # 多个扩展
-pig build dep citus --pg 19,18   # 为特定 PG 版本
+pig build dep citus --pg 19,18   # 为这几个 PostgreSQL 大版本安装依赖
 ```
 
-| 选项 | 说明 |
+| 参数 | 说明 |
 |:---|:---|
-| `--pg` | 指定一个或多个当前系统支持的 PostgreSQL 大版本；未指定时按扩展元数据或本机安装自动推断 |
+| `--pg` | 逗号分隔的 PostgreSQL 大版本，每个都必须是当前系统支持的版本 |
 {.full-width}
 
-指定 `--pg 19,18` 这样的版本列表时，会先校验版本是否属于当前系统支持的可安装主版本（`el8` 为
-`15–18`，EL 9/10 与 Debian/Ubuntu 为 `15–19`），再按每个选定版本展开带版本占位符的依赖包名并去重
-安装。在 EL 上省略 `--pg` 时，会选择扩展 `rpm_pg` 中当前系统支持的最高版本（例如在 `el8` 上跳过
-PG 19 并选用 PG 18）。`build pkg` 使用相同的依赖安装步骤。
+不指定 `--pg` 时，PIG 根据扩展的目录元数据和本机安装情况选择大版本。EL 上取扩展声明过、
+且当前系统支持的最高大版本，例如在 `el8` 上会选 PostgreSQL 18 而不是 19。
 
 ## build ext {#build-ext}
 
-编译扩展并创建安装包。
-
-`build ext` 和 `build pkg` 未指定 `--pg` 时，沿用扩展版本元数据和平台例外规则选择版本；
-Debian/Ubuntu 还会与本机已安装的可安装 PG 主版本取交集。包矩阵缺包或缺项不会移除构建目标，
-但若筛选后无任何当前系统支持的 PG 目标版本，命令会直接报错退出而不是返回空构建成功。显式
-`--pg` 会校验系统兼容性并选择指定版本；在 Debian/Ubuntu 上还会向 `make` 传递 `PG_VERSIONS`
-与 `PG_SUPPORTED_VERSIONS`（单版本时额外传递 `PG_MAJOR` 与 `PG_CONFIG`）。
-Debian/Ubuntu 构建保留原 `PATH` 的顺序；当前用户的 `~/.cargo/bin` 存在时，将其追加到末尾，
-保留用户已选工具链的优先级。
-
-调试包默认启用。包含编译产物的 RPM 构建通常会额外生成 `debuginfo` 与 `debugsource`，
-基于 Debhelper 的构建通常会额外生成 `dbgsym`。纯 SQL、架构无关或采用特殊配方的包可能没有
-可拆分的调试内容；包配方也可以做更窄的显式选择，PIG 不会改写 spec 或 `debian/rules`。
+在 `~/rpmbuild` 或 `~/debbuild` 中执行配方的 `make` 目标，用已下载的源码构建软件包。
+构建日志写到 `~/ext/log/`。
 
 ```bash
-pig build ext citus              # 构建单个扩展
-pig build ext citus pgvector     # 构建多个
-pig build ext citus --pg 18      # 为特定 PG 版本
-pig build ext citus --nodbg      # 显式省略自动调试包
+pig build ext citus              # 单个扩展
+pig build ext citus pgvector     # 多个扩展
+pig build ext citus --pg 18      # 只为 PostgreSQL 18 构建
+pig build ext citus --nodbg      # 不生成调试包
 ```
 
-| 选项 | 说明 |
+| 参数 | 说明 |
 |:---|:---|
-| `--pg` | 指定一个或多个 PostgreSQL 大版本 |
-| `--nodbg` | 在 RPM 构建中禁用自动 `debuginfo` / `debugsource` 包，在 DEB 构建中禁用 `dbgsym` 包 |
+| `--pg` | 逗号分隔的目标 PostgreSQL 大版本 |
+| `--nodbg` | 不生成调试包 |
 {.full-width}
+
+不指定 `--pg` 时，目标大版本取自扩展的目录元数据，并限定在当前系统支持的范围内；
+Debian/Ubuntu 上还会再与本机已安装的大版本取交集。一个都不剩时构建直接失败，不会「成功但什么也没构建」。
+在 Debian/Ubuntu 上，显式指定的 `--pg` 会以 `PG_VERSIONS` 传给配方。
+
+默认会构建调试包：有编译产物可拆分时，RPM 生成 `debuginfo` 与 `debugsource` 包，DEB 生成 `dbgsym` 包。
+`--nodbg` 关闭这一行为。配方也可以自己收窄选择，PIG 不会改写 spec 文件或 `debian/rules`。
+为什么默认构建调试包，见[设计记录](/zh/design/debug-packages-by-default/)。
 
 ## build pkg {#build-pkg}
 
-对每个目标依次下载源码、安装依赖并构建。源码下载失败会停止该包的构建。依赖安装失败会告警后继续尝试构建，因为所需依赖可能已经安装。
+对每个包跑完整流水线：下载源码、安装依赖、构建。
 
 ```bash
-pig build pkg citus              # 构建单个扩展
-pig build pkg citus pgvector     # 构建多个
-pig build pkg citus --pg 19,18   # 为多个 PG 版本
-pig build pkg citus --nodbg      # 显式省略自动调试包
-pig build pkg citus -m           # 优先使用 pigsty.cc 中国镜像下载源码
+pig build pkg citus              # 单个扩展
+pig build pkg citus pgvector     # 多个扩展
+pig build pkg citus --pg 19,18   # 为两个 PostgreSQL 大版本构建
+pig build pkg citus --nodbg      # 不生成调试包
+pig build pkg citus -m           # 优先从 pigsty.cc 镜像下载源码
 ```
 
-| 选项 | 说明 |
+| 参数 | 说明 |
 |:---|:---|
-| `--pg` | 指定一个或多个 PostgreSQL 大版本 |
-| `--nodbg` | 在 RPM 构建中禁用自动 `debuginfo` / `debugsource` 包，在 DEB 构建中禁用 `dbgsym` 包 |
-| `-m`, `--mirror` | 下载源码时优先使用 `pigsty.cc` 镜像 |
+| `--pg` | 逗号分隔的目标 PostgreSQL 大版本 |
+| `--nodbg` | 不生成调试包 |
+| `-m`, `--mirror` | 优先从 `pigsty.cc` 镜像下载源码 |
 {.full-width}
 
-## 常见工作流 {#common-workflows}
+源码下载失败时，该包的构建终止；依赖安装失败只打印警告并继续构建，因为依赖可能早已装好。
+`build pkg` 不会安装通用工具集，也不会下载配方，请先运行 `build tool` 和 `build spec`。
 
-### 构建并安装本地软件包 {#build-and-install-a-local-package}
+## 常见流程 {#common-workflows}
 
-完成快速入门中的环境准备后，构建目标版本：
+### 构建并安装本地包 {#build-and-install-a-local-package}
 
 ```bash
 pig build pkg pg_partman --pg 18
 find ~/ext/pkg -type f -name '*partman*'
 ```
 
-从输出中选择与目标 PostgreSQL 版本和架构匹配的软件包，再通过系统包管理器安装。以下路径为占位符，请替换为实际文件路径：
+挑出与目标 PostgreSQL 大版本和 CPU 架构匹配的文件，按路径安装。`pig ext add` 只从仓库安装，
+不会用到你刚构建的包。
 
 ```bash
 sudo dnf install /absolute/path/to/package.rpm   # EL
 sudo apt install /absolute/path/to/package.deb   # Debian / Ubuntu
 ```
 
-`pig ext add NAME` 从已配置仓库安装软件包。安装本次构建产物时，使用上面的文件路径形式。
-
 ### 构建 Rust 扩展 {#build-a-rust-extension}
-
-在已准备好的构建环境中，为当前用户安装 Rust 和配方要求的 pgrx：
 
 ```bash
 pig build rust
@@ -399,17 +278,17 @@ pig build pgrx --pg 18
 pig build pkg pgmq --pg 18
 ```
 
-需要中国镜像时，为 `build rust` 添加 `-m`。若配方要求特定 pgrx 版本，使用 `pig build pgrx -v VERSION --pg 18`。本地软件包按上一节安装。
+配方锁定了 pgrx 版本时，用 `pig build pgrx -v VERSION --pg 18` 安装对应版本。
 
-### 构建多个 PostgreSQL 版本 {#build-for-multiple-postgresql-versions}
+### 为多个 PostgreSQL 版本构建 {#build-for-multiple-postgresql-versions}
 
 ```bash
 pig build pkg citus --pg 15,16,17
 ```
 
-结果按 PostgreSQL 主版本分别生成。所选版本需要匹配的开发包和构建配方支持。
+每个大版本各出一个包。每个大版本都需要对应的开发包（`build tool` 会安装），配方也要支持该版本。
 
-### 构建 PostgreSQL 19 扩展 {#build-for-postgresql-19}
+### 为 PostgreSQL 19 构建 {#build-for-postgresql-19}
 
 ```bash
 pig build repo
@@ -418,16 +297,114 @@ pig build pgrx --pg 19           # 仅 Rust/pgrx 扩展需要
 pig build pkg EXTENSION --pg 19
 ```
 
-将 `EXTENSION` 替换为配方已支持 PostgreSQL 19 的扩展。EL 环境请使用 EL9 或 EL10（`el8` 上 PGDG 不提供 PostgreSQL 19+ 软件包）。如需显式构建 PostgreSQL 20 测试/Beta 扩展，为 `build repo`、`build tool` 与 `build pgrx` 追加 `--beta`（`-b`）并传入 `--pg 20`。
+请使用 EL 9/10、Debian 或 Ubuntu，`el8` 上没有 PostgreSQL 19 的包。构建 PostgreSQL 20 Beta 时，
+给 `build repo`、`build tool`、`build pgrx` 都加上 `--beta`，再传 `--pg 20`。
 
-## 故障排除 {#troubleshooting}
+## 故障排查 {#troubleshooting}
 
-| 问题 | 处理方式 |
+| 问题 | 处理办法 |
 |:---|:---|
-| 缺少构建工具 | 运行 `pig build tool`；根据构建日志补齐配方要求的编译器 |
-| 缺少扩展依赖 | 运行 `pig build dep NAME --pg MAJOR`，检查报错的软件包和仓库 |
-| 找不到 PostgreSQL 头文件 | 安装 `pig ext add pg18-devel`，并用 `--pg 18` 选择对应构建目标 |
-| pgrx 版本不匹配 | 按配方要求运行 `pig build pgrx -v VERSION --pg MAJOR` |
-| 下载到旧源码 | 用 `pig build get NAME -f` 重新下载；先核对目录中的源码版本是否符合配方 |
+| 缺少构建工具 | 运行 `pig build tool`；配方要求的额外编译器需另行安装 |
+| 缺少扩展依赖 | 运行 `pig build dep NAME --pg MAJOR`，看缺了哪些包或仓库 |
+| 找不到 PostgreSQL 头文件 | 运行 `pig ext add pg18-devel`，再用 `--pg 18` 构建 |
+| pgrx 版本不对 | 按配方要求运行 `pig build pgrx -v VERSION --pg MAJOR` |
+| 源码包过旧 | 先确认目录里的源码版本与配方一致，再运行 `pig build get NAME -f` |
+| 配方过旧 | 运行 `pig build spec -f` |
+{.full-width}
 
-构建日志位于 `~/ext/log/`。构建耗时取决于配方、CPU、内存、并行度和缓存；PostGIS、pg_duckdb 与 Rust 扩展通常需要更多资源。
+构建日志在 `~/ext/log/`。PostGIS、pg_duckdb 和 Rust 扩展比一般扩展明显更吃 CPU、内存和时间。
+
+## build proxy {#build-proxy}
+
+有些构建除了源码包，还要从上游站点拉取 Rust crate、Go module 之类的依赖。构建主机的网络屏蔽或
+限速了这些站点时，`pig build proxy` 可以配置一个 [Xray](https://github.com/XTLS/Xray-core) 代理客户端，
+也能顺手把它要连的服务端搭起来。不带参数运行时只安装或确认 Xray。别名是 `pig build x`。
+
+```bash
+sudo pig build proxy client --from ./client.uri   # 让本机通过已有服务端联网
+source /etc/profile.d/proxy.sh && po              # 让当前 shell 走代理
+```
+
+协议选型的理由见 [Xray 设计记录](/zh/design/xray-client-server/)。
+
+### 客户端 {#client}
+
+客户端命令会按需安装 Xray、写入配置、启动服务，并分别通过 HTTP 和 SOCKS 验证 HTTPS 访问。
+两者共用一个本地端口，默认是 `127.0.0.1:12345`。连接使用 VLESS + REALITY + `xtls-rprx-vision`。
+
+```bash
+pig build proxy client 'vless://UUID@proxy.example.com:443?encryption=none&security=reality&type=tcp&flow=xtls-rprx-vision&sni=www.sraoss.co.jp&fp=chrome&pbk=PUBLIC_KEY&sid=SHORT_ID&pqv=VERIFY_KEY'
+pig build proxy client --server proxy.example.com:443 --id UUID --sni www.sraoss.co.jp --public-key PUBLIC_KEY --short-id SHORT_ID --pqv VERIFY_KEY
+pig build proxy client --from ./client.uri                          # 从文件读取 URI
+pig build proxy client --from ./client.uri --listen 127.0.0.1:8888  # 换一个本地端口
+pig build proxy client --from ./client.uri --plan                   # 只预览
+```
+
+连接信息只能用一种方式给出：`vless://` URI 参数、连接参数，或 `--from FILE`（`--from -` 读标准输入）。
+URI 文件里只有一行 `vless://` 链接。`--pqv` 是 ML-DSA-65 验证密钥，服务端启用时才需要。
+
+| 平台 | 前提 | 涉及的文件 |
+|:---|:---|:---|
+| Linux | root 或 `sudo`、systemd，以及提供 `xray` 包的仓库，例如先执行 `sudo pig repo add infra -u` | `/etc/xray.json`、`/etc/profile.d/proxy.sh` |
+| macOS | 普通用户，已装 Homebrew | `~/.config/xray/pig-proxy.json`、`~/.config/xray/proxy.sh`、LaunchAgent `com.pigsty.xray-proxy` |
+{.full-width}
+
+验证时会通过两种协议分别请求 `https://www.google.com/generate_204`。验证失败时，PIG 恢复原来的配置和服务状态，
+但已经装上的 Xray 包会保留。用相同参数重复执行不会改动任何东西；不写 `--listen` 时沿用现有监听地址。
+要替换一份不同的客户端配置，需加 `--replace --yes`。
+
+生成的 shell 文件定义了三个别名：`po` 设置代理环境变量，`px` 清除它们，`pck` 测试能否访问。
+
+```bash
+source /etc/profile.d/proxy.sh        # Linux
+source ~/.config/xray/proxy.sh        # macOS
+po                                    # 当前 shell 开启代理
+```
+
+连接一台已经在跑的服务端时，在服务端导出连接信息，通过管道交给客户端：
+
+```bash
+ssh root@proxy.example.com 'pig build proxy server --host proxy.example.com --export-only --export -' | sudo pig build proxy client --from -
+```
+
+macOS 上去掉 `sudo`。`--export-only` 只读取服务端现有配置，不做任何修改。
+
+### 服务端 {#server}
+
+服务端只支持 Linux，root、systemd 与软件包的要求同客户端。需要提供客户端访问的公网地址（`--host`），
+以及 REALITY 伪装目标（`--target host:port`），后者必须支持 TLS 1.3 和 HTTP/2。
+
+```bash
+# 直接监听 0.0.0.0:443，并把客户端 URI 写入文件
+sudo pig build proxy server --host proxy.example.com --target www.sraoss.co.jp:443 --export ./client.uri
+# 监听 127.0.0.1:9443，前面已有发送 PROXY protocol 的入口
+sudo pig build proxy server --host proxy.example.com --target www.sraoss.co.jp:443 --proxy-protocol --export ./client.uri
+# 只打印现有服务端的连接信息，不做修改
+sudo pig build proxy server --host proxy.example.com --export-only --export -
+```
+
+首次配置会生成客户端 UUID、REALITY 密钥对、short ID 和 ML-DSA-65 密钥，SNI 默认取目标的主机名。
+之后再运行会保留这些凭据和监听地址，已有客户端不受影响；要改监听地址就显式传 `--listen`。
+`--port` 设置客户端连接的公网端口，直连监听也用这个端口。
+
+| 参数 | 用途 |
+|:---|:---|
+| `--export FILE` | 把客户端 URI 写入文件，权限 `0600`；文件已存在且内容不同时，命令失败并保持原文件不变 |
+| `--export -` | 把客户端 URI 打印到标准输出 |
+| `--export-only` | 只导出现有配置，不改文件也不动服务；必须配合 `--export` |
+| `--plan` | 预览配置过程 |
+{.full-width}
+
+导出的 URI 含有客户端凭据，但不含服务端私钥。导出只支持文本输出。配置完成后，记得在防火墙或云安全组里放行端口，
+并从真实客户端测试。PIG 不会停掉占用端口的其他服务，也不会卸载已有的 V2Ray。
+
+### 旧版 VMess 用法 {#historical-vmess-form}
+
+旧写法 `pig build proxy ID@HOST:PORT [LOCAL]` 仍会在 Linux 上配置 V2Ray VMess 客户端，
+不指定 `LOCAL` 时监听 `127.0.0.1:12345`。它需要 root 和提供 `vray` 包的仓库，
+会写入 `/etc/v2ray.json` 与 `/etc/profile.d/proxy.sh`。新部署请使用 `client`。
+
+```bash
+pig build proxy user@host:8080
+pig build proxy user@host:8080 127.0.0.1:1080
+```

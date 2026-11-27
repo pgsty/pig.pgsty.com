@@ -1,126 +1,136 @@
 ---
 title: "pig do"
-description: "Run Pigsty administration tasks with pig do"
+description: "Run Pigsty's day-two administration playbooks by name instead of assembling ansible-playbook commands"
 weight: 156
 icon: fas fa-list-check
 categories: [Reference]
 tags: [sty, cli]
 ---
 
-`pig do` runs administration playbooks from the selected Pigsty directory. It uses the inventory to add clusters, create databases and users, install packages, or remove services.
+After deployment, most Pigsty administration is an Ansible playbook run with the right host limit,
+tags, and extra variables. Adding a replica, for example, means running `pgsql.yml` limited to the new
+instance and then refreshing services on the existing members. `pig do` gives these operations names
+and builds the playbook commands for you, from the Pigsty directory and with the active
+[Inventory](/inventory/#source-selection).
 
-Define the target configuration in the inventory first, then run the corresponding command. The commands invoke Ansible directly. This command group has no general `--plan` mode.
+The workflow is always the same: declare the change in the Inventory, then run the matching
+command.
 
 ```bash
-pig do pgsql-add  pg-test 10.10.10.12     # add one PostgreSQL instance
-pig do pgsql-rm   pg-test 10.10.10.12     # remove one PostgreSQL instance
-pig do pgsql-db   pg-meta app             # create or update a database
-pig do pgsql-user pg-meta dbuser_app      # create or update a user
-pig do node-pkg   pg-meta restic          # install a package on selected nodes
-pig do redis-add  redis-meta              # initialize a Redis cluster
+pig inv edit pg-test                      # 1. declare the new replica 10.10.10.13
+pig do pgsql-add pg-test 10.10.10.13      # 2. create it
 ```
 
-Inventory selection is shared with [`sty deploy`](/sty/#sty-deploy). PIG passes the resolved
-source to Ansible without interpreting it again relative to Pigsty home. Missing explicit,
-environment, or default sources fail before playbook execution. Existing directory and executable
-Inventory sources remain Ansible inputs; static Inventory commands do not execute them.
+`pig do` runs Ansible directly. There is no `--plan` and no confirmation prompt, and what changes is
+decided by the playbook and your Inventory, so review the Inventory first. PIG logs the full
+`ansible-playbook` command line before running it. When one operation needs several playbook runs,
+they run in order and stop at the first failure.
 
 ## Command overview {#command-overview}
 
-| Command | Purpose | Required arguments |
+| Command | What it does | Runs |
 |:---|:---|:---|
-| `pgsql-add` | Add a PostgreSQL cluster or instances | cluster, optional IPs |
-| `pgsql-rm` | Remove a PostgreSQL cluster or instances | cluster, optional IPs |
-| `pgsql-db` | Apply a database declaration | cluster, database |
-| `pgsql-user` | Apply a user declaration | cluster, user |
-| `pgsql-ext` | Install extensions through Pigsty | cluster, optional extensions |
-| `pgsql-hba` | Refresh PostgreSQL HBA rules | cluster |
-| `pgsql-svc` | Refresh PostgreSQL service definitions | cluster |
-| `pgmon-add` / `pgmon-rm` | Add or remove a remote monitoring target | cluster |
-| `node-add` / `node-rm` | Add or remove selected nodes | one or more selectors |
-| `node-repo` | Configure repository modules on selected nodes | optional selector and modules |
-| `node-pkg` | Install or update packages on selected nodes | selector, optional packages |
-| `repo-build` | Rebuild the Pigsty infrastructure repository | none |
-| `redis-add` / `redis-rm` | Add or remove Redis clusters, nodes, or instances | selector, optional ports |
+| `pgsql-add CLS` | Initialize a declared PostgreSQL cluster | `pgsql.yml -l CLS` |
+| `pgsql-add CLS IP...` | Add declared instances, then refresh services on the other members | `pgsql.yml -l IP,&CLS`, then `pgsql.yml -l CLS,!IP -t pg_service` |
+| `pgsql-rm CLS [IP...]` | Remove a cluster, or only the given instances | `pgsql-rm.yml -l ... -e pg_rm_pkg=false` |
+| `pgsql-db CLS DB` | Create or update a database declared in `pg_databases` | `pgsql-db.yml -l CLS -e dbname=DB` |
+| `pgsql-user CLS USER` | Create or update a user declared in `pg_users` | `pgsql-user.yml -l CLS -e username=USER` |
+| `pgsql-ext SEL [EXT...]` | Install extension packages; without names, those in `pg_extensions` | `pgsql.yml -l SEL -t pg_extension` |
+| `pgsql-hba SEL` | Re-render and reload HBA rules for PostgreSQL and Pgbouncer | `pgsql.yml -l SEL -t pg_hba,pg_reload,pgbouncer_hba,pgbouncer_reload` |
+| `pgsql-svc SEL` | Refresh the cluster's HAProxy services | `pgsql.yml -l SEL -t pg_service` |
+| `pgmon-add CLS` | Monitor a remote PostgreSQL that Pigsty did not deploy | `pgsql-monitor.yml -e clsname=CLS` |
+| `pgmon-rm CLS` | Remove that monitoring target | deletes `/infra/targets/pgrds/CLS.yml` on the `infra` hosts |
+| `node-add SEL...` | Bring nodes under Pigsty management | `node.yml -l SEL` |
+| `node-rm SEL...` | Remove nodes from Pigsty | `node-rm.yml -l SEL` |
+| `node-repo [SEL] [MODULES]` | Configure package repositories on nodes | `node.yml -t node_repo` |
+| `node-pkg SEL [PKG...]` | Install or update packages on nodes | `node.yml -l SEL -t node_pkg_extra` |
+| `repo-build` | Rebuild the local repository on the infra node | `infra.yml -l infra -t repo_build` |
+| `redis-add SEL [PORT...]` | Create a Redis cluster, node, or instances | `redis.yml -l SEL` |
+| `redis-rm SEL [PORT...]` | Remove a Redis cluster, node, or instances | `redis-rm.yml -l SEL` |
 {.full-width .wide .expand}
 
-Run `pig do COMMAND --help` for the aliases and exact examples of one operation.
+`CLS` is a cluster name; `SEL` is any Ansible host pattern the Inventory understands, such as a
+cluster name, a host IP, or a group. Run `pig do COMMAND --help` for each command's short aliases.
 
 ## PostgreSQL operations {#postgresql-operations}
 
 ```bash
-pig do pgsql-add pg-meta                  # initialize the declared cluster
+pig do pgsql-add pg-meta                  # create the whole cluster
 pig do pgsql-add pg-test 10.10.10.12      # add one declared replica
 pig do pgsql-rm pg-test 10.10.10.13       # remove one instance
-pig do pgsql-rm pg-test --uninstall       # also uninstall packages during removal
 pig do pgsql-db pg-meta meta              # create or update database meta
-pig do pgsql-user pg-meta dbuser_view     # create or update a user
+pig do pgsql-user pg-meta dbuser_view     # create or update user dbuser_view
 pig do pgsql-ext pg-meta postgis vector   # install extension packages
-pig do pgsql-hba pg-meta                  # refresh pg_hba rules
-pig do pgsql-svc pg-meta                  # refresh PostgreSQL services
+pig do pgsql-hba pg-meta                  # apply changed pg_hba_rules
+pig do pgsql-svc pg-meta                  # apply changed pg_services
 ```
 
-`pgsql-db` and `pgsql-user` apply existing `pg_databases` and `pg_users` declarations. They do not edit the inventory.
+`pgsql-db` and `pgsql-user` apply what the Inventory already declares; they do not add the
+declaration for you. Add the database to `pg_databases` or the user to `pg_users` first.
+`pgsql-ext` installs packages only; enable each extension in its database with `CREATE EXTENSION`.
 
-`pgsql-rm` keeps PostgreSQL packages by explicitly passing `pg_rm_pkg=false` to the removal
-playbook. `--uninstall` (or `-u`) instead passes `pg_rm_pkg=true`; `--uninstall=false` keeps
-packages. This choice overrides the Inventory and playbook defaults. It controls package removal
-only; data and backup removal still follow the installed Pigsty playbook and Inventory.
+> [!WARNING]
+> `pgsql-rm` removes PostgreSQL from the selected hosts. With Pigsty's defaults it also deletes the
+> data directory (`pg_rm_data: true`) and, when the primary is removed, the cluster's pgBackRest
+> backups (`pg_rm_backup: true`). Set those to `false` in the Inventory, or set `pg_safeguard: true`
+> to block removal, before running it against anything you want to keep.
 
-`pgmon-rm <cluster>` removes `/infra/targets/pgrds/<cluster>.yml` on the `infra` hosts, matching
-the remote monitoring target created by `pgmon-add`. An already absent target is a successful no-op.
+`pgsql-rm` keeps the PostgreSQL packages unless you pass `-u, --uninstall`. This overrides the
+Inventory's `pg_rm_pkg` in both directions.
 
 ### Name rules {#name-rules}
 
+PIG checks names before calling Ansible:
+
 | Object | Accepted names |
 |:---|:---|
-| PostgreSQL cluster | Letters, digits, and hyphens; start with a letter or digit. `root`, `all`, and `ungrouped` are reserved. |
-| PostgreSQL user | Up to 63 characters; start with a lowercase letter or `_`, then use lowercase letters, digits, `_`, `@`, `.`, or `-`. `postgres` is reserved. |
-| Database | Up to 63 characters; start with a letter or `_`, then use letters, digits, `_`, `@`, `.`, or `-`. |
-
-These rules apply to arguments that require a cluster, user, or database name. Selector arguments support the target-selection forms below.
+| Cluster | Letters, digits, and hyphens, starting with a letter or digit. Not `root`, `all`, or `ungrouped` |
+| User | Up to 63 characters: lowercase letters, digits, `_`, `@`, `.`, `-`, starting with a lowercase letter or `_`. Not `postgres` |
+| Database | Up to 63 characters: letters, digits, `_`, `@`, `.`, `-`, starting with a letter or `_` |
+{.full-width}
 
 ## Node and repository operations {#node-and-repository-operations}
 
-Selectors may be cluster names, host names, IP addresses, or another selector form supported by
-the Pigsty playbook. Their meaning comes from the active Inventory.
-
 ```bash
-pig do node-add pg-test                    # add nodes selected by cluster
-pig do node-rm 10.10.10.13                 # remove one selected node
-pig do node-repo pg-meta node,infra        # configure selected repo modules
+pig do node-add pg-test                    # nodes of a cluster
+pig do node-rm 10.10.10.13                 # one node
+pig do node-repo pg-meta node,infra        # configure these repository modules
 pig do node-pkg pg-meta openssh restic     # install or update packages
 pig do repo-build                          # rebuild the infra repository
 ```
 
-With no selector, `node-repo` applies to every host targeted by `node.yml`. With no module, it uses the Inventory setting. Repository modules come from the installed Pigsty release, such as `local`,
-`infra`, `pgsql`, `node`, and `extra`. Check that the required repositories are available to the
-target nodes before installing packages.
+Without a selector, `node-repo` applies to every host `node.yml` targets. Without modules, it uses
+`node_repo_modules` from the Inventory. Module names come from the installed Pigsty release, such
+as `local`, `infra`, `pgsql`, `node`, and `extra`. Make sure the target nodes can reach those
+repositories before installing packages with `node-pkg`.
 
 ## Redis operations {#redis-operations}
 
 ```bash
-pig do redis-add redis-meta                # initialize a declared Redis cluster
-pig do redis-add 10.10.10.11 6379 6380     # add selected instances
-pig do redis-rm 10.10.10.11 6379           # remove one selected instance
-pig do redis-rm redis-test --uninstall     # remove and uninstall packages
+pig do redis-add redis-meta                # create a declared Redis cluster
+pig do redis-add 10.10.10.11 6379 6380     # create two instances on one node
+pig do redis-rm 10.10.10.11 6379           # remove one instance
+pig do redis-rm redis-test --uninstall     # remove a cluster and its packages
 ```
 
-`redis-rm --uninstall` also removes packages during node or cluster removal.
+To address single instances, give a node IP followed by ports. `redis-rm` deletes the instances'
+data directories by default (`redis_rm_data: true`). `-u, --uninstall` also removes the Redis
+packages; it applies only when removing a whole node or cluster, not single instances.
 
 ## Configuration and output {#configuration-and-output}
 
-`pig do` uses the global PIG options:
+`pig do` uses these global options:
 
 | Option | Purpose |
 |:---|:---|
-| `-H, --home` | Select the Pigsty home directory |
-| `-i, --inventory` | Select the Pigsty Inventory |
-| `-o, --output` | Choose text, JSON, YAML, or pretty JSON result wrapping |
-| `--log-level`, `--log-path` | Configure PIG diagnostics |
+| `-H, --home` | Pigsty directory to run the playbooks from |
+| `-i, --inventory` | Inventory to pass to Ansible; see [source selection](/inventory/#source-selection) |
+| `-o, --output` | Wrap the result as JSON or YAML |
+| `--log-level`, `--log-path` | PIG's own diagnostics |
 {.full-width}
 
-Structured mode reports the requested operation and captured execution result. The underlying
-Ansible and playbook behavior is still determined by the installed Pigsty release.
+Unlike [`pig inventory`](/inventory/), `pig do` also accepts a directory or executable inventory and
+passes it to Ansible unchanged. With `-o json` or `-o yaml`, the result reports the requested
+operation and the captured Ansible output; see [scripts and agents](/cmd/#automation).
 
-See the [Pigsty documentation](https://pigsty.io/docs/) for full playbook variables and procedures.
+For playbook variables and procedures, see the [Pigsty documentation](https://pigsty.io/docs/).

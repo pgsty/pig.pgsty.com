@@ -1,457 +1,354 @@
 ---
 title: "pig pgbackrest"
-description: "使用 pig pgbackrest 子命令管理 pgBackRest 备份与时间点恢复"
+description: "不用反复指定 stanza、配置文件和数据库用户，一条命令完成 pgBackRest 备份、查看与清理"
 weight: 180
 icon: fas fa-database
 categories: [参考]
 tags: [pgbackrest]
 ---
 
-`pig pgbackrest`（别名 `pig pb`）用于创建备份、恢复数据和管理 pgBackRest stanza。
-PIG 以 PostgreSQL 操作系统用户运行 pgBackRest，依次从 `--dbsu`、`$PIG_DBSU` 选择用户，默认 `postgres`。
+Pigsty 的 PostgreSQL 备份由 [pgBackRest](https://pgbackrest.org/) 完成。手工执行时，
+每次都要先切到 `postgres` 用户，再带上 `--stanza` 和 `--config`。`pig pgbackrest`（别名 `pig pb`）
+替你做了这些：以[数据库操作系统用户](/zh/cmd/#run-as-dbsu)身份执行 pgBackRest，从
+`pgbackrest.conf` 里读出 stanza，把备份、查看、清理、管理 stanza、看日志这些日常操作各缩成一条短命令。
 
-首次备份前，先安装 pgBackRest，在 `pgbackrest.conf` 中配置 stanza 和备份仓库。
-一个 *stanza* 对应一个 PostgreSQL 集群的备份配置。
-在 PostgreSQL 中启用 `archive_mode`，并设置 `archive_command` 调用 pgBackRest。
-
-需要同时停止 Patroni、停止 PostgreSQL 并在恢复后启动 PostgreSQL 时，使用 [`pig pitr`](/zh/pitr/)。
-自行管理这些步骤时，使用 `pig pb restore`。
+`pig pb restore` 只负责恢复文件，PostgreSQL 的停止与启动由你自己处理。要把正在运行的实例或
+Patroni 成员回退到某个时间点，请用 [`pig pitr`](/zh/pitr/)，它连同服务启停一起处理。
 
 ## 命令概览 {#command-overview}
 
-信息查询：
-
-| 命令        | 缩写   | 描述              | 实现方式              |
-|:----------|------|:----------------|:------------------|
-| `pb info` | `i`  | 显示备份仓库信息        | `pgbackrest info` |
-| `pb list` | `ls` | 列出备份集、仓库和 stanza | `pgbackrest info` 与配置文件 |
+| 命令 | 别名 | 对应 pgBackRest | 用途 |
+|:---|:---|:---|:---|
+| `pb info` | `i` | `info` | 查看备份集与已归档 WAL 的范围 |
+| `pb list` | `ls` | `info`、配置文件 | 列出备份集、仓库或 stanza |
+| `pb backup` | `b` | `backup` | 执行全量、差异或增量备份 |
+| `pb expire` | `e` | `expire` | 按保留策略或备份标签删除备份 |
+| `pb restore` | `r` | `restore` | 把备份文件恢复到已停止的数据目录 |
+| `pb create` | `c` | `stanza-create` | 首次备份前初始化 stanza |
+| `pb upgrade` | `u` | `stanza-upgrade` | PostgreSQL 大版本升级后更新 stanza |
+| `pb delete` | `d` | `stanza-delete` | 删除 stanza 及其全部备份 |
+| `pb check` | `ck` | `check` | 检查配置、仓库可达性与 WAL 归档 |
+| `pb start` | `up` | `start` | 恢复 pgBackRest 操作 |
+| `pb stop` | `dw` | `stop` | 维护期间阻止新的 pgBackRest 操作 |
+| `pb log` | `l` | | 查看、列出或跟踪 pgBackRest 日志 |
 {.full-width}
 
-备份与恢复：
+## 第一次备份 {#quick-start}
 
-| 命令           | 缩写  | 描述       | 实现方式                 |
-|:-------------|-----|:---------|:---------------------|
-| `pb backup`  | `b` | 创建备份     | `pgbackrest backup`  |
-| `pb restore` | `r` | 恢复备份文件 | `pgbackrest restore` |
-| `pb expire`  | `e` | 清理过期备份   | `pgbackrest expire`  |
-{.full-width}
+第一次备份之前，pgBackRest 需要三样东西：一个备份仓库；`pgbackrest.conf` 里指向数据目录的
+stanza；PostgreSQL 通过 pgBackRest 归档 WAL。Pigsty 会把这三样都配好。自己搭建的主机，
+最小配置如下：
 
-Stanza 管理：
+```ini
+# /etc/pgbackrest/pgbackrest.conf
+[global]
+repo1-path=/pg/backup
+repo1-retention-full=2
 
-| 命令           | 缩写  | 描述                   | 实现方式                        |
-|:-------------|-----|:---------------------|:----------------------------|
-| `pb create`  | `c` | 创建 stanza（首次设置）      | `pgbackrest stanza-create`  |
-| `pb upgrade` | `u` | 升级 stanza（PG 大版本升级后） | `pgbackrest stanza-upgrade` |
-| `pb delete`  | `d` | 删除 stanza 及其备份     | `pgbackrest stanza-delete`  |
-{.full-width}
-
-控制命令：
-
-| 命令         | 别名   | 描述               | 实现方式               |
-|:-----------|:-----|:-----------------|:-------------------|
-| `pb check` | `ck` | 检查 stanza 配置与 WAL 归档        | `pgbackrest check` |
-| `pb start` | `up` | 启用 pgBackRest 操作 | `pgbackrest start` |
-| `pb stop`  | `dw` | 禁用 pgBackRest 操作 | `pgbackrest stop`  |
-| `pb log`   | `l`  | 查看日志             | 最新日志快照 / tail      |
-{.full-width}
-
-## 创建首次备份 {#quick-start}
-
-配置好 pgBackRest 与 WAL 归档后，创建 stanza 并检查配置：
-
-```bash
-pig pb create
-pig pb check
+[pg-meta]
+pg1-path=/pg/data
 ```
 
-检查通过后，创建全量备份并查看结果：
+```ini
+# postgresql.conf（修改 archive_mode 需要重启）
+archive_mode = on
+archive_command = 'pgbackrest --stanza=pg-meta archive-push %p'
+```
+
+仓库类型等其他配置见 [pgBackRest 用户指南](https://pgbackrest.org/user-guide.html)。
+然后创建 stanza、确认归档正常，再做一次全量备份：
 
 ```bash
-pig pb backup full
-pig pb info
+pig pb create          # 在仓库中初始化 stanza
+pig pb check           # 确认 WAL 归档与仓库访问正常
+pig pb backup full     # 第一次全量备份
+pig pb info            # 查看备份集与已归档的 WAL 范围
 ```
 
 ## 全局参数 {#global-options}
 
-以下参数适用于所有 `pig pb` 子命令：
+以下参数对所有 `pig pb` 子命令生效：
 
-| 参数         | 简写   | 说明                                   |
-|:-----------|:-----|:-------------------------------------|
-| `--stanza` | `-s` | pgBackRest stanza 名称（自动检测）           |
-| `--config` | `-c` | 配置文件路径                               |
-| `--repo`   | `-r` | 仓库编号（多仓库场景）                          |
-| `--dbsu`   | `-U` | PostgreSQL 操作系统用户（默认：`$PIG_DBSU` 或 `postgres`） |
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--stanza` | `-s` | stanza 名称；省略时从配置文件中探测 |
+| `--config` | `-c` | 配置文件，默认 `/etc/pgbackrest/pgbackrest.conf` |
+| `--repo` | `-r` | 配置了多个仓库时，指定仓库编号（`1`、`2`……） |
+| `--dbsu` | `-U` | 数据库操作系统用户，默认取 `$PIG_DBSU`，再退回 `postgres` |
 {.full-width}
 
-Stanza 自动检测：
+不带 `-s` 时，PIG 使用配置文件中第一个名称不以 `global` 开头的小节。如果文件里定义了多个
+stanza，PIG 会给出警告但仍使用第一个，所以这种情况请显式指定 `-s`。`pb delete` 从不猜测：
+存在多个 stanza 时必须指定 `-s`。
 
-如果未指定 `-s` 参数，PIG 会从配置文件中自动检测 stanza 名称：
-
-1. 读取配置文件（默认 `/etc/pgbackrest/pgbackrest.conf`）
-2. 查找非 `[global*]` 开头的 section
-3. 使用找到的第一个 stanza
-
-如果配置文件中有多个 stanza，会发出警告并使用第一个（`pb delete` 除外，它会拒绝自动选择并要求显式指定 `--stanza`）。配置包含多个 stanza 时，应显式指定 `--stanza` 参数。
-
-多仓库支持：
-
-pgBackRest 支持配置多个仓库（repo1、repo2 等）。使用 `-r` 参数指定操作的目标仓库：
+有多个仓库时，用 `-r` 指定备份到哪里、查看哪个仓库：
 
 ```bash
-pig pb backup -r 1                   # 备份到 repo1
-pig pb backup -r 2                   # 备份到 repo2
-pig pb info -r 2                     # 查看 repo2 的备份信息
+pig pb backup -r 2     # 备份到 repo2
+pig pb info -r 2       # 只看 repo2
 ```
 
-## 信息查询命令 {#information-commands}
+## 信息查询 {#information-commands}
 
 ### pb info {#pb-info}
 
-显示备份仓库详细信息，包括所有备份集和 WAL 归档状态。
+列出每个备份集的类型、时间和大小，以及已归档 WAL 的范围。WAL 范围决定了恢复最远能到哪个时间点。
 
 ```bash
-pig pb info                          # 显示所有备份信息
-pig pb info --raw --raw-output json  # 原始 JSON 输出
-pig pb info --set 20250101-120000F   # 显示特定备份集详情
+pig pb info                            # 格式化摘要
+pig pb info --set 20250101-120000F     # 查看单个备份集
+pig pb info --raw --raw-output json    # pgBackRest 原生 JSON
 ```
 
-| 参数             | 简写   | 说明                             |
-|:---------------|:-----|:-------------------------------|
-| `--raw`        | `-R` | 原始输出模式（透传 pgBackRest 输出）       |
-| `--raw-output` |      | 原始输出格式：text、json（仅 `--raw` 模式） |
-| `--set`        |      | 显示特定备份集详情                      |
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--set` | | 只看指定备份集 |
+| `--raw` | `-R` | 原样输出 pgBackRest 的结果 |
+| `--raw-output` | | 配合 `--raw` 使用的格式：`text` 或 `json` |
 {.full-width}
 
-### pb ls {#pb-ls}
+### pb list {#pb-ls}
 
-列出备份仓库中的资源。
+列出备份集（默认）、已配置的仓库或 stanza。
 
 ```bash
-pig pb ls                            # 列出所有备份（默认）
-pig pb ls backup                     # 列出所有备份（显式）
-pig pb ls repo                       # 列出配置的仓库
-pig pb ls stanza                     # 列出所有 stanza
+pig pb ls              # 备份集，来自 pgbackrest info
+pig pb ls repo         # pgbackrest.conf 中定义的仓库
+pig pb ls stanza       # pgbackrest.conf 中定义的 stanza
 ```
 
-| 类型     | 描述          | 数据来源               |
-|:-------|:------------|:-------------------|
-| backup | 列出所有备份集（默认） | pgbackrest info    |
-| repo   | 列出配置的仓库     | 解析 pgbackrest.conf |
-| stanza | 列出所有 stanza | 解析 pgbackrest.conf |
-{.full-width}
-
-## 备份命令 {#backup-commands}
+## 备份 {#backup-commands}
 
 ### pb backup {#pb-backup}
 
-创建物理备份。PIG 在执行 pgBackRest 前检查本地实例是否为主库。
+执行物理备份。pgBackRest 从主库备份，所以 PIG 会先检查本机实例的角色：如果是从库、没有运行，
+或者无法判断角色，就不会执行。
 
 ```bash
-pig pb backup                        # 自动模式
-pig pb backup full                   # 全量备份
-pig pb backup diff                   # 差异备份
-pig pb backup incr                   # 增量备份
-pig pb backup --force                # 跳过主库角色检查
+pig pb backup          # pgBackRest 默认：增量；还没有全量备份时自动做全量
+pig pb backup full     # 全量：复制全部数据
+pig pb backup diff     # 差异：自上次全量以来的变化
+pig pb backup incr     # 增量：自上次任意类型备份以来的变化
 ```
 
-| 参数        | 简写   | 说明       |
-|:----------|:-----|:---------|
-| `--force` | `-f` | 跳过主库角色检查 |
+全量备份最慢，恢复最简单；增量备份最省，但恢复时需要从上一个全量备份起的整条备份链。
+常见做法是每周一次全量、每天一次增量。
+
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--force` | `-f` | 跳过 PIG 的主库检查；pgBackRest 自身的检查仍然生效 |
 {.full-width}
 
-备份类型：
-
-| 类型   | 说明                |
-|:-----|:------------------|
-| (空) | 使用 pgBackRest 配置；默认增量，没有全量备份时改为全量 |
-| full | 全量备份：备份所有数据       |
-| diff | 差异备份：自上次全量备份以来的变更 |
-| incr | 增量备份：自上次任意备份以来的变更 |
-{.full-width}
-
-备库、已停止的实例或无法确定的角色都不能通过检查。
-如果需要按 pgBackRest 配置处理主备角色，使用 `--force` 跳过 PIG 检查；pgBackRest 仍执行自己的备份检查。
+只有当你的 pgBackRest 配置自己处理了角色问题时，才使用 `--force`。
 
 ### pb expire {#pb-expire}
 
-按配置的保留策略删除备份和 WAL 归档。
-`--set` 使用完整备份标签，还会删除依赖该备份的其他备份。此次操作仍会执行 WAL 保留策略。
-参见 [pgBackRest expire 参考](https://pgbackrest.org/command.html#command-expire)。
-
-```bash
-pig pb expire                        # 按策略清理
-pig pb expire --set 20250101-120000F       # 删除特定备份集
-pig pb expire --set 20250101-120000F -y    # 跳过删除备份集确认
-pig pb expire --plan                 # 仅预览清理计划，不删除
-```
-
-| 参数       | 简写   | 说明                  |
-|:---------|:-----|:--------------------|
-| `--set`  |      | 删除特定备份集             |
-| `--plan` |      | 仅预览清理计划，不删除备份       |
-| `--yes`  | `-y` | 与 `--set` 配合时跳过确认提示 |
-{.full-width}
-
-`--plan` 执行 pgBackRest 试运行。使用结构化输出时，PIG 计划会包含可用的试运行结果。
-通过该结果检查将受影响的备份。
-
-保留策略在 `pgbackrest.conf` 中配置：
+删除保留策略不再需要的备份和已归档 WAL。保留策略写在 `pgbackrest.conf` 里：
 
 ```ini
 [global]
-repo1-retention-full=2               # 保留的全量备份数
-repo1-retention-diff=4               # 保留的差异备份数
-repo1-retention-archive=2            # WAL 归档保留策略
+repo1-retention-full=2         # 保留最近两个全量备份及依赖它们的备份
+repo1-retention-diff=4         # 保留四个差异备份
 ```
 
-## 恢复命令 {#restore-commands}
+```bash
+pig pb expire --plan                       # 试运行：看看会删掉什么
+pig pb expire                              # 按保留策略清理
+pig pb expire --set 20250101-120000F -y    # 删除指定备份集
+```
+
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--plan` | | 执行 pgBackRest 试运行，列出将被删除的内容 |
+| `--set` | | 删除该备份集，以及所有依赖它的备份 |
+| `--yes` | `-y` | 跳过 `--set` 所需的确认 |
+{.full-width}
+
+`--set` 需要确认，因为基于该备份集的增量和差异备份会一并删除。WAL 保留策略仍然生效。
+具体规则见 [`pgbackrest expire`](https://pgbackrest.org/command.html#command-expire)。
+
+## 恢复 {#restore-commands}
 
 ### pb restore {#pb-restore}
 
-将备份文件恢复到目标数据目录。PostgreSQL 必须已停止。
-必须且只能选择一个恢复目标：`-d`、`-I`、`-t`、`--name`、`--lsn` 或 `--xid`。
-缺少目标时返回错误，文本模式还会显示帮助。
+把备份文件恢复到数据目录，并写好恢复配置。执行前 PostgreSQL 必须已经停止，恢复后由你来启动。
+两个恢复命令的区别在于 PIG 替你做多少：
+
+| 步骤 | `pig pitr` | `pig pb restore` |
+|:---|:---|:---|
+| 停止目标目录上的 Patroni | Patroni 在运行时自动停止 | Patroni 在运行时拒绝执行 |
+| 停止 PostgreSQL | 自动停止，失败会重试 | 必须事先停止 |
+| 用 pgBackRest 恢复文件 | 是 | 是 |
+| 启动 PostgreSQL | 自动启动，除非指定 `--no-restart` | 由你启动 |
+| 验证、提升、恢复 Patroni | 由你执行，PIG 打印好命令 | 由你执行 |
+{.full-width}
+
+服务启停已经由你掌控时（比如写在脚本里，或者是单机实例），用 `pb restore`；其他情况用
+[`pig pitr`](/zh/pitr/)。
 
 ```bash
-# 恢复目标（互斥选项）
-pig pb restore -d                    # 恢复到最新（显式）
-pig pb restore -I                    # 恢复到备份一致性点
-pig pb restore -t "2025-01-01 12:00:00+08"  # 恢复到指定时间
-pig pb restore -t "2025-01-01"       # 恢复到日期（当天 00:00:00）
-pig pb restore -t "12:00:00"         # 恢复到时间（今天）
-pig pb restore --name my-savepoint   # 恢复到命名还原点
-pig pb restore --lsn "0/7C82CB8"     # 恢复到 LSN
-pig pb restore --xid 12345           # 恢复到事务 ID
-
-# 备份集选择（必须与恢复目标组合）
-pig pb restore -b 20251225-120000F -d  # 从特定备份集恢复到最新
-
-# 其他选项
-pig pb restore -t "2025-01-01 12:00:00+08" -X           # 排他模式（在目标前停止）
-pig pb restore -t "2025-01-01 12:00:00+08" --target-action=promote  # 到达目标后提升
-pig pb restore -t "2025-01-01 12:00:00+08" -T current   # 沿当前时间线恢复
-pig pb restore -d --plan             # 仅预览恢复计划
-pig pb restore -d -y                 # 跳过 y/yes 交互确认
-pig pb restore -d -- --delta         # 在 -- 后透传 pgBackRest restore 参数
+pig pb restore -d                               # 最新状态：回放全部已归档 WAL
+pig pb restore -t "2025-01-01 12:00:00+08"      # 停在某个时间点
+pig pb restore -I                               # 备份一致后立即停止
+pig pb restore -b 20251225-120000F -d           # 从指定备份集开始
+pig pb restore -d --plan                        # 只看计划，不做任何改动
+pig pb restore -d -- --delta                    # 复用已有目录中校验一致的文件
 ```
 
-恢复目标选项：
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--default` | `-d` | 恢复到已归档 WAL 的末尾 |
+| `--immediate` | `-I` | 恢复到备份的一致性点 |
+| `--time` | `-t` | 恢复到指定时间 |
+| `--name` | | 恢复到命名还原点 |
+| `--lsn` | | 恢复到指定 LSN |
+| `--xid` | | 恢复到指定事务 ID |
+| `--set` | `-b` | 起始备份集，需与恢复目标同时使用 |
+| `--data` | `-D` | 目标数据目录，默认依次取 `pg1-path`、`$PGDATA`、`/pg/data` |
+| `--exclusive` | `-X` | 停在目标之前，而不是之后 |
+| `--target-action` | | 到达目标后：`pause`、`promote` 或 `shutdown` |
+| `--target-timeline` | `-T` | 时间线：`latest`、`current`、数字或 `0xHEX` |
+| `--plan` | | 只显示计划，不执行恢复 |
+| `--yes` | `-y` | 跳过确认提示 |
+{.full-width .wide .expand}
 
-| 参数            | 简写   | 说明                |
-|:--------------|:-----|:------------------|
-| `--default`   | `-d` | 恢复到 WAL 流末尾（最新数据） |
-| `--immediate` | `-I` | 恢复到备份一致性点         |
-| `--time`      | `-t` | 恢复到指定时间戳          |
-| `--name`      |      | 恢复到命名还原点          |
-| `--lsn`       |      | 恢复到指定 LSN         |
-| `--xid`       |      | 恢复到指定事务 ID        |
-{.full-width}
+必须且只能指定一个恢复目标；不指定时命令打印帮助后退出。恢复目标的组合规则、时间格式，以及
+`--` 之后可以追加哪些 pgBackRest 参数，都与 `pig pitr` 相同，见[恢复目标](/zh/pitr/#recovery-target)、
+[时间格式](/zh/pitr/#time-format)和[原生恢复参数](/zh/pitr/#native-restore-options)。
+恢复会覆盖目标目录，因此[需要确认](/zh/cmd/#plan-and-confirm)。
 
-备份集和其他选项：
-
-| 参数                  | 简写   | 说明                                       |
-|:--------------------|:-----|:-----------------------------------------|
-| `--set`             | `-b` | 从特定备份集恢复（可与目标组合）                         |
-| `--data`            | `-D` | 目标数据目录                                   |
-| `--exclusive`       | `-X` | 排他模式：在目标前停止                              |
-| `--target-action`   |      | 到达恢复目标后的动作：pause/promote/shutdown        |
-| `--target-timeline` | `-T` | 恢复时间线：latest/current/N/0xN               |
-| `--plan`            |      | 仅预览恢复计划，不执行                              |
-| `--yes`             | `-y` | 跳过交互式 y/yes 确认                           |
-| `--` 后的原生参数         |      | 透传 pgBackRest restore 参数，例如 `-- --delta` |
-{.full-width}
-
-**组合规则**：`--target-action` 不能与 `--default` 同时使用，因为 `--default` 已表示恢复到 WAL 末尾。`--exclusive/-X` 必须配合明确的停止目标使用：`--time`、`--lsn` 或 `--xid`。
-
-使用 PIG 参数设置恢复目标、数据目录、stanza、仓库和配置文件。
-PIG 会拒绝覆盖这些设置的原生参数，包括 `--repoN-*` 和 `--recovery-option`。
-对应的 `--reset-*` 和 `--no-*` 形式也会被拒绝。显式传入空值或纯空白的 `-D/--data`
-会报错，只有省略该选项才使用配置中的默认目录；拒绝消息不会回显选项值。
-其他恢复参数放在 `--` 之后，例如 `--delta`、`--tablespace-map`、`--link-map` 或 `--link-all`。
-恢复到已有数据目录时，使用 `-- --delta` 按校验和复用文件并恢复差异。
-
-支持多种时间格式输入，自动补全时区（支持非整小时时区如 +05:30）：
-
-| 格式   | 示例                       | 说明                     |
-|:-----|:-------------------------|:-----------------------|
-| 完整格式 | `2025-01-01 12:00:00+08` | 包含时区的完整时间戳             |
-| 仅日期  | `2025-01-01`             | 自动补全为当天 00:00:00（当前时区） |
-| 仅时间  | `12:00:00`               | 自动补全为今天（当前时区）          |
-{.full-width}
-
-恢复流程：
-
-1. 验证参数和环境
-2. 检查 PostgreSQL 已停止
-3. 显示恢复计划，等待交互式 `y`/`yes` 确认
-4. 执行 pgbackrest restore
-5. 提供恢复后的操作指引
-
-对于数据目录为 `/pg/data` 的独立实例，先查看计划，停止实例，再执行恢复：
+手工恢复 `/pg/data` 上一个单机实例的完整流程：
 
 ```bash
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan
+pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan   # 先看计划
 pig pg stop -D /pg/data
 pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" -- --delta
 pig pg start -D /pg/data
-pig pg psql -D /pg/data
+pig pg psql -D /pg/data         # 检查数据；此时恢复暂停在目标点
+pig pg promote -D /pg/data      # 数据无误后提升为可写主库
 ```
 
-使用其他路径时，为每条命令指定相同的 `-D`。提升主库前，先验证恢复的数据。
-目标为托管目录且 Patroni 正在运行时，`pb restore` 会拒绝执行；使用 [`pig pitr`](/zh/pitr/)。
+## Stanza 管理 {#stanza-management-commands}
 
-文本模式会在恢复前要求输入 `y` 或 `yes`。脚本使用 `-o json` 或 `-o yaml` 时，
-加 `--yes` 执行，或用 `--plan` 查看计划。
-
-## Stanza 管理命令 {#stanza-management-commands}
+stanza 是 pgBackRest 的概念，指一个 PostgreSQL 集群的备份配置，以及仓库中为它保存的备份。
 
 ### pb create {#pb-create}
 
-初始化新的 stanza。必须在首次备份前执行。
+在仓库中初始化 stanza。第一次备份前执行一次即可。
 
 ```bash
-pig pb create                        # 创建 stanza
-pig pb create --no-online            # PostgreSQL 未运行时创建
-pig pb create --force                # 强制创建
+pig pb create                  # PostgreSQL 正在运行（常规情况）
+pig pb create --no-online      # PostgreSQL 没有运行
 ```
 
-| 参数            | 简写   | 说明                |
-|:--------------|:-----|:------------------|
-| `--no-online` |      | PostgreSQL 未运行时创建 |
-| `--force`     | `-f` | 强制创建              |
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--no-online` | | 不连接 PostgreSQL，直接创建 stanza |
+| `--force` | `-f` | 向 `stanza-create` 传递 `--force` |
 {.full-width}
 
 ### pb upgrade {#pb-upgrade}
 
-PostgreSQL 大版本升级后更新 stanza。
+PostgreSQL 大版本升级后（比如从 17 升到 18），更新 stanza，让它接受新版本的备份和 WAL。
+升级前的备份仍保留在仓库中。
 
 ```bash
-pig pb upgrade                       # 升级 stanza
-pig pb upgrade --no-online           # PostgreSQL 未运行时升级
+pig pb upgrade
+pig pb upgrade --no-online     # PostgreSQL 没有运行
 ```
-
-| 参数            | 说明                |
-|:--------------|:------------------|
-| `--no-online` | PostgreSQL 未运行时升级 |
-{.full-width}
-
-当 PostgreSQL 进行大版本升级（如 16 → 17）后，需要执行此命令更新 stanza 元数据。
 
 ### pb delete {#pb-delete}
 
-删除 stanza 及其所有备份。
+删除一个 stanza，连同它的全部备份和已归档 WAL。
+
+> [!WARNING]
+> 该 stanza 的所有备份会被永久删除，无法撤销；没有备份，也就无法再恢复到任何过去的时间点。
+> 执行前先用 `pig pb info` 确认，需要保留的内容先另行备份。
 
 ```bash
-pig pb delete                        # 删除 stanza（交互式 y/N 确认）
-pig pb delete --yes                  # 跳过 y/yes 交互确认
-pig pb delete --plan                 # 预览删除计划
+pig pb stop -s pg-old                # pgBackRest 要求先停止该 stanza
+pig pb delete -s pg-old --plan       # 查看将被删除的内容
+pig pb delete -s pg-old              # 需要输入 y 或 yes 确认
 ```
 
-| 参数       | 简写   | 说明             |
-|:---------|:-----|:---------------|
-| `--plan` |      | 仅预览删除计划，不执行    |
-| `--yes`  | `-y` | 跳过交互式 y/yes 确认 |
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--plan` | | 只显示删除计划，不执行 |
+| `--yes` | `-y` | 跳过确认提示 |
 {.full-width}
 
-删除会永久移除所选 stanza 的备份。文本模式下输入 `y` 或 `yes` 确认，或使用 `--yes`。
-结构化执行必须加 `--yes`。配置包含多个 stanza 时，`pb delete` 会拒绝自动选择；请用 `--stanza` 显式指定目标。
-
-## 控制命令 {#control-commands}
+## 运行控制 {#control-commands}
 
 ### pb check {#pb-check}
 
-检查 stanza 配置、仓库访问和 WAL 归档。
+检查 stanza 配置是否正确、仓库是否可达、PostgreSQL 能否通过 pgBackRest 归档 WAL。
+每次改完配置都应该跑一次。
 
 ```bash
-pig pb check                         # 检查配置与归档
+pig pb check
 ```
 
-此命令检查：
-
-- WAL 归档配置是否正确
-- 仓库是否可访问
-- stanza 配置是否有效
-
-`check` 不会逐一读取备份文件并校验内容。需要校验备份与归档的校验和时，使用 pgBackRest
-[`verify`](https://pgbackrest.org/command.html#command-verify)。
+`check` 不读取备份文件。要校验已存储备份与 WAL 的校验和，请直接运行 pgBackRest 的
+[`verify`](https://pgbackrest.org/command.html#command-verify) 命令。
 
 ### pb start {#pb-start}
 
-启用 pgBackRest 操作。
+`pb stop` 之后，重新允许 pgBackRest 操作。
 
 ```bash
-pig pb start                         # 启用操作
+pig pb start
 ```
-
-在执行 `pb stop` 后使用此命令恢复正常操作。
 
 ### pb stop {#pb-stop}
 
-禁用 pgBackRest 操作（用于维护）。
+阻止本机启动新的 pgBackRest 进程，用于维护期间。
 
 ```bash
-pig pb stop                          # 禁用操作
-pig pb stop --force                  # 终止正在运行的操作
+pig pb stop            # 正在运行的操作会继续完成
+pig pb stop --force    # 同时终止正在运行的操作
 ```
 
-| 参数        | 简写   | 说明        |
-|:----------|:-----|:----------|
-| `--force` | `-f` | 终止正在运行的操作 |
-{.full-width}
+停止期间 `archive-push` 同样会失败，WAL 会在 `pg_wal` 中堆积，直到执行 `pig pb start`。
 
-在进行系统维护时，使用此命令阻止新的备份操作启动。
-
-## 日志命令 {#log-commands}
+## 日志 {#log-commands}
 
 ### pb log {#pb-log}
 
-查看 pgBackRest 日志文件。日志目录优先读取 pgBackRest 配置中的 `log-path`，未配置时使用 `/pg/log/pgbackrest/`。父命令默认显示最新日志快照，实时跟踪请使用 `tail` 或 `-f`。只有 `pb log` 与 `pb log show` 支持 `-o json` 输出 JSONL；日志快照不支持 `yaml` 与 `json-pretty`，follow/tail 不支持结构化输出。
+读取配置文件中 `log-path` 指定目录下的 pgBackRest 日志，未配置时使用 `/pg/log/pgbackrest`。
+当前账号没有权限读取该目录时，PIG 以数据库操作系统用户身份读取。
 
 ```bash
-pig pb log                           # 显示最新日志行
-pig pb log list                      # 列出日志文件
-pig pb log tail                      # 实时查看最新日志
-pig pb log tail -n 100               # 显示最后 100 行并跟踪
-pig pb log show                      # 显示最新日志内容
-pig pb log show -n 50                # 显示最后 50 行
-pig pb log cat                       # show 的别名
+pig pb log             # 最新日志的最后 50 行
+pig pb log -n 200      # 最后 200 行
+pig pb log -f          # 跟踪最新日志
+pig pb log list        # 列出日志文件，最新的在前
+pig pb log show        # 等同于 pig pb log（别名 cat）
+pig pb log tail        # 跟踪日志（别名 t、f、follow）
 ```
 
-子命令：
-
-| 子命令    | 别名             | 说明           |
-|:-------|:---------------|:-------------|
-| list   | ls             | 列出日志文件       |
-| show   | cat, c         | 显示最新日志内容     |
-| tail   | t, f, follow   | 实时跟踪最新日志     |
+| 参数 | 简写 | 默认值 | 说明 |
+|:---|:---|:---|:---|
+| `--lines` | `-n` | 50 | 显示的行数 |
+| `--follow` | `-f` | false | 跟踪日志；`tail` 始终跟踪 |
 {.full-width}
 
-选项：
+`pb log` 与 `pb log show` 可以用 `-o json` 输出 JSON Lines；跟踪模式只输出文本。
 
-| 参数         | 简写   | 默认值   | 说明                                                         |
-|:-----------|:-----|:------|:-----------------------------------------------------------|
-| `--lines`  | `-n` | 50    | 显示的行数                                                      |
-| `--follow` | `-f` | false | 使 `pb log` 持续跟踪；`pb log tail` 始终跟踪 |
-{.full-width}
-
-如果当前用户没有权限读取日志目录，命令会自动使用 `sudo` 重试。
-
-## 路径与权限 {#paths-and-privileges}
+## 默认值与权限 {#paths-and-privileges}
 
 | 设置 | 默认值 |
 |:---|:---|
 | 配置文件 | `/etc/pgbackrest/pgbackrest.conf` |
-| 日志目录 | 配置中的 `log-path`，其次为 `/pg/log/pgbackrest` |
-| 恢复数据目录 | `--data`、配置中的 `pg1-path`、`$PGDATA`、`/pg/data`，按此顺序选择 |
+| stanza | 配置文件中第一个非 `global` 小节 |
+| 日志目录 | `log-path`，否则 `/pg/log/pgbackrest` |
+| 恢复数据目录 | `--data`，否则依次取 `pg1-path`、`$PGDATA`、`/pg/data` |
 {.full-width}
 
-当前用户是所选 PostgreSQL 操作系统用户时，PIG 直接运行 pgBackRest。
-root 使用 `su`；其他用户使用 `sudo -H -u`。
-该用户需要读取配置文件，并访问数据目录和备份仓库。
-
-这些命令采用 Linux 和 Pigsty 默认路径。其他目录布局可显式指定配置文件和 stanza。
-PIG 未提供的 pgBackRest 操作，直接使用 `pgbackrest` 命令。
+pgBackRest 以[数据库操作系统用户](/zh/cmd/#run-as-dbsu)身份运行，该用户需要能读取配置文件，
+并能访问数据目录和备份仓库。相对路径的 `-c` 与 `-D` 以当前目录为基准解析。PIG 没有封装的
+pgBackRest 命令，请直接运行 `pgbackrest`。
 
 ## 设计记录 {#design-record}
 
-[PIG 运维 CLI 安全契约](/zh/design/ops-cli-safety/) 解释 `pb restore` 与 `pig pitr` 恢复流程的分工。
+[PIG 运维 CLI 安全契约](/zh/design/ops-cli-safety/)解释了为什么 `pb restore` 这个底层原语
+和 `pig pitr` 这个编排流程要保持为两个独立的命令。

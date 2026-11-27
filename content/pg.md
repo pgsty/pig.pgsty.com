@@ -1,810 +1,678 @@
 ---
 title: "pig postgres"
-description: "Manage local PostgreSQL server with pig postgres subcommand"
+description: "Start, stop, connect to, maintain, tune, and fork the PostgreSQL instance on this host without memorizing paths, ports, or user switches"
 weight: 160
 icon: fas fa-database
 categories: [Reference]
 tags: [postgres]
 ---
 
-`pig postgres` (alias `pig pg`) manages local PostgreSQL instances and databases.
-Use it to initialize or control an instance, run SQL, maintain tables, and create database copies.
-Use [`pig pt`](/pt/) for Patroni cluster operations and [`pig pitr`](/pitr/) for recovery with pgBackRest.
+`pig postgres` (alias `pig pg`) operates the PostgreSQL instance on the local host. Doing this by
+hand means remembering where each major version's binaries live, which data directory and port an
+instance uses, and switching to the `postgres` user for every command. `pig pg` fills those in from
+Pigsty's conventions (`/pg/data`, the `postgres` OS user, the installed major version) and wraps
+`initdb`, `pg_ctl`, `psql`, and `pg_repack`, so starting an instance, vacuuming a database, or
+killing a stuck session is one short command. Commands that destroy data or interrupt service show
+a plan and ask before they act.
 
-Commands run as the PostgreSQL operating-system user, normally `postgres`.
-Install PostgreSQL first. For a new data directory, make its parent writable by that user or
-create an empty directory with the correct ownership before running `pg init`.
+It also does something the native tools do not: [`pig pg fork`](#pg-fork) makes a complete,
+writable copy of a running instance for testing a migration, reproducing a bug, or checking a
+restore, without touching the original. On a copy-on-write filesystem the copy shares blocks with
+the source, so it is fast and takes almost no extra space until the two diverge.
 
-## Command Overview {#command-overview}
+Use [`pig pt`](/pt/) when Patroni manages the instance, and [`pig pitr`](/pitr/) to recover from
+pgBackRest backups.
 
-Instance control:
+## Common tasks {#quick-start}
 
-| Command | Alias | Description | Notes |
-|:--------|:------|:------------|:------|
-| `pg init` | `initdb, i` | Initialize data directory | Wraps initdb |
-| `pg start` | `boot, up` | Start PostgreSQL | Wraps pg_ctl start |
-| `pg stop` | `halt, down` | Stop PostgreSQL | Wraps pg_ctl stop |
-| `pg restart` | `reboot` | Restart PostgreSQL | Wraps pg_ctl restart |
-| `pg reload` | `hup` | Reload configuration | Wraps pg_ctl reload |
-| `pg status` | `st, stat` | Show service status | Shows processes & related services |
-| `pg promote` | `pro` | Promote replica to primary | Wraps pg_ctl promote |
-| `pg role` | `r` | Detect instance role | Outputs primary/replica |
-{.full-width}
-
-Connection and query:
-
-| Command | Alias | Description | Notes |
-|:--------|:------|:------------|:------|
-| `pg psql` | `sql, connect` | Connect to database | Wraps psql |
-| `pg ps` | `activity, act` | Show current connections | Queries pg_stat_activity |
-| `pg kill` | `k` | Terminate connections | Default dry-run mode |
-| `pg clone` | | Clone a single database | `CREATE DATABASE ... TEMPLATE ...` |
-{.full-width}
-
-Database maintenance:
-
-| Command | Alias | Description | Notes |
-|:--------|:------|:------------|:------|
-| `pg vacuum` | `vac, vc` | Vacuum tables | Runs SQL `VACUUM` |
-| `pg analyze` | `ana, az` | Analyze tables | Runs SQL `ANALYZE` |
-| `pg freeze` | | Freeze vacuum | Runs SQL `VACUUM (FREEZE)` |
-| `pg repack` | `rp` | Online table repacking | Requires pg_repack extension |
-{.full-width}
-
-Parameter tuning:
-
-| Command | Alias | Description | Notes |
-|:--------|:------|:------------|:------|
-| `pg tune` | `tuning` | Generate PostgreSQL tuning parameters | Auto-detects hardware and supports structured output |
-{.full-width .wide .expand}
-
-Instance fork:
-
-| Command | Alias | Description | Notes |
-|:--------|:------|:------------|:------|
-| `pg fork` | | Shortcut for `fork init` | Creates a managed fork by default, does not start it (`--list` runs `fork list`) |
-| `pg fork init` | `create` | Create a local one-off physical copy | Default `/pg/data-<name>` |
-| `pg fork list` | | List managed forks | Scans `/pg/data-*` |
-| `pg fork start` | | Start an existing fork | Supports managed names or unmanaged `--dst-data` directories |
-| `pg fork stop` | | Stop an existing fork | Supports shutdown mode |
-| `pg fork rm` | `remove, delete` | Remove a fork | Running forks require `--stop` |
-{.full-width .wide .expand}
-
-Log tools:
-
-| Command | Alias | Description | Notes |
-|:--------|:------|:------------|:------|
-| `pg log` | `l` | Log management | Parent command |
-| `pg log list` | `ls` | List log files | |
-| `pg log tail` | `t, f` | Real-time log viewing | tail -f |
-| `pg log show` | `cat, c` | Output log content | |
-| `pg log less` | `vi, v` | View with less | |
-| `pg log grep` | `g, search` | Search logs | |
-{.full-width}
-
-Service subcommand (`pg svc`, also `pg service` or `pg s`):
-
-| Command | Alias | Description |
-|:--------|:------|:------------|
-| `pg svc start` | `boot, up` | Start postgres service |
-| `pg svc stop` | `halt, dn, down` | Stop postgres service |
-| `pg svc restart` | `reboot, rt` | Restart postgres service |
-| `pg svc reload` | `rl, hup` | Reload postgres service |
-| `pg svc status` | `st, stat` | Show service status |
-{.full-width}
-
-## Connect to an instance {#quick-start}
-
-For a running instance at `/pg/data`, check its status and connect:
+These examples use Pigsty's default layout: data in `/pg/data`, logs in `/pg/log/postgres`.
+Add `-D DIR` to work on another data directory.
 
 ```bash
-pig pg status -D /pg/data
-pig pg psql -D /pg/data
+# What is running here?
+pig pg status                                   # process, control data, services
+pig pg role                                     # primary, replica, or unknown
+
+# Open psql as the database superuser
+pig pg psql                                     # interactive session
+pig pg psql app -c 'SELECT count(*) FROM orders'
+
+# Find and end stuck sessions
+pig pg ps -d app                                # sessions on database app
+pig pg kill -d app -s 'idle in transaction'     # dry run: list targets only
+pig pg kill -d app -s 'idle in transaction' -x  # terminate them
+
+# Routine maintenance
+pig pg vacuum app                               # VACUUM one database
+pig pg analyze -a                               # ANALYZE every database
+
+# Starting values for postgresql.conf on this hardware
+pig pg tune -p olap
+
+# A disposable copy of the whole instance, started on a free port
+pig pg fork dev --start
 ```
 
-Use the instance's actual data directory. In `psql`, run SQL commands, then type `\q` to exit.
-To install PostgreSQL and create a test instance, follow [Getting Started](/start/).
+To install PostgreSQL and create a first instance, follow [Getting Started](/start/).
 
-## Global Options {#global-options}
+## Command overview {#command-overview}
 
-These options apply to all `pig pg` subcommands:
+| Command | Aliases | Purpose |
+|:---|:---|:---|
+| [`init`](#pg-init) | `initdb`, `i` | Create a data directory with `initdb` |
+| [`start`](#pg-start) | `boot`, `up` | Start the instance with `pg_ctl` |
+| [`stop`](#pg-stop) | `halt`, `down` | Stop the instance |
+| [`restart`](#pg-restart) | `reboot` | Restart the instance |
+| [`reload`](#pg-reload) | `hup` | Reload configuration files |
+| [`status`](#pg-status) | `st`, `stat` | Show instance state and related services |
+| [`promote`](#pg-promote) | `pro` | Promote a standby to a writable primary |
+| [`role`](#pg-role) | `r` | Report primary, replica, or unknown |
+| [`psql`](#pg-psql) | `sql`, `connect` | Open psql or run SQL |
+| [`ps`](#pg-ps) | `activity`, `act` | List sessions from `pg_stat_activity` |
+| [`kill`](#pg-kill) | `k` | Cancel or terminate sessions (dry run by default) |
+| [`clone`](#pg-clone) | | Copy one database inside the instance |
+| [`vacuum`](#pg-vacuum) | `vac`, `vc` | Run `VACUUM`, optionally `VACUUM FULL` |
+| [`analyze`](#pg-analyze) | `ana`, `az` | Refresh planner statistics |
+| [`freeze`](#pg-freeze) | | Run `VACUUM (FREEZE)` |
+| [`repack`](#pg-repack) | `rp` | Rebuild bloated tables online with `pg_repack` |
+| [`tune`](#pg-tune) | `tuning` | Print tuned parameters for this hardware |
+| [`fork`](#pg-fork) | | Create, list, start, stop, and remove instance copies |
+| [`log`](#pg-log) | `l` | Read PostgreSQL log files |
+| [`svc`](#pg-svc) | `service`, `s` | Control the `postgres` systemd unit |
+{.full-width .wide .expand}
+
+Some operations destroy data or interrupt clients, so PIG checks with you first. `init --force`,
+`promote`, `clone`, and `vacuum --full` prompt for confirmation. `fork rm`, and `fork init` when it
+has to fall back to a full copy, pause five seconds so you can cancel. With structured output
+there is no prompt, so these operations need `--yes`; most also accept `--plan`. See
+[Plans and confirmation](/cmd/#plan-and-confirm). `kill` is different: it only lists its targets
+until you add `-x`.
+
+## Select the instance {#global-options}
+
+Every `pig pg` subcommand accepts these options:
 
 | Option | Short | Default | Description |
 |:---|:---|:---|:---|
-| `--version` | `-v` | auto-detect | PostgreSQL major version |
-| `--data` | `-D` | `/pg/data` for instance operations | Data directory path |
-| `--dbsu` | `-U` | `postgres` | PostgreSQL operating-system user; `$PIG_DBSU` overrides the default |
+| `--version` | `-v` | detected | PostgreSQL major version |
+| `--data` | `-D` | `/pg/data` | Data directory |
+| `--dbsu` | `-U` | `$PIG_DBSU`, then `postgres` | Database OS user that runs the PostgreSQL tools |
 {.full-width .wide .expand}
 
-Use `pig pg svc ...` to control the `postgres` systemd unit. Use the instance commands
-(`start`, `stop`, and so on) to operate on `-D` with `pg_ctl`, defaulting to `/pg/data`.
-An explicit empty or whitespace-only `-D` / `--data` is a parameter error; it does not select a default target.
-Relative `-D`, `--log-dir`, and `pg start --log` paths resolve from the caller's working
-directory before switching to the database operating-system user.
+How the target is chosen:
 
-When `-D` is explicitly supplied, `psql`, `ps`, `kill`, `vacuum`, `analyze`, `freeze`, and `repack`
-connect to that directory's instance, including database enumeration for `--all`. Before using its recorded
-port and socket, PIG verifies that the PID is live and identifies a PostgreSQL process.
-Missing, stale, invalid, or mismatched metadata and unknown process identity fail before a SQL
-client runs, without falling back to another connection target.
-Without `-D`, these SQL commands retain native client connection defaults and any `PGHOST`/`PGPORT`
-visible to the client; PIG does not add host or port arguments or bind the connection to `/pg/data`.
-To explicitly target a TCP-only instance, use the native client with connection options.
-`pg clone` and `pg fork` retain their separate port options.
+- Instance commands (`init`, `start`, `stop`, `restart`, `reload`, `status`, `promote`, `role`)
+  act on `-D`, which defaults to `/pg/data`.
+- SQL commands (`psql`, `ps`, `kill`, `vacuum`, `analyze`, `freeze`, `repack`) use a data directory
+  only when you pass `-D`. PIG then reads that instance's `postmaster.pid`, checks that it is
+  running, and connects to its port and socket; if it cannot, the command fails rather than
+  connecting somewhere else. Without `-D` they connect like plain `psql`, including any
+  `PGHOST` and `PGPORT` in the environment.
+- `clone` selects the server with `--port`. `fork` uses `--src-data` and `--src-port`; `-D` also
+  sets the fork source.
+- Without `-v`, PIG reads `PG_VERSION` from the data directory, then falls back to the default
+  PostgreSQL installation it finds.
 
-Plans, confirmation retries, and verification commands for `init`, `kill`, `promote`, `vacuum`, and `repack`
-preserve the selected data directory, PostgreSQL version, and operating-system user. This includes
-an explicit `-D /pg/data`; omitting `-D` continues to preserve native SQL connection defaults.
-`VACUUM FULL` plans report confirmation as required, matching execution.
-Generated maintenance commands put the database name after `--`, so a name such as `--all`
-cannot become an option when the command is copied and executed.
+PIG runs the PostgreSQL tools as the database OS user and resolves relative paths from your current
+directory before switching; see [Running as the database user](/cmd/#run-as-dbsu).
 
-`PIG_NON_INTERACTIVE=1` and JSON/YAML output disable prompt stdin and use non-interactive sudo.
-Native passthrough retains its interaction contract; explicit data input such as `psql -f -`
-remains available.
-
-Version detection order:
-
-1. If `-v` is specified, use that version.
-2. Otherwise read from the `PG_VERSION` file in the data directory.
-3. Otherwise use the default PostgreSQL installation found by PIG.
-
-## Service Control Commands {#service-control-commands}
+## Instance control {#service-control-commands}
 
 ### pg init {#pg-init}
 
-Initialize PostgreSQL data directory. Wraps `initdb`.
+Create a new data directory with `initdb`. PIG picks the defaults:
 
-- Use an empty directory, or a path that the database operating-system user can create.
-- Data checksums are enabled. Use `-K` to disable them.
-- Encoding is UTF8. PostgreSQL 17+ uses the built-in `C.UTF-8` locale. Earlier versions use
-  the system `C.UTF-8` locale when available, otherwise `C`.
-- An initialized directory requires `--force`, which removes its existing data after confirmation.
-  A running instance cannot be overwritten. If its running state cannot be verified, initialization
-  fails before removal and reports the probe error instead of claiming that PostgreSQL is running.
-- Put extra `initdb` arguments after `--`. To choose another locale or encoding, run `initdb` directly.
-
-```bash
-pig pg init                       # Initialize with defaults
-pig pg init -v 18                 # Specify PostgreSQL 18
-pig pg init -D /data/pg18         # Specify data directory
-pig pg init -K                    # Disable data checksums
-pig pg init -f                    # Force init (remove existing data)
-pig pg init -- --waldir=/wal      # Pass extra args to initdb
-```
-
-| Option | Short | Default | Description |
-|:---|:---|:---|:---|
-| `--no-data-checksums` | `-K` | false | Disable data checksums |
-| `--force` | `-f` | false | Remove an initialized directory and initialize it again |
-| `--yes` | `-y` | false | Skip overwrite confirmation when used with `--force` |
-{.full-width}
-
-### pg start {#pg-start}
-
-Start PostgreSQL with `pg_ctl start`. For a Patroni-managed instance, prefer `pig pt start` so PostgreSQL starts under Patroni. For a systemd-managed PostgreSQL service, use `pig pg svc start`.
+- Data checksums are on. Use `-K` to turn them off.
+- Encoding is `UTF8`. PostgreSQL 17 and later use the built-in `C.UTF-8` locale; earlier versions
+  use the system `C.UTF-8` locale, or `C` when it is missing. For another locale or encoding, run
+  `initdb` yourself.
+- The target must be empty or creatable by the database OS user. Create it in advance when its
+  parent is not writable by that user, for example
+  `sudo install -d -m 700 -o postgres -g postgres /pg/data-demo`.
 
 ```bash
-pig pg start                      # Start with defaults
-pig pg start -D /data/pg18        # Specify data directory
-pig pg start -l /pg/log/pg.log    # Redirect output to log file
-pig pg start -O "-p 5433"         # Pass options to postgres
-pig pg start -o json              # Structured JSON output
+pig pg init                      # initialize /pg/data
+pig pg init -v 18 -D /data/pg18  # PostgreSQL 18 in another directory
+pig pg init -K                   # without data checksums
+pig pg init -- --waldir=/wal     # extra initdb arguments go after --
+pig pg init -f                   # wipe an existing directory and initialize again
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--log` | `-l` | Startup log; default `/tmp/pig-pg-start.log` |
-| `--timeout` | `-t` | Wait timeout: `$PGCTLTIMEOUT`, then 60 seconds |
-| `--no-wait` | | Don't wait for startup completion |
-| `--options` | `-O` | Options to pass to postgres |
+| `--no-data-checksums` | `-K` | Disable data checksums |
+| `--force` | `-f` | Remove an existing data directory, then initialize |
+| `--yes` | `-y` | Skip the confirmation for `--force` |
 {.full-width}
 
-If PostgreSQL is already running, the command prints the existing postmaster PID and returns successfully.
+Encoding, locale, and checksum options cannot be passed after `--`; they would override the
+defaults above.
+
+> [!WARNING]
+> `--force` deletes the existing data directory. PIG asks first and refuses when PostgreSQL is
+> running there, or when it cannot tell whether it is. If the extra `initdb` arguments may carry
+> secrets, such as `-c NAME=VALUE`, PIG does not echo a retry command; repeat your original command
+> with `--yes` placed before `--`.
+
+### pg start {#pg-start}
+
+Start the instance with `pg_ctl start`. If it is already running, PIG prints the PID and succeeds.
+
+```bash
+pig pg start                # start /pg/data
+pig pg start -D /data/pg18  # another data directory
+pig pg start -O '-p 5433'   # pass options to postgres
+pig pg start -l /pg/log/start.log # write startup output elsewhere
+```
+
+| Option | Short | Description |
+|:---|:---|:---|
+| `--options` | `-O` | Options passed to `postgres` |
+| `--log` | `-l` | Startup output file; default `/tmp/pig-pg-start.log` |
+| `--timeout` | `-t` | Seconds to wait; default `$PGCTLTIMEOUT`, then 60 |
+| `--no-wait` | | Return without waiting for startup |
+{.full-width}
+
+If Patroni manages this data directory, start it with `pig pt start` instead. For a systemd-managed
+instance, use [`pig pg svc start`](#pg-svc).
 
 ### pg stop {#pg-stop}
 
-Stop PostgreSQL with `pg_ctl stop`.
-
-On a Patroni-managed instance, stopping PostgreSQL directly can make Patroni restart it or initiate failover. Use `pig pt svc stop` to stop the manager first, then check the PostgreSQL state.
+Stop the instance with `pg_ctl stop`.
 
 ```bash
-pig pg stop                       # Fast shutdown (default)
-pig pg stop -m smart              # Wait for clients to disconnect
-pig pg stop -m immediate          # Immediate shutdown
-pig pg stop --plan                # Preview stop plan
+pig pg stop               # fast shutdown
+pig pg stop -m smart      # wait for clients to disconnect
+pig pg stop -m immediate  # abort; crash recovery runs at next start
+pig pg stop --plan        # show what would run
 ```
 
 | Option | Short | Default | Description |
 |:---|:---|:---|:---|
-| `--mode` | `-m` | fast | Shutdown mode: smart/fast/immediate |
-| `--timeout` | `-t` | 60 | Wait timeout in seconds; `$PGCTLTIMEOUT` overrides the default |
-| `--no-wait` | | false | Don't wait for shutdown completion |
-| `--plan` | | false | Preview local `pg_ctl stop` plan only |
+| `--mode` | `-m` | `fast` | `smart`, `fast`, or `immediate` |
+| `--timeout` | `-t` | `$PGCTLTIMEOUT`, then 60 | Seconds to wait |
+| `--no-wait` | | | Return without waiting |
+| `--plan` | | | Show the plan without stopping |
 {.full-width}
 
-Shutdown modes:
-
-| Mode | Description |
+| Mode | Effect |
 |:---|:---|
-| `smart` | Wait for all clients to disconnect |
-| `fast` | Rollback active transactions, disconnect clients, clean shutdown |
-| `immediate` | Terminate all processes immediately, requires recovery on next start |
+| `smart` | Waits for every client to disconnect |
+| `fast` | Rolls back open transactions, disconnects clients, and shuts down cleanly |
+| `immediate` | Kills all processes at once; the next start performs crash recovery |
 {.full-width}
+
+> [!WARNING]
+> On a Patroni-managed instance, stopping PostgreSQL directly can make Patroni restart it or fail
+> over to a replica. PIG warns when the Patroni service is active. Stop Patroni first with
+> `pig pt svc stop`, or use `pig pt` for switchover and restarts.
 
 ### pg restart {#pg-restart}
 
-Restart PostgreSQL server.
+Restart the instance with `pg_ctl restart`. It takes the same options as `stop`, plus `-O` to pass
+new options to `postgres`.
 
 ```bash
-pig pg restart                    # Fast restart
-pig pg restart -m immediate       # Immediate restart
-pig pg restart -O "-p 5433"       # Restart with new options
-pig pg restart --plan             # Preview restart plan
+pig pg restart               # fast restart
+pig pg restart -m immediate  # immediate restart
+pig pg restart -O '-p 5433'  # restart with different postgres options
+pig pg restart --plan        # show what would run
 ```
-
-**Options**: Same as `pg stop`, plus `--options` (`-O`) to pass to postgres.
 
 ### pg reload {#pg-reload}
 
-Reload PostgreSQL configuration. Sends SIGHUP signal to server.
+Reload `postgresql.conf` and `pg_hba.conf` without a restart (`pg_ctl reload`, which sends
+`SIGHUP`).
 
 ```bash
-pig pg reload                     # Reload configuration
-pig pg reload -D /data/pg18       # Specify data directory
+pig pg reload
+pig pg reload -D /data/pg18
 ```
 
 ### pg status {#pg-status}
 
-Show the selected instance's state:
+Show the selected instance's state: `pg_ctl status`, a summary of `pg_controldata`, processes owned
+by the database OS user, and the state of `patroni`, `pgbouncer`, `vip-manager`, and `haproxy`.
 
 ```bash
 pig pg status
-pig pg status -D /data/pg18
-pig pg status -D /data/pg18 -o json
+pig pg status -D /data/pg18 -o json  # dir, version, PID, port, control data
 ```
 
-Text output includes `pg_ctl status`, a compact `pg_controldata` summary, processes owned by the
-database operating-system user, and related services. The `postgres` row reflects the selected
-instance's process state. Service rows cover `patroni`, `pgbouncer`, `vip-manager`, and `haproxy`.
-
-Structured output describes the selected instance, including its data directory, version,
-PID, port, and available control-file information.
-
-Text and structured modes return the same exit status. A stopped selected instance returns
-failure even when PIG successfully prints the surrounding diagnostic summary.
-
-A missing process or a PID independently identified as a different executable is stale.
-`EPERM` alone never proves that PostgreSQL has stopped. If process identity cannot be established,
-the state remains unknown and cannot authorize forced initialization or PITR restore.
-Plans report an indeterminate running-state check as `unknown`, without a usable PID or a passed
-precondition. `pg status` returns `130201` (exit `3`) for permission failures and `130808`
-(exit `1`) for other status-probe failures, such as invalid PID metadata or unavailable process identity.
-These results have `success: false`; their partial data does not establish that PostgreSQL is stopped.
-Stale PIDs no longer make PIG report an unrelated process as PostgreSQL; `pg_ctl` and PostgreSQL
-retain their own lock-file checks and may still require operator cleanup after a crash.
-A PID file copied from another directory does not identify the selected instance.
+The command exits nonzero when the instance is not running, so scripts can use it as a liveness
+check. A stale `postmaster.pid` does not count as running; when PIG cannot determine the state, it
+reports `unknown` and fails rather than guessing.
 
 ### pg promote {#pg-promote}
 
-Timeline reporting uses the selected instance's port and socket. If its PID metadata cannot be
-resolved, PIG reads that directory's control data or leaves the timeline unknown. This does not
-change promotion execution or its primary-role success check.
-
-Promote a standby or a paused recovery instance to a writable primary.
-Use `--plan` to inspect the action. Text mode requests confirmation; structured execution requires `--yes`.
+Promote a standby, or an instance paused at a recovery target, to a writable primary. PIG asks
+for confirmation and waits until the instance leaves recovery.
 
 ```bash
-pig pg promote                    # Promote replica
-pig pg promote -D /data/pg18      # Specify data directory
-pig pg promote --plan             # Preview promotion plan
-pig pg promote -y                 # Skip confirmation prompt
+pig pg promote --plan            # show what would happen
+pig pg promote                   # promote /pg/data after confirmation
+pig pg promote -D /data/pg18 -y  # another directory, no prompt
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--timeout` | `-t` | Wait timeout: `$PGCTLTIMEOUT`, then 60 seconds |
-| `--no-wait` | | Don't wait for promotion completion |
-| `--plan` | | Preview promotion plan only |
-| `--yes` | `-y` | Skip confirmation prompt |
+| `--timeout` | `-t` | Seconds to wait; default `$PGCTLTIMEOUT`, then 60 |
+| `--no-wait` | | Return without waiting for promotion |
+| `--plan` | | Show the plan without promoting |
+| `--yes` | `-y` | Skip confirmation |
 {.full-width}
+
+In a Patroni cluster, use `pig pt switchover` or `pig pt failover` so the cluster agrees on the new
+primary.
 
 ### pg role {#pg-role}
 
-Detect PostgreSQL instance role (primary or replica).
+Print `primary`, `replica`, or `unknown`.
 
 ```bash
-pig pg role                       # Output: primary, replica, or unknown
-pig pg role -V                    # Verbose output, show detection process
-pig pg role -D /data/pg18         # Specify data directory
+pig pg role     # one word, easy to use in scripts
+pig pg role -V  # explain how the role was determined
 ```
 
-| Option | Short | Description |
-|:---|:---|:---|
-| `--verbose` | `-V` | Show detailed detection process |
-{.full-width}
+PIG checks the selected instance's running postmaster first, then asks the server with
+`pg_is_in_recovery()`, and finally looks for `standby.signal`, `recovery.signal`, or
+`recovery.conf`. A stopped instance can still report its configured role from those files.
 
-Output values:
-
-- `primary`: Current instance is primary
-- `replica`: Current instance is replica
-- `unknown`: Cannot determine instance role
-
-Detection strategy (by priority):
-
-1. **Target process detection**: Read the selected `postmaster.pid`, then inspect only that postmaster's process tree
-2. **Bound SQL query**: Use the selected instance's port/socket and verify `data_directory` before trusting `pg_is_in_recovery()`
-3. **Data directory check**: Check for `standby.signal`, `recovery.signal`, `recovery.conf` files
-
-File-based role detection does not establish whether PostgreSQL is running. A stopped instance
-can still report its configured role, but a stale PID file never makes it appear alive.
-If the running-state probe fails, the command returns an error instead of reporting a role as verified.
-
-## Connection & Query Commands {#connection-and-query-commands}
+## Connect and query {#connection-and-query-commands}
 
 ### pg psql {#pg-psql}
 
-Connect to PostgreSQL database via psql.
+Open `psql` as the database superuser, or run SQL non-interactively.
 
 ```bash
-pig pg psql                       # Connect to postgres database
-pig pg psql mydb                  # Connect to specific database
-pig pg psql mydb -c "SELECT 1"    # Execute single command
-pig pg psql -f script.sql         # Execute SQL script file
+pig pg psql                      # interactive session
+pig pg psql mydb                 # connect to mydb
+pig pg psql mydb -c 'SELECT 1'   # run one statement
+pig pg psql mydb -f migrate.sql  # run a script, stop at the first error
+pig pg psql -D /pg/data-dev      # connect to the instance in that directory
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--command` | `-c` | Execute single SQL command |
-| `--file` | `-f` | Execute SQL script file |
+| `--command` | `-c` | Run one SQL command |
+| `--file` | `-f` | Run a script file; `-` reads stdin |
 {.full-width}
 
-With `-D`, PIG reads that directory's `postmaster.pid` as the selected operating-system user.
-It verifies the live process before connecting to the recorded port and Unix socket.
-A stopped or uncertain target returns an error. Without `-D`, psql retains its native connection
-defaults and any `PGHOST`/`PGPORT` visible to it.
-
-For `-o json` or `-o yaml`, specify `-c` or `-f`; interactive psql uses text mode.
-
-Text-mode psql preserves the caller's terminal streams, including its interactive prompt.
-`-f` enables `ON_ERROR_STOP=1`: an SQL error stops the script and makes the command fail.
-This does not wrap the script in a transaction or undo statements already committed.
-Relative script paths are resolved from the caller's working directory before switching to the
-database operating-system user; `-f -` continues to read SQL from stdin.
+`-f` sets `ON_ERROR_STOP=1`, so an error stops the script and the command fails. The script is not
+wrapped in a transaction: statements that already committed stay committed. Structured output
+(`-o json` or `-o yaml`) requires `-c` or `-f`.
 
 ### pg ps {#pg-ps}
 
-Show PostgreSQL current connections. Queries `pg_stat_activity` view.
+List current sessions from `pg_stat_activity`.
 
 ```bash
-pig pg ps                         # Show client connections
-pig pg ps -a                      # Show all connections (including system)
-pig pg ps -u admin                # Filter by user
-pig pg ps -d mydb                 # Filter by database
+pig pg ps                   # client sessions
+pig pg ps -a                # include background processes
+pig pg ps -u admin -d mydb  # filter by user and database
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--all` | `-a` | Show all connections (including system) |
+| `--all` | `-a` | Include background processes |
 | `--user` | `-u` | Filter by user |
 | `--database` | `-d` | Filter by database |
 {.full-width}
 
 ### pg kill {#pg-kill}
 
-Terminate PostgreSQL connections. **Default is dry-run mode**, requires `-x` to execute.
+Terminate or cancel sessions. Without `-x`, the command only lists the sessions it would act on.
 
 ```bash
-pig pg kill                       # Show connections to be terminated (dry-run)
-pig pg kill -x                    # Actually terminate connections
-pig pg kill --pid 12345 -x        # Terminate specific PID
-pig pg kill -u admin -x           # Terminate user's connections
-pig pg kill -d mydb -x            # Terminate database connections
-pig pg kill -s idle -x            # Terminate idle connections
-pig pg kill --cancel -x           # Cancel queries instead of terminating
-pig pg kill --watch 5 -x          # Repeat every 5 seconds
-pig pg kill --plan                # Preview connection termination plan
+pig pg kill -d mydb               # dry run: sessions on mydb
+pig pg kill -d mydb -x            # terminate them
+pig pg kill --pid 12345 -x        # one backend
+pig pg kill -s idle -x            # idle sessions
+pig pg kill -q 'pg_sleep' -c -x   # cancel matching queries, keep the sessions
+pig pg kill -s idle --watch 5 -x  # repeat every 5 seconds
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--execute` | `-x` | Actually execute (default is dry-run) |
-| `--pid` | | Terminate specific PID |
+| `--execute` | `-x` | Act on the matching sessions; without it, dry run |
+| `--pid` | | Select one backend; overrides the other filters |
 | `--user` | `-u` | Filter by user |
 | `--database` | `-d` | Filter by database |
-| `--state` | `-s` | Filter by state (idle/active/idle in transaction) |
-| `--query` | `-q` | Filter by query pattern |
+| `--state` | `-s` | Filter by state: `active`, `idle`, `idle in transaction`, and so on |
+| `--query` | `-q` | Filter by query text, case-insensitive |
 | `--all` | `-a` | Include non-client background processes |
-| `--cancel` | `-c` | Cancel queries instead of terminating |
+| `--cancel` | `-c` | Cancel the running query instead of terminating the session |
 | `--watch` | | Repeat every N seconds |
-| `--plan` | | Preview execution plan without terminating connections |
+| `--plan` | | Show the plan without acting |
 {.full-width .wide .expand}
 
-`--state` accepts known connection states, including `idle in transaction` (quote values with spaces).
-`--query` matches query text without case sensitivity. A positive `--pid` selects that process
-and takes precedence over other filters. Without filters, the command selects other client sessions;
-`--all` also includes non-client backends.
-
-An explicitly supplied `--pid` must be positive; `--pid 0` does not mean all sessions.
-`--watch` must be nonnegative. Invalid values are rejected before planning or execution.
+With no filter, `kill` selects every other client session; `-x` then disconnects all of them.
+Check the dry run first.
 
 ### pg clone {#pg-clone}
 
-Create a database copy in the same instance. The command terminates sessions on the source database
-before copying, so schedule it when that interruption is acceptable. It uses `CREATE DATABASE ... TEMPLATE`;
-PostgreSQL 15+ adds `STRATEGY FILE_COPY`. PostgreSQL 14 is also supported with its default copy strategy.
+Copy one database inside the same instance with `CREATE DATABASE ... TEMPLATE`, for example to
+give a developer a copy of production data on the same server. PostgreSQL 15 and later copy with
+`STRATEGY FILE_COPY`. On PostgreSQL 18 with `file_copy_method = clone` and a copy-on-write
+filesystem, the copy is a block-sharing clone. To copy the whole instance, use [`pg fork`](#pg-fork).
 
 ```bash
-pig pg clone meta                       # Clone meta as meta_1/meta_2/...
-pig pg clone meta meta_fork            # Clone to a specific database name
-pig pg clone meta meta_fork --owner dba # Try to change new database owner
-pig pg clone meta meta_fork --port 5433 # Connect to a specific local port
-pig pg clone meta meta_fork --plan      # Preview clone plan
+pig pg clone meta --plan    # show the plan
+pig pg clone meta           # copy meta to meta_1 (or the next free suffix)
+pig pg clone meta meta_dev  # copy to a chosen name
+pig pg clone meta meta_dev --owner dev --port 5433
 ```
 
 | Option | Short | Description |
-|:-------|:------|:------------|
-| `--port` | | PostgreSQL port, default `5432` or `$PG_PORT` |
-| `--conn-db` | | Connection database: `postgres`, or `template1` when cloning `postgres` |
-| `--owner` | | Try to change the owner of the cloned database |
-| `--conn-limit` | | Connection limit for the new database (`-1` unlimited, `0` disallow connections) |
-| `--plan` | | Show execution plan only |
-| `--yes` | `-y` | Skip confirmation prompt |
+|:---|:---|:---|
+| `--port` | | Server port; default `$PG_PORT`, then `5432` |
+| `--conn-db` | | Database to connect to; default `postgres`, or `template1` when cloning `postgres` |
+| `--owner` | | Change the owner of the new database afterwards |
+| `--conn-limit` | | Connection limit for the new database: `-1` unlimited, `0` none |
+| `--plan` | | Show the plan without cloning |
+| `--yes` | `-y` | Skip confirmation |
 {.full-width}
 
-On PostgreSQL 18+ with `file_copy_method=clone` and a compatible filesystem, the copy can use
-copy-on-write (CoW). Otherwise it uses an ordinary copy. Use `pg fork` to copy an entire instance.
-Filesystem preflight runs as the selected database system user, including for a private `0700` data directory.
-Text mode requests confirmation; structured execution requires `--yes`.
+PostgreSQL cannot copy a database that has open sessions, so PIG terminates the sessions on the
+source database immediately before copying. Run it when that interruption is acceptable; PIG
+shows the plan and asks for confirmation first.
 
-## Database Maintenance Commands {#database-maintenance-commands}
+## Maintenance {#database-maintenance-commands}
 
-The `[dbname]` operand of `vacuum`, `analyze`, `freeze`, and `repack` accepts a database name.
-Values containing `=` or starting with `postgres://` or `postgresql://` are rejected as connection
-strings before planning, confirmation, or execution; errors do not echo the value.
-With `--all`, `vacuum`, `analyze`, and `freeze` validate the full database list before any maintenance runs.
-Use the native client when you need a connection string. Spaces and non-ASCII database names remain supported.
-For names beginning with `-`, put all options first and use `--` before the name, for example
-`pig pg vacuum --full --plan -- --all` previews the single database named `--all`.
+`vacuum`, `analyze`, `freeze`, and `repack` take an optional database name, defaulting to
+`postgres`, or `-a` for every database. The operand is a plain database name, not a connection
+string; use the native client tools for anything else. For a name that starts with `-`, put the
+options first and the name after `--`, as in `pig pg vacuum --full -- -weird-db`.
 
 ### pg vacuum {#pg-vacuum}
 
-Run SQL `VACUUM` through psql. The default database is `postgres`.
+Run `VACUUM` to reclaim dead tuples.
 
 ```bash
-pig pg vacuum                     # Vacuum the postgres database
-pig pg vacuum mydb                # Vacuum specific database
-pig pg vacuum -a                  # Vacuum all databases
-pig pg vacuum mydb -t mytable     # Vacuum specific table
-pig pg vacuum mydb --schema myschema -t mytable  # Vacuum one table in a schema
-pig pg vacuum mydb --full         # VACUUM FULL (requires exclusive lock)
+pig pg vacuum                              # the postgres database
+pig pg vacuum mydb                         # one database
+pig pg vacuum -a                           # every database
+pig pg vacuum mydb --schema app -t orders  # one table
+pig pg vacuum mydb -t orders --full        # rewrite the table (exclusive lock)
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--all` | `-a` | Process all databases |
-| `--schema` | | Specify schema |
-| `--table` | `-t` | Specify table |
+| `--all` | `-a` | Every database |
+| `--table` | `-t` | One table |
+| `--schema` | | Schema of `--table` |
 | `--verbose` | `-V` | Verbose output |
-| `--full` | `-F` | VACUUM FULL (requires exclusive lock) |
-| `--plan` | | Show the operation without executing it |
-| `--yes` | `-y` | Skip VACUUM FULL confirmation |
+| `--full` | `-F` | Run `VACUUM FULL` |
+| `--plan` | | Show the plan without running |
+| `--yes` | `-y` | Skip the `VACUUM FULL` confirmation |
 {.full-width}
 
-For `vacuum` and `freeze`, combine `--schema` with `--table` to select a table.
-To process a whole schema, use native `vacuumdb --schema SCHEMA`.
-
-`--full` rewrites tables and needs an exclusive lock. Text mode asks for confirmation;
-structured execution requires `--yes`.
+`--schema` needs `--table`; to vacuum a whole schema, use `vacuumdb --schema`. `VACUUM FULL`
+rewrites each table under an exclusive lock that blocks reads and writes until it finishes, so PIG
+asks for confirmation. To shrink a table without blocking, use [`pg repack`](#pg-repack).
 
 ### pg analyze {#pg-analyze}
 
-Run SQL `ANALYZE` through psql to update planner statistics. The default database is `postgres`.
+Run `ANALYZE` to refresh planner statistics, for example after a bulk load.
 
 ```bash
-pig pg analyze                    # Analyze the postgres database
-pig pg ana                        # Alias
-pig pg analyze mydb               # Analyze specific database
-pig pg analyze -a                 # Analyze all databases
-pig pg analyze mydb -t mytable    # Analyze specific table
+pig pg analyze                    # the postgres database
+pig pg analyze mydb               # one database
+pig pg analyze -a                 # every database
+pig pg analyze mydb --schema app  # every table in a schema
+pig pg analyze mydb -t orders     # one table
 ```
 
-| Option | Short | Description |
-|:---|:---|:---|
-| `--all` | `-a` | Process all databases |
-| `--schema` | | Specify schema |
-| `--table` | `-t` | Specify table |
-| `--verbose` | `-V` | Verbose output |
-{.full-width}
+Options: `-a`, `--schema`, `-t`, and `-V`, as for `vacuum`. Here `--schema` also works alone.
 
 ### pg freeze {#pg-freeze}
 
-Run SQL `VACUUM (FREEZE)` through psql to freeze old transaction IDs. The default database is `postgres`.
+Run `VACUUM (FREEZE)` to freeze old transaction IDs ahead of wraparound.
 
 ```bash
-pig pg freeze                     # Freeze the postgres database
-pig pg freeze mydb                # Freeze specific database
-pig pg freeze -a                  # Freeze all databases
+pig pg freeze mydb
+pig pg freeze -a
 ```
 
-**Options**: Same as `pg analyze`.
+Options: `-a`, `--schema`, `-t`, and `-V`, as for `vacuum`; `--schema` needs `--table`.
 
 ### pg repack {#pg-repack}
 
-Rebuild tables with `pg_repack`. Install the executable and the extension in each target database.
-The default database is `postgres`.
+Rebuild bloated tables and indexes online with `pg_repack`, which holds an exclusive lock only
+briefly at the start and end. Install the `pg_repack` package (`pig ext add pg_repack`) and run
+`CREATE EXTENSION pg_repack` in each target database first.
 
 ```bash
-pig pg repack mydb                # Repack all tables in database
-pig pg repack -a                  # Repack all databases
-pig pg repack mydb -t mytable     # Repack specific table
-pig pg repack mydb --schema myschema  # Repack tables in schema
-pig pg repack mydb -j 4           # Use 4 parallel jobs
-pig pg repack mydb --plan         # Preview target and command without running pg_repack
+pig pg repack mydb --plan        # list the tables without repacking
+pig pg repack mydb               # every table in mydb
+pig pg repack mydb -t orders     # one table
+pig pg repack mydb --schema app  # every table in a schema
+pig pg repack -a -j 4            # every database, 4 parallel jobs
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--all` | `-a` | Process all databases |
-| `--schema` | | Specify schema |
-| `--table` | `-t` | Specify table |
+| `--all` | `-a` | Every database |
+| `--schema` | | Every table in a schema |
+| `--table` | `-t` | One table |
+| `--jobs` | `-j` | Parallel jobs; default 1 |
 | `--verbose` | `-V` | Verbose output |
-| `--jobs` | `-j` | Number of parallel jobs (default 1) |
-| `--plan` | | Show tables to be repacked |
+| `--plan` | | Show the tables without repacking |
 {.full-width}
 
-## Parameter Tuning Commands {#parameter-tuning-commands}
+## Parameter tuning {#parameter-tuning-commands}
 
 ### pg tune {#pg-tune}
 
-Generate starting values for memory, parallelism, and WAL settings. PIG uses the PostgreSQL version,
-CPU count, memory, disk capacity, and selected workload profile. The storage formulas assume SSDs.
-The command prints recommendations; it does not edit configuration files.
+Print starting values for memory, parallelism, and WAL settings, computed from the CPU count,
+memory, disk size, PostgreSQL version, and a workload profile. The formulas assume SSD storage.
+The command only prints; it does not change any configuration file.
 
 ```bash
-pig pg tune                       # auto-detect hardware, use oltp profile
-pig pg tuning                     # alias
-pig pg tune -p olap               # use OLAP profile
-pig pg tune -p tiny               # for small instances
-pig pg tune -c 8 -m 32768 -d 500  # override hardware detection
-pig pg tune -C 500                # override max_connections
-pig pg tune -R 0.30               # adjust shared_buffers ratio
-pig pg tune -o json               # structured JSON output
-pig pg tune -o yaml               # structured YAML output
+pig pg tune                       # detect hardware, oltp profile
+pig pg tune -p olap               # analytics workload
+pig pg tune -c 8 -m 32768 -d 500  # for another box: 8 cores, 32 GiB, 500 GB
+pig pg tune -C 500 -R 0.3         # 500 conns, 30% of RAM to shared_buffers
+pig pg tune -o json               # parameters under data.parameters
 ```
 
 | Option | Short | Default | Description |
 |:---|:---|:---|:---|
-| `--profile` | `-p` | oltp | Tuning profile: `oltp` / `olap` / `tiny` / `crit` |
-| `--cpu` | `-c` | 0 | CPU cores, `0` means auto-detect |
-| `--mem` | `-m` | 0 | Total memory in MB, `0` means auto-detect |
-| `--disk` | `-d` | 0 | Data disk size in GB, `0` means auto-detect |
-| `--max-conn` | `-C` | 0 | Override `max_connections`, `0` uses profile default |
-| `--shmem-ratio` | `-R` | 0.25 | Fraction of memory used for `shared_buffers`, range `0.1 ~ 0.4` |
+| `--profile` | `-p` | `oltp` | `oltp`, `olap`, `tiny`, or `crit` |
+| `--cpu` | `-c` | detected | CPU cores |
+| `--mem` | `-m` | detected | Memory in MB |
+| `--disk` | `-d` | detected | Data disk size in GB |
+| `--max-conn` | `-C` | 100 | `max_connections` |
+| `--shmem-ratio` | `-R` | 0.25 | Share of memory for `shared_buffers`, from 0.1 to 0.4 |
 {.full-width}
 
-Profiles:
-
-| Profile | Best for | Characteristics |
+| Profile | For | Character |
 |:---|:---|:---|
-| `oltp` | General transactional workloads | Balanced connection count, cache, and parallelism |
-| `olap` | Analytical workloads | More aggressive parallelism and work memory |
-| `tiny` | Small instances | Constrained memory footprint and parallelism |
-| `crit` | Latency-sensitive workloads | Restricts parallel gather and favors stable response time |
+| `oltp` | Transactional workloads | Balanced connections, cache, and parallelism |
+| `olap` | Analytics | More parallel workers and larger work memory |
+| `tiny` | Small machines | Small memory footprint, minimal parallelism |
+| `crit` | Latency-sensitive systems | No parallel gather, steadier response times |
 {.full-width}
 
-Notes:
+PIG emits only the parameters that exist in the target PostgreSQL version, assuming PostgreSQL 18
+when it finds no installation. For example, `io_workers` appears only for PostgreSQL 18, because
+PostgreSQL 19 sizes I/O workers dynamically.
 
-- Generated parameters are automatically gated by PostgreSQL major version (falling back to PG 18 when no local installation is detected). For example, `io_workers` is emitted only for PG 18, as PG 19 replaced static `io_workers` with dynamic `io_min_workers` / `io_max_workers` defaults.
-- Text output includes a success message. Copy only the parameter assignments into your configuration;
-  do not redirect the complete output into a PostgreSQL config file.
-- For scripts, use `-o json` and read `data.parameters`. Review the values, apply them through your
-  configuration workflow, then reload or restart PostgreSQL as required.
+The text output includes a status line, so copy only the parameter lines into your configuration
+rather than redirecting the whole output into a file. In scripts, read `data.parameters` from
+`-o json`. Reload or restart PostgreSQL as each parameter requires.
 
-## Instance Fork {#instance-fork}
+## Instance forks {#instance-fork}
 
 ### pg fork {#pg-fork}
 
-Create a local one-off PostgreSQL physical copy for temporary analysis, troubleshooting, recovery validation, and development testing. Managed forks are written to `/pg/data-<name>` by default and are not registered with Pigsty, systemd, or Patroni. When `--dst-data` is specified explicitly, the command creates an unmanaged fork that is not enumerated by `fork list`.
+A fork is a full physical copy of a local instance in a new data directory, with its own port.
+Use it when you need real data but must not touch the original: rehearse a migration or an
+upgrade, reproduce a bug against production-sized tables, run a heavy analytical query, or check a
+restored backup. Throw it away when you are done.
 
 ```bash
-pig pg fork dev                       # Create /pg/data-dev, do not start
-pig pg fork init dev --start          # Create and start, probing ports from 15432
-pig pg fork init dev -s --dst-port 15433    # Create and start on specified port
-pig pg fork init dev -D /pg/data2 --src-port 15431  # Specify source dir and source port
-pig pg fork init dev --dst-data /tmp/dev    # Create unmanaged fork
-pig pg fork list                      # List managed forks (or: pig pg fork --list)
-pig pg fork start dev                 # Start existing managed fork
-pig pg fork stop dev                  # Stop existing managed fork
-pig pg fork rm dev --stop             # Stop and remove a running fork
-pig pg fork init dev --plan           # Show execution plan only
+pig pg fork dev --plan       # show the copy method and target first
+pig pg fork dev              # copy /pg/data to /pg/data-dev, leave it stopped
+pig pg fork dev --start      # copy and start on the first free port from 15432
+pig pg psql -D /pg/data-dev  # connect to the fork
+pig pg fork list             # list forks with port, state, and age
+pig pg fork rm dev --stop    # stop and delete it
 ```
 
-Create options:
+How PIG makes the copy:
+
+- If the source is running, PIG takes a consistent online copy through PostgreSQL's backup API
+  (with a fast checkpoint). If the source is stopped, it copies the files directly.
+- When source and target are on the same filesystem with copy-on-write support (XFS with
+  `reflink=1`, Btrfs, bcachefs, or OCFS2), files are cloned instead of copied. Otherwise PIG makes
+  a full copy, which needs as much free space as the source; it warns and waits five seconds so
+  you can cancel with Ctrl+C.
+- PIG rewrites the fork's configuration so it uses its own data directory and port, turns WAL
+  archiving off, and clears restore commands and replication state. A fork therefore never writes
+  into the source's backup repository or follows the source's primary.
+- A fork is not registered with Pigsty, systemd, or Patroni. It runs only while you keep it
+  running.
+
+Forks created by name live in `/pg/data-<name>` and are managed: `fork list` shows them, and you
+start, stop, and remove them by name. `--dst-data DIR` creates an unmanaged fork elsewhere; it does
+not appear in `fork list`, and you address it with `--dst-data` in later commands. PIG writes a
+`fork.json` into each fork and replaces or deletes only directories that carry it, or empty ones;
+`fork rm NAME -f` also cleans up an orphaned `/pg/data-NAME`. It never replaces a running fork,
+and the target cannot overlap the source data directory.
+
+Create options (`pig pg fork <name>` is short for `pig pg fork init <name>`):
 
 | Option | Short | Default | Description |
-|:-------|:------|:--------|:------------|
-| `--dst-data` | | `/pg/data-<name>` | Unmanaged target data directory |
-| `--dst-port` | | auto-detect | Target port, probes free ports starting at 15432 |
-| `--src-data` | | `/pg/data` or `$PG_DATA` | Source data directory; can also be set globally with `pg -D/--data` |
-| `--src-port` | | `5432` or `$PG_PORT` | Source port |
-| `--start` | `-s` | false | Start the fork after creation |
-| `--force` | `-f` | false | Overwrite an existing stopped target directory and skip confirmation |
-| `--timeout` | `-t` | 60 | Startup wait timeout in seconds |
-| `--yes` | `-y` | false | Skip confirmation prompt |
-| `--plan` | | false | Show execution plan only |
+|:---|:---|:---|:---|
+| `--src-data` | | `$PG_DATA`, then `/pg/data` | Source data directory; `-D` also sets it |
+| `--src-port` | | `$PG_PORT`, then `5432` | Source port |
+| `--dst-port` | | first free port from 15432 | Fork port |
+| `--dst-data` | | `/pg/data-<name>` | Unmanaged target directory |
+| `--start` | `-s` | | Start the fork after copying |
+| `--timeout` | `-t` | 60 | Seconds to wait for startup |
+| `--force` | `-f` | | Replace an existing stopped fork, skip the wait |
+| `--yes` | `-y` | | Skip the confirmation wait |
+| `--plan` | | | Show the plan without copying |
 {.full-width .wide .expand}
 
-Management commands:
+Managing forks:
 
-| Command | Common Options | Description |
-|:--------|:---------------|:------------|
-| `pig pg fork list` | `-o json/yaml` | List managed forks with optional structured output (`pig pg fork --list` is a shortcut) |
-| `pig pg fork start <name> or --dst-data <dir>` | `--dst-data`, `--dst-port`, `-t/--timeout`, `--plan` | Start existing fork |
-| `pig pg fork stop <name> or --dst-data <dir>` | `--dst-data`, `-m/--mode`, `-t/--timeout`, `--plan` | Stop existing fork |
-| `pig pg fork rm <name> or --dst-data <dir>` | `--dst-data`, `--stop`, `-m/--mode`, `-t/--timeout`, `-f/--force`, `-y/--yes`, `--plan` | Remove fork; running forks require `--stop` |
+| Command | Options | Description |
+|:---|:---|:---|
+| `pig pg fork list` | `-o json` | List managed forks; `pig pg fork --list` is a shortcut |
+| `pig pg fork start NAME` | `--dst-port`, `-t`, `--plan` | Start a fork, optionally on another port |
+| `pig pg fork stop NAME` | `-m`, `-t`, `--plan` | Stop a fork |
+| `pig pg fork rm NAME` | `--stop`, `-m`, `-t`, `-f`, `-y`, `--plan` | Delete a fork; a running fork needs `--stop` |
 {.full-width .wide .expand}
 
-Behavior notes:
+For an unmanaged fork, replace `NAME` with `--dst-data DIR`. `fork rm` waits five seconds before
+deleting unless you pass `-y` or `-f`.
 
-- When the source instance is running, the command uses PostgreSQL low-level backup APIs to create a consistent physical copy; when the source is stopped, it can perform a cold copy.
-- The command prefers CoW/reflink. If only ordinary copy is available, interactive mode warns about disk-space risk and waits for confirmation.
-- The target cannot be `/`, `/pg`, source PGDATA, or a parent/child of source PGDATA. Symlinks are resolved before checking the source/destination relationship. `/pg/data` follows the same ownership, relationship, and runtime checks as other data directories.
-- Replacing a nonempty unmanaged target requires valid unmanaged `pg_fork` metadata in `fork.json` with an explicitly recorded `target.data` matching the directory. An arbitrary directory without `PG_VERSION` is not eligible for deletion. Missing, damaged, incomplete, or mismatched metadata is refused. An empty directory remains usable with `--force`. Managed forks must be replaced by name. A running or uncertain destination cannot be replaced. Forced removal by name still permits cleanup of a managed orphan under `/pg/data-<name>`.
-- Path validation resolves private directories as DBSU when the caller cannot traverse them; unresolved paths and source/destination aliases are refused.
-- Unmanaged fork removal checks an inaccessible target as the selected DBSU. The target must be a real directory; a symlink or failed check still prevents removal.
-- After copy, runtime and replication state is cleaned from the fork and `fork.json` is written. The new instance starts only when `-s|--start` is specified.
-- Both copied configuration files pin `data_directory`, `hba_file`, and `ident_file` to the fork, set its port, disable archiving, and clear external PID and restore commands. The main configuration must pin the data directory before PostgreSQL selects `postgresql.auto.conf`; an auto.conf override alone cannot isolate an inherited source path. Configuration writes reject symlinks rather than modifying their targets.
-- Managed forks must be managed by name. Unmanaged forks require `--dst-data` when starting, stopping, or removing.
+`fork list` shows `NAME`, `PORT`, `STATE`, `PID`, `AGE`, `SOURCE`, `COPY`, and `DATA`. `STATE` is
+`running`, `stopped`, `orphan` (a `/pg/data-*` directory whose fork metadata is missing or broken),
+or `unknown`; start, stop, and remove refuse a fork in the `unknown` state. With `-o json`, the
+records are in the `data` array and include source, target, copy method, and management commands.
 
-List forks:
+## Logs {#log-commands}
 
-`pig pg fork list` scans `/pg/data-*`, reads `fork.json`, and refreshes each managed fork's runtime state. Text output shows `NAME`, `PORT`, `STATE`, `PID`, `AGE`, `SOURCE`, `COPY`, and `DATA`; state is reported as `running`, `stopped`, `orphan`, or `unknown`. Unknown state sets `runtime_unknown: true` in structured output without claiming that the fork has started. Lifecycle operations fail without rewriting metadata in that state.
+The log commands read PostgreSQL's CSV logs in `/pg/log/postgres`. They share these options:
 
-JSON and YAML put fork records in the result's `data` array. Records include source and target
-endpoints, copy and backup metadata, management commands, and PIG build metadata.
-
-Structured output:
-
-```bash
-pig pg fork init dev --plan -o yaml
-pig pg fork list -o json
-```
-
-## Log Commands {#log-commands}
-
-Log commands view PostgreSQL log files. Default log directory is `/pg/log/postgres`, can be changed via `--log-dir`.
-
-Log command global options:
-
-| Option | Description |
-|:---|:---|
-| `--log-dir` | Log directory path (default: `/pg/log/postgres`) |
-| `--lines` / `-n` | Number of lines to show, default 50 |
-| `--follow` / `-f` | Follow latest log, only on parent `pg log` |
+| Option | Short | Default | Description |
+|:---|:---|:---|:---|
+| `--log-dir` | | `/pg/log/postgres` | Log directory |
+| `--lines` | `-n` | 50 | Lines to show |
+| `--follow` | `-f` | | Follow the latest log (`pg log` only) |
 {.full-width}
 
-If the log directory is not readable, PIG retries through `sudo`.
-Use `pg log -o json` or `pg log show -o json` for JSONL snapshots.
-Snapshots do not support YAML or `json-pretty`; `tail`, `less`, and `grep` use text output.
+If you cannot read the directory, PIG retries through `sudo`. `pg log -o json` and
+`pg log show -o json` emit one JSON object per log record (JSONL); the other log commands produce
+text only.
 
 ### pg log {#pg-log}
 
-Show the latest log snapshot; with `-f`, follow the latest log.
+Show the end of the latest log, or follow it with `-f`.
 
 ```bash
-pig pg log                        # Show latest 50 lines
-pig pg log -n 100                 # Show latest 100 lines
-pig pg log -f                     # Follow latest log
+pig pg log         # last 50 lines
+pig pg log -n 200  # last 200 lines
+pig pg log -f      # follow
 ```
 
 ### pg log list {#pg-log-list}
 
-List log files in log directory.
+List the log files.
 
 ```bash
-pig pg log list                              # List logs in default directory
-pig pg log list --log-dir /var/log/postgres  # List logs in specified directory
+pig pg log list
+pig pg log list --log-dir /var/log/postgresql
 ```
 
 ### pg log tail {#pg-log-tail}
 
-Real-time log viewing (like `tail -f`). Default views latest CSV log file.
+Follow a log file, like `tail -f`. Aliases: `t`, `f`.
 
 ```bash
-pig pg log tail                   # View latest log
-pig pg log t                      # Alias
-pig pg log f                      # Alias
-pig pg log tail postgresql.csv    # View specific log file
-pig pg log tail -n 100            # Show last 100 lines then follow
-pig pg log tail --log-dir /var/log/postgres  # Use custom directory
+pig pg log tail  # latest CSV log
+pig pg log tail postgresql-Mon.csv -n 100
 ```
-
-| Option | Short | Default | Description |
-|:---|:---|:---|:---|
-| `--lines` | `-n` | 50 | Number of lines to show |
-| `--follow` | `-f` | false | Accepted for compatibility; `tail` always follows |
-{.full-width}
 
 ### pg log show {#pg-log-show}
 
-Output log file content.
+Print the end of a log file. Aliases: `cat`, `c`.
 
 ```bash
-pig pg log show                   # Output latest log
-pig pg log cat                    # Alias for show
-pig pg log c                      # Alias for show
-pig pg log show -n 100            # Output last 100 lines
-pig pg log show postgresql.csv    # Output specific log file
+pig pg log show  # latest CSV log
+pig pg log show postgresql-Mon.csv -n 100
 ```
-
-| Option | Short | Default | Description |
-|:---|:---|:---|:---|
-| `--lines` | `-n` | 50 | Number of lines to show |
-{.full-width}
 
 ### pg log less {#pg-log-less}
 
-Open log file with less. Defaults to end of file (`+G`).
+Open a log file in `less`, positioned at the end. Aliases: `vi`, `v`.
 
 ```bash
-pig pg log less                   # Open latest log with less
-pig pg log vi                     # Alias
-pig pg log v                      # Alias
-pig pg log less postgresql.csv    # Open specific log file
+pig pg log less
+pig pg log less postgresql-Mon.csv
 ```
 
 ### pg log grep {#pg-log-grep}
 
-Search log file content.
+Search log files. Aliases: `g`, `search`.
 
 ```bash
-pig pg log grep ERROR             # Search for ERROR
-pig pg log grep --ignore-case error  # Ignore case
-pig pg log grep -C 3 ERROR        # Show context
-pig pg log grep ERROR pg.csv      # Search specific log file
+pig pg log grep ERROR            # search the latest log
+pig pg log grep -C 3 'deadlock'  # with 3 lines of context
+pig pg log grep --ignore-case timeout postgresql-Mon.csv
 ```
 
 | Option | Short | Description |
-|:-------|:------|:------------|
-| `--ignore-case` | | Ignore case |
-| `--context` | `-C` | Show context lines |
+|:---|:---|:---|
+| `--ignore-case` | | Case-insensitive match |
+| `--context` | `-C` | Lines of context around each match |
 {.full-width}
 
-## pg svc Subcommand {#pg-svc}
+## systemd service {#pg-svc}
 
-`pg svc` (also `pg service` or `pg s`) controls the `postgres` systemd unit used by Pigsty.
-It requires that unit to exist. For distribution units such as `postgresql-18` or
-`postgresql@18-main`, use `systemctl` with the actual unit name.
+`pig pg svc` (also `service` or `s`) controls the `postgres` systemd unit that Pigsty installs,
+through `systemctl`. Use it when systemd owns the instance; the `start`/`stop` commands above call
+`pg_ctl` directly. For distribution units such as `postgresql-18` or `postgresql@18-main`, run
+`systemctl` with the unit's real name.
 
-```bash
-pig pg svc start                 # Start postgres service
-pig pg svc stop                  # Stop postgres service
-pig pg svc restart               # Restart postgres service
-pig pg svc reload                # Reload postgres service
-pig pg svc status                # Show service status
-```
-
-Alias reference:
-
-| Command | Alias |
-|:--------|:------|
-| `pg svc start` | `boot, up` |
-| `pg svc stop` | `halt, dn, down` |
-| `pg svc restart` | `reboot, rt` |
-| `pg svc reload` | `rl, hup` |
-| `pg svc status` | `st, stat` |
+| Command | Aliases |
+|:---|:---|
+| `pig pg svc start` | `boot`, `up` |
+| `pig pg svc stop` | `halt`, `dn`, `down` |
+| `pig pg svc restart` | `reboot`, `rt` |
+| `pig pg svc reload` | `rl`, `hup` |
+| `pig pg svc status` | `st`, `stat` |
 {.full-width}
 
 ## Tools and privileges {#tools-and-privileges}
 
-PIG uses `initdb` to initialize data, `pg_ctl` to control instances, psql for SQL and maintenance,
-`pg_repack` to rebuild tables, and system tools to read logs. Use those tools directly for options
-that this command does not expose.
-
-PostgreSQL commands run directly when you are the selected database operating-system user.
-From root, PIG uses `su`; from another account, it uses `sudo -H -u`. Service management uses root privileges.
-These commands target Linux; service management requires systemd.
+`pig pg` runs `initdb`, `pg_ctl`, `psql`, and `pg_repack` from the selected PostgreSQL
+installation; use them directly for options that `pig pg` does not expose. They run as the database
+OS user ([how PIG switches users](/cmd/#run-as-dbsu)). `pg svc` needs root and systemd. The
+commands target Linux.
 
 ## Design records {#design-records}
 

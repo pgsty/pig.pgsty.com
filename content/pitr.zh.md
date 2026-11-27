@@ -1,250 +1,254 @@
 ---
 title: "pig pitr"
-description: "使用 pgBackRest 将 PostgreSQL 恢复到指定目标"
+description: "用 pgBackRest 备份把 PostgreSQL 实例回退到指定时间点，服务的停止与启动一并处理"
 weight: 185
 icon: fas fa-clock-rotate-left
 categories: [参考]
 tags: [pitr, pgbackrest]
 ---
 
-使用 `pig pitr` 从 pgBackRest 备份恢复本地 PostgreSQL 实例。
-托管恢复时，PIG 按需停止服务并恢复数据。
-默认在恢复后启动 PostgreSQL，保持 Patroni 停止，便于你验证恢复结果。
+有人执行了不带 `WHERE` 的 `DELETE`，或者 09:30 上线了一个有问题的数据迁移。只要有 pgBackRest
+备份和持续的 WAL 归档，就能把 PostgreSQL 恢复到它们覆盖范围内的任意时刻。手工操作要按固定顺序
+走好几步：先停 Patroni，免得它重新拉起实例或触发故障切换；再停 PostgreSQL；用正确的恢复参数执行
+`pgbackrest restore`；启动 PostgreSQL；确认数据无误后再让实例恢复可写。
 
-恢复会替换目标目录中的数据。先用 `--plan` 检查目录、备份来源、恢复目标和服务操作。
+`pig pitr` 把这一串步骤合成一条命令。它先检查备份和恢复目标，展示执行计划并请你确认；恢复完成后
+启动 PostgreSQL，并打印验证数据、提升实例、恢复 Patroni 所需的命令。在你确认恢复结果之前，
+Patroni 一直保持停止。
 
-## 恢复前准备 {#before-recovery}
+## 恢复之前 {#before-recovery}
 
-需要已安装的 pgBackRest、可读取的配置文件、可用备份，以及到达恢复目标所需的 WAL 归档。
-默认配置文件是 `/etc/pgbackrest/pgbackrest.conf`。使用 `-c` 选择其他配置文件，使用 `-s` 选择 stanza。
+需要满足：
 
-在目标数据目录所在主机上执行命令。PIG 依次从 `--dbsu`、`$PIG_DBSU`、`postgres` 选择
-运行 PostgreSQL 和 pgBackRest 的操作系统用户。服务操作需要 root 权限，可直接使用 root 或通过 sudo 获取。
+- 已安装并配置 pgBackRest，stanza 状态正常，至少有一个备份。`pig pb info` 会列出备份集和
+  已归档 WAL 的范围，恢复目标必须落在这个范围内。
+- 在数据目录所在的主机上，以 root 或有 `sudo` 权限的账号执行。PIG 要启停服务，并以
+  [数据库操作系统用户](/zh/cmd/#run-as-dbsu)身份运行 PostgreSQL 和 pgBackRest。
 
-| 操作 | `pig pitr` | `pig pb restore` |
+按你希望 PIG 代劳的程度选择命令：
+
+| 步骤 | `pig pitr` | `pig pb restore` |
 |:---|:---|:---|
-| 为托管目录恢复停止 Patroni | 正在运行时自动停止 | 操作者停止 |
-| 停止 PostgreSQL | 自动检查并停止 | 要求已停止 |
-| 恢复备份文件 | pgBackRest | pgBackRest |
-| 启动 PostgreSQL | 自动启动，除非指定 `--no-restart` | 操作者启动 |
-| 恢复 Patroni 管理 | 操作者验证后恢复 | 操作者处理 |
+| 停止目标目录上的 Patroni | Patroni 在运行时自动停止 | Patroni 在运行时拒绝执行 |
+| 停止 PostgreSQL | 自动停止，失败会重试 | 必须事先停止 |
+| 用 pgBackRest 恢复文件 | 是 | 是 |
+| 启动 PostgreSQL | 自动启动，除非指定 `--no-restart` | 由你启动 |
+| 验证、提升、恢复 Patroni | 由你执行，PIG 打印好命令 | 由你执行 |
 {.full-width}
 
-需要自行安排服务停止与启动步骤时，使用 [`pig pb restore`](/zh/pb/#pb-restore)。
+如果服务启停已经写在脚本或运维手册里，用 [`pig pb restore`](/zh/pb/#pb-restore)。
 
-## 快速入门 {#quick-start}
+> [!WARNING]
+> 恢复会覆盖目标数据目录，该实例上恢复目标之后的所有修改都会丢失。`pig pitr` 只停止本机的
+> Patroni 服务；在集群中，其他成员会继续运行，并可能在本实例离线期间选出新的主库。动手之前，
+> 先想清楚恢复后的实例如何重新加入集群、应用连接指向哪里。如果只是想查看旧数据而不影响正在
+> 运行的实例，请使用[旁路恢复](#managed-directory-and-side-restore)。
 
-以下示例将已有托管数据目录恢复到指定时间。将时间戳替换为实际恢复目标：
+## 快速上手 {#quick-start}
+
+把受管数据目录恢复到某个时间点，时间戳换成你的恢复目标：
 
 ```bash
-# 查看可用备份
-pig pb info
-
-# 检查恢复计划
-pig pitr -t "2025-01-15 09:30:00+08" --plan -- --delta
-
-# 恢复数据并启动 PostgreSQL
-pig pitr -t "2025-01-15 09:30:00+08" -- --delta
-
-# 连接恢复后的实例；使用实际数据目录
-pig pg psql -D /pg/data
+pig pb info                                                  # 确认备份与 WAL 范围
+pig pitr -t "2025-01-15 09:30:00+08" --plan -- --delta       # 查看执行计划
+pig pitr -t "2025-01-15 09:30:00+08" -- --delta              # 恢复并启动 PostgreSQL
+pig pg psql -D /pg/data                                      # 检查恢复后的数据
 ```
 
-`--delta` 让 pgBackRest 按文件校验和恢复已有目录。PIG 会在恢复前要求输入 `y` 或 `yes`。
-使用 `--yes` 可跳过交互确认。
+`--delta` 让 pgBackRest 保留现有目录中校验和与备份一致的文件，比恢复到空目录快得多。
+PIG 在做任何改动之前会要求输入 `y` 或 `yes` 确认；`--yes` 跳过确认。
 
-指定时间、还原点、LSN、事务 ID 或 immediate 目标时，PostgreSQL 通常在到达目标后暂停恢复。
-先检查数据，再提升主库。步骤见 [恢复后操作](#post-recovery-actions)。
+恢复目标是时间、还原点名称、LSN、事务 ID 或 `--immediate` 时，PostgreSQL 到达目标后会暂停回放，
+并接受只读连接。检查数据后，按[恢复后操作](#post-recovery-actions)提升实例。
 
-## 参数说明 {#parameters}
+## 参数 {#parameters}
 
 ### 恢复目标 {#recovery-target}
 
-必须且只能选择一个目标。缺少目标时返回错误，文本模式还会显示帮助。
+必须且只能选一个。不指定时，命令打印帮助后退出。
+
+| 参数 | 简写 | 恢复到 |
+|:---|:---|:---|
+| `--default` | `-d` | 已归档 WAL 的末尾，即备份能达到的最新状态 |
+| `--immediate` | `-I` | 所选备份刚达到一致的时刻 |
+| `--time` | `-t` | 指定时间，见[时间格式](#time-format) |
+| `--name` | | 用 `pg_create_restore_point()` 创建的还原点 |
+| `--lsn` | | WAL 位置，例如 `0/7C82CB8` |
+| `--xid` | | 事务 ID |
+{.full-width}
+
+### 备份集与目标参数 {#backup-and-target-options}
 
 | 参数 | 简写 | 说明 |
 |:---|:---|:---|
-| `--default` | `-d` | 恢复到可用 WAL 的末尾 |
-| `--immediate` | `-I` | 恢复到备份一致性点 |
-| `--time` | `-t` | 恢复到指定时间戳 |
-| `--name` | | 恢复到命名还原点 |
-| `--lsn` | | 恢复到指定 LSN，例如 `0/7C82CB8` |
-| `--xid` | | 恢复到指定正整数事务 ID |
+| `--set` | `-b` | 起始备份集，取自 `pig pb info` 中的标签；默认由 pgBackRest 选择 |
+| `--target-action` | | 到达目标后：`pause`（pgBackRest 默认）、`promote` 或 `shutdown` |
+| `--target-timeline` | `-T` | 沿哪条时间线恢复：`latest`、`current`、数字或 `0xHEX` |
+| `--exclusive` | `-X` | 停在目标之前，而不是之后 |
 {.full-width}
 
-`--set` 只选择备份，仍需指定恢复目标。
+`--set` 决定从哪里开始回放，而不是停在哪里，因此总要搭配一个恢复目标。参数之间还有以下约束：
 
-### 备份与目标选项 {#backup-and-target-options}
-
-| 参数 | 简写 | 说明 |
-|:---|:---|:---|
-| `--set` | `-b` | `pig pb info` 列出的备份标签 |
-| `--target-action` | | 到达目标后的动作：`pause`、`promote` 或 `shutdown` |
-| `--target-timeline` | `-T` | 时间线：`latest`、`current`、正整数或 `0xHEX` |
-| `--exclusive` | `-X` | 在时间、LSN 或事务 ID 目标之前停止 |
-{.full-width}
-
-`--target-action=shutdown` 必须配合 `--no-restart`。准备重放 WAL 时再手动启动 PostgreSQL，
-它会在到达目标后关闭。
-
-`--target-action` 不能与 `--default` 同用。`--exclusive` 要求同时指定 `--time`、`--lsn` 或 `--xid`。
+- `--target-action` 不能与 `--default` 同时使用，后者会回放全部 WAL 后直接提升。
+- `--exclusive` 只能与 `--time`、`--lsn` 或 `--xid` 搭配。
+- `--target-action=shutdown` 必须同时指定 `--no-restart`，因为 PostgreSQL 一到达目标就会退出。
+  准备好回放时再自行启动。
 
 ### 流程控制 {#flow-control}
 
 | 参数 | 简写 | 默认值 | 说明 |
 |:---|:---|:---|:---|
-| `--no-restart` | | false | 恢复文件后保持 PostgreSQL 停止 |
-| `--plan` | | false | 查看计划，不修改数据或服务 |
-| `--yes` | `-y` | false | 跳过确认 |
-| `--timeout` | | 120 | 启动和恢复等待超时，单位秒 |
-| `--force-stop` | | false | 快速关闭失败时，允许立即关闭及终止进程 |
+| `--plan` | | false | 执行检查并显示计划，不做任何改动 |
+| `--yes` | `-y` | false | 跳过确认提示 |
+| `--no-restart` | | false | 恢复文件后不启动 PostgreSQL |
+| `--timeout` | | 120 | 等待启动与恢复完成的秒数 |
+| `--force-stop` | | false | 快速关闭失败时，允许立即关闭，最后使用 `kill -9` |
 {.full-width}
 
-### 配置参数 {#configuration}
+`--plan` 需要能读取配置文件、数据目录和备份仓库，但不会停止任何服务、也不恢复任何文件。
+参见[计划与确认](/zh/cmd/#plan-and-confirm)。
 
-| 参数 | 简写 | 默认值或来源 |
+### 配置 {#configuration}
+
+| 参数 | 简写 | 默认值 |
 |:---|:---|:---|
-| `--stanza` | `-s` | 配置文件中的第一个 stanza；有多个时应显式指定 |
+| `--stanza` | `-s` | 配置文件中的第一个 stanza；有多个时请显式指定 |
 | `--config` | `-c` | `/etc/pgbackrest/pgbackrest.conf` |
-| `--repo` | `-r` | 由 pgBackRest 选择仓库 |
-| `--dbsu` | `-U` | PostgreSQL 操作系统用户：`$PIG_DBSU`，其次为 `postgres` |
-| `--data` | `-D` | 目标目录；配置中的 `pg1-path`、`$PGDATA`、`/pg/data`，按此顺序选择 |
+| `--repo` | `-r` | 由 pgBackRest 选择 |
+| `--dbsu` | `-U` | `$PIG_DBSU`，否则 `postgres` |
+| `--data` | `-D` | stanza 的 `pg1-path`，否则依次取 `$PGDATA`、`/pg/data` |
 {.full-width .wide .expand}
+
+相对路径的 `-c` 与 `-D` 以当前目录为基准解析。
 
 ### 原生恢复参数 {#native-restore-options}
 
-额外的 pgBackRest 参数放在 `--` 之后：
+额外的 `pgbackrest restore` 参数放在 `--` 之后：
 
 ```bash
 pig pitr -d -- --delta
+pig pitr -d -- --tablespace-map=ts1=/data/ts1
 ```
 
-恢复目标、数据目录、配置文件、stanza 和仓库使用 PIG 参数设置。
-覆盖这些设置的原生参数会被拒绝，包括 `--repoN-*` 和 `--recovery-option`。
-对应的 `--reset-*` 和 `--no-*` 形式也会被拒绝。显式传入空值或纯空白的 `-D/--data`
-会在确认或变更服务前失败；只有省略该选项才使用默认目录。
-其他恢复参数可以转发，例如 `--delta`、`--tablespace-map`、`--link-map` 和 `--link-all`。
+`--delta`、`--tablespace-map`、`--link-map`、`--link-all` 等恢复参数会原样传递。会改变计划
+内容的参数则被拒绝：恢复目标与备份集（`--type`、`--target*`、`--set`、`--recovery-option`）、
+stanza 与配置（`--stanza`、`--config*`）、仓库（`--repo` 及所有 `--repoN-*` 参数）、数据路径
+（`--pg1-path` 及其变体），也包括它们的 `--no-` 和 `--reset-` 形式。这些请用 PIG 自己的参数设置。
 
 ## 时间格式 {#time-format}
 
-PIG 按当前日期和本地时区补全缺少的部分：
+时间戳中缺少的部分用本地日期和时区补齐：
 
-| 格式 | 示例 | 含义 |
+| 写法 | 示例 | 含义 |
 |:---|:---|:---|
-| 完整时间戳 | `2025-01-01 12:00:00+08` | 显式日期、时间和时区 |
-| 无时区 | `2025-01-01 12:00:00` | 使用本地时区，也接受 `T` 分隔符 |
-| 仅日期 | `2025-01-01` | 该日期零点 |
-| 仅时间 | `12:00:00` | 今天的该时间 |
+| 完整时间戳 | `2025-01-01 12:00:00+08` | 就是这一时刻 |
+| 不带时区 | `2025-01-01 12:00:00` | 本地时区的这一时刻；分隔符也可以用 `T` |
+| 只有日期 | `2025-01-01` | 当天零点，本地时间 |
+| 只有时间 | `12:00:00` | 今天的这一时刻，本地时间 |
 {.full-width}
 
-脚本中使用带时区的完整时间戳。计划和建议的后续命令会将简写展开为完整时间戳，
-使重复执行时仍使用相同目标。
+脚本中请写带时区的完整时间戳。执行计划和打印出的后续命令都会展开成完整时间戳，重复执行时恢复目标不会变。
 
-## 托管目录与旁路恢复 {#managed-directory-and-side-restore}
+## 受管目录与旁路恢复 {#managed-directory-and-side-restore}
 
-托管目录依次取自所选 stanza 的 `pg1-path`、`$PGDATA`、`/pg/data`，其中必须已有初始化的 PostgreSQL 实例。
-显式 `-D` 解析后仍指向此路径时，继续按托管恢复处理，软链接也按实际目标判断。
+默认情况下，`pig pitr` 恢复的是受管数据目录：依次取 stanza 的 `pg1-path`、`$PGDATA`、`/pg/data`。
+该目录要么已经包含初始化过的实例，要么是属于数据库操作系统用户的空目录。`-D` 指向的路径如果
+（比如经过符号链接）解析到同一个目录，仍然按受管目录处理。
 
-显式 `-D` 指向其他路径时，执行 **旁路恢复**（side restore）。
-PIG 保留 Patroni 和托管实例的当前状态。旁路目录必须已存在、归所选操作系统用户所有，
-并允许该用户写入；可以是空目录。
+`-D` 解析到其他目录时，就是旁路恢复。它不碰 Patroni，也不碰正在运行的实例，是回答
+"这张表在 09:29 是什么样子"最安全的办法：恢复到一个临时目录，用空闲端口启动，把需要的数据
+拷出来，生产实例全程照常服务。
 
-`-D` 只指定数据目录。备份包含表空间或外部链接时，也要将它们映射到独立路径。
-在恢复命令的 `--` 后添加 pgBackRest 的 `--tablespace-map` 和 `--link-map` 参数。
+旁路恢复要求：
 
-旁路恢复必须指定 `--no-restart`。恢复出的配置仍保留原端口，使用空闲端口手动启动：
+- 目录已经存在，属于数据库操作系统用户（可以是空目录）；
+- 指定 `--no-restart`，因为恢复出来的配置仍然使用原端口；
+- 备份中有表空间或链接时，在 `--` 之后用 `--tablespace-map` 或 `--link-map` 重新映射，
+  因为 `-D` 只移动数据目录本身。
 
 ```bash
-# 以 root 或通过 sudo 准备目录
-sudo install -d -m 700 -o postgres -g postgres /tmp/pg-restore
-
-# 将备份文件恢复到旁路目录
-pig pitr -d -D /tmp/pg-restore --no-restart
-
-# 使用空闲端口启动旁路实例
-pig pg start -D /tmp/pg-restore -O "-p 5433"
-pig pg psql -D /tmp/pg-restore
+sudo install -d -m 700 -o postgres -g postgres /tmp/pg-restore   # 准备目录
+pig pitr -t "2025-01-15 09:29:00+08" -D /tmp/pg-restore --no-restart
+pig pg start -D /tmp/pg-restore -O "-p 5433"                      # 用空闲端口启动
+pig pg psql -D /tmp/pg-restore                                    # 读取旧数据
 ```
 
-`pig pg psql -D` 读取恢复目录中的 `postmaster.pid`，使用其中的端口和 socket 连接实例。
-无法解析该实例时返回错误。
+用完后执行 `pig pg stop -D /tmp/pg-restore` 停止旁路实例，再删除该目录。
 
 ## 执行流程 {#execution-flow}
 
-1. 检查参数、配置、目标目录、stanza 状态和可用备份。指定 `--set` 时，检查备份标签是否存在。
-2. 显示操作并请求确认；指定 `--yes` 时跳过确认。
-3. 托管恢复时，停止正在运行的 Patroni 服务。
-4. 等待 PostgreSQL 停止，必要时重试快速关闭。`--force-stop` 允许立即关闭及最终的进程终止尝试。
+1. 校验参数、配置文件、目标目录、stanza 状态与备份；指定了 `--set` 时确认该备份集存在。
+2. 显示执行计划并请求确认，指定 `--yes` 时跳过。
+3. 恢复受管目录时，如果本机 Patroni 服务在运行，先停止它。
+4. 等待 PostgreSQL 停止，然后用快速关闭模式停止它，失败会重试几次。指定 `--force-stop` 时，
+   会退而使用立即关闭，最后使用 `kill -9`。
 5. 执行 `pgbackrest restore`。
-6. 启动 PostgreSQL，除非指定 `--no-restart`。对于 `--default` 或 `--target-action=promote`，
-   等待 `pg_is_in_recovery()` 变为 false。其他目标需要自行检查恢复进度。
-7. 输出数据验证和后续恢复步骤的命令。
+6. 除非指定 `--no-restart`，启动 PostgreSQL。恢复目标为 `--default` 或指定了
+   `--target-action=promote` 时，等待恢复结束、实例变为可写。
+7. 打印后续步骤需要的命令。
 
-拒绝确认或输入到达 EOF 时，返回 `CodePITRConfirmationRequired`（`161001`，退出码 `7`），
-不会停止 Patroni 或 PostgreSQL，也不会执行恢复或启动 PostgreSQL。
+在确认提示处拒绝，不会有任何改动。之后的步骤失败时，PIG 会说明停在了哪一步、留下了什么状态：
 
-PostgreSQL 运行状态无法确定时会报错，不会将其视为已经停止。
-PIG 不会覆盖恢复到状态未确认的实例，也不会用未经验证的 PID 强制终止进程。
-恢复后状态仍然未知时，不能判定启动成功，也不会向未确认的连接目标执行后续 SQL 检查。
+- 停止失败：Patroni 保持停止，尚未恢复任何文件。重试前先用 `pig pg status` 检查实例。
+- 恢复失败：数据目录可能只恢复了一部分。查看 `pig pb log`，排除问题后重新执行 `pig pitr`。
+- 启动失败或超时：已恢复的文件保持原样，查看 PostgreSQL 日志。
 
-`--plan` 执行预检查并返回计划，需要访问配置、数据目录和备份仓库，但不会停止服务或恢复数据。
+只要 Patroni 是由 PIG 停止的，无论哪种情况它都会保持停止，不会拉起恢复了一半的实例。
+确认数据无误后再启动它。
 
 ## 更多示例 {#more-examples}
 
-按需要选择一条恢复命令：
-
 ```bash
-# 恢复到最新可用状态，覆盖已有目录
+# 备份能达到的最新状态
 pig pitr -d -- --delta
 
-# 恢复到备份一致性点
+# 最新备份刚达到一致的时刻
 pig pitr -I -- --delta
 
-# 选择具体备份标签
+# 从指定备份集开始
 pig pitr -d -b 20251225-120000F -- --delta
 
-# 先恢复文件，检查后再启动 PostgreSQL
+# 只恢复文件，检查之后再自行启动 PostgreSQL
 pig pitr -d --no-restart -- --delta
 
-# 到达时间目标后自动提升
+# 到达目标后自动提升
 pig pitr -t "2025-01-15 09:30:00+08" --target-action=promote -- --delta
 ```
 
 ## 恢复后操作 {#post-recovery-actions}
 
-1. 连接恢复后的实例，使用实际数据目录：
+提升会结束恢复并开启一条新的时间线，此后实例无法再继续回放。所以先验证，再提升：
+
+1. 连接恢复后的实例：
 
    ```bash
    pig pg psql -D /pg/data
    ```
 
-2. 检查恢复状态，再验证需要的表和记录：
+2. 确认恢复停在了预期的位置，再检查你关心的表和数据：
 
    ```sql
    SELECT pg_is_in_recovery() AS recovering,
           CASE WHEN pg_is_in_recovery() THEN pg_is_wal_replay_paused() END AS paused;
    ```
 
-3. 如果恢复已在预期目标暂停，并且需要可写主库，执行提升：
+3. 数据无误后，把它提升为可写主库：
 
    ```bash
    pig pg promote -D /pg/data
    ```
 
-4. 对于 Patroni 托管集群，先按集群恢复方案确认恢复实例的角色和状态，再用 `pig pt svc start`
-   恢复 Patroni 管理。其他成员和应用流量也按该方案处理。
+4. 在 Patroni 集群中，按恢复前定好的方案处理该成员，然后用 `pig pt start` 启动 Patroni。
 
-托管恢复在停止 Patroni 后失败时，Patroni 保持停止。目标目录可能只恢复了一部分。
-检查 PostgreSQL 和 pgBackRest 日志，修复问题并完成恢复，再启动 Patroni。
-启动超时也需要检查原因；它不会撤销已经恢复的文件。
+5. 用 `pig pb backup full` 做一次新的全量备份，让以后的恢复从新的时间线开始。
 
 ## 结构化输出 {#structured-output}
 
-使用 `--plan -o json` 查看结构化计划，使用 `--yes -o json` 无交互执行。也可以选择 YAML。
-
-成功结果的 `data` 包含 `requested_data_dir`、`effective_data_dir`、`managed_data_dir` 和 `side_restore`。
-后续命令位于结果顶层的 `next_actions` 字段。
+`pig pitr --plan -o json` 以 JSON 返回执行计划。使用 `-o json` 或 `-o yaml` 执行时不会提示确认，
+必须指定 `--yes`，见[自动化](/zh/cmd/#automation)。成功的结果会给出请求的和实际使用的数据目录、
+是否为旁路恢复，并在 `next_actions` 中列出后续命令。
 
 ## 设计记录 {#design-record}
 
-[PIG 运维 CLI 安全契约](/zh/design/ops-cli-safety/) 解释 `pig pb restore` 与 `pig pitr` 的分工。
+[PIG 运维 CLI 安全契约](/zh/design/ops-cli-safety/)解释了为什么 `pig pb restore` 与 `pig pitr`
+要保持为两个职责不同的独立命令。

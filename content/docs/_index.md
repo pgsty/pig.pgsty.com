@@ -1,7 +1,7 @@
 ---
 title: "PIG Documentation"
 linkTitle: "Docs"
-description: "Install, manage, and build PostgreSQL and its extensions with the pig CLI."
+description: "Install PostgreSQL extensions by name on any major Linux distribution, then run, back up, and restore PostgreSQL with the same CLI"
 search_keywords: [pig, PostgreSQL, extension, package manager, CLI]
 search_boost: 1.5
 weight: 1
@@ -11,58 +11,68 @@ icon: fa-solid fa-book
 toc_root: true
 ---
 
-Documentation version: **v{{< param version >}}**. This release aligns with Pigsty **v{{< param pigsty_version >}}**, hardens package and operational command safety, adds ordered `sty conf` template shorthand lookup, and updates the embedded catalog to **{{< param pgext_count >}} entries**. Read the [release notes](/release/pig-{{< param version >}}/).
+PIG is a package manager for PostgreSQL extensions. Name an extension, such as `vector`,
+`postgis`, or `pg_duckdb`, and PIG installs the right package for your Linux distribution, CPU
+architecture, and PostgreSQL version through `apt` or `dnf`. Its catalog indexes
+{{< param pgext_count >}} extensions. The same CLI also runs PostgreSQL on the host: start and
+stop instances, back up and restore with pgBackRest, operate Patroni, and deploy Pigsty.
 
-PIG provides commands to find, install, and build PostgreSQL extension packages. It also manages PostgreSQL, Patroni, pgBackRest, and Pigsty workflows. Package installation uses the system's `apt`, `dnf`, or `yum`.
+This documentation describes pig **v{{< param version >}}**
+([release notes](/release/pig-{{< param version >}}/)).
+
+## Try it {#install-postgresql-and-extensions}
+
+On a Linux host with root or `sudo`:
+
+```bash
+curl -fsSL https://repo.pigsty.io/pig | bash   # install pig
+sudo pig repo add pgsql -u                     # PGDG + Pigsty repositories
+sudo pig install -v 18 pg18 vector             # PostgreSQL 18 + pgvector
+```
+
+In mainland China, install from `https://repo.pigsty.cc/pig`. [Getting started](/start/)
+continues from here: start an instance and run a vector query.
 
 ## Start here {#start-here}
 
-| Your task | Page |
-|:---|:---|
-| Install PostgreSQL and enable your first extension | [Getting started](/start/) |
-| Learn what PIG does and which platforms it supports | [Introduction](/intro/) |
-| Download, install, update, or remove PIG | [Installation](/install/) |
-| Look up commands, options, and automation features | [Command reference](/cmd/) |
-
-## Install PostgreSQL and extensions {#install-postgresql-and-extensions}
-
-On a Linux host with root or `sudo` access, run:
-
-```bash
-curl -fsSL https://repo.pigsty.io/pig | bash
-sudo pig repo add pgsql --update
-sudo pig install -v 18 pg18 vector
-```
-
-In mainland China, use `https://repo.pigsty.cc/pig` for the installer. These commands install PostgreSQL 18 and pgvector packages. Continue with [Getting started](/start/) to start a test instance and enable the extension with `CREATE EXTENSION vector`.
+- [Introduction](/intro/) — Why PIG exists, how it turns an extension name into a package, and which platforms it supports.
+- [Getting started](/start/) — Install PostgreSQL and pgvector, start a test instance, and run a first query.
+- [Installation](/install/) — Install, update, or remove pig: install script, package repository, or release archive.
+- [Command overview](/cmd/) — Global options, the database user, plans and confirmation, and output for scripts and agents.
+{.cards}
 
 ## Command reference {#command-reference}
 
 | Task | Command |
 |:---|:---|
-| Configure APT/DNF repositories | [`pig repo`](/repo/) |
-| Query the catalog, install, or update extension packages | [`pig ext`](/ext/), [`pig install`](/cmd/#pig-install) |
+| Add the PGDG and Pigsty repositories, or build an offline repository | [`pig repo`](/repo/) |
+| Find, install, update, or remove extension packages | [`pig ext`](/ext/), [`pig install`](/cmd/#pig-install) |
 | Build extension packages from source | [`pig build`](/build/) |
-| Manage local PostgreSQL instances and databases | [`pig pg`](/pg/) |
-| Manage Patroni clusters through patronictl | [`pig pt`](/pt/) |
-| Inspect or reload pg_exporter | [`pig pe`](/pe/) |
-| Back up and restore with pgBackRest | [`pig pb`](/pb/) |
-| Run point-in-time recovery | [`pig pitr`](/pitr/) |
-| Install and configure Pigsty, manage Grafana | [`pig sty`](/sty/) |
-| Read, edit, and validate Pigsty inventory | [`pig inventory`](/inventory/) |
+| Initialize, run, connect to, maintain, or copy a local instance | [`pig pg`](/pg/) |
+| Operate a Patroni cluster with patronictl | [`pig pt`](/pt/) |
+| Take and manage pgBackRest backups | [`pig pb`](/pb/) |
+| Restore an instance to a point in time | [`pig pitr`](/pitr/) |
+| Read pg_exporter metrics | [`pig pe`](/pe/) |
+| Install Pigsty and manage its Grafana dashboards | [`pig sty`](/sty/) |
+| View, edit, and validate the Pigsty inventory | [`pig inventory`](/inventory/) |
 | Run Pigsty administration playbooks | [`pig do`](/do/) |
-| Collect host, database, and backup status | [`pig context`](/cmd/#pig-context) |
+| Snapshot the host for troubleshooting or an agent | [`pig context`](/cmd/#pig-context) |
 {.wide .expand}
 
-Run `pig help <command>` for command help. For automation, use `pig -o json --help` to inspect command capabilities, then select the relevant output and plan options.
+Scripts and AI agents should start with [scripts and agents](/cmd/#automation): every command
+can return one JSON result, `pig -o json --help` describes each command's risk and required
+privileges, and dangerous operations offer `--plan`.
 
 ## Find more information {#find-more-information}
 
-Press {{< kbd "Ctrl" "K" >}} ({{< kbd "⌘" "K" >}} on macOS) to search the site. Press {{< kbd "/" >}} for page actions. An AI assistant action sends the public page URL and a reading prompt to the selected service.
+Press {{< kbd "Ctrl" "K" >}} ({{< kbd "⌘" "K" >}} on macOS) to search the site.
 
-- [Design Records](/design/): implementation decisions, trade-offs, and proposals.
-- [Release notes](/release/): changes and download files for each version.
-- [Extension catalog](https://pigsty.io/ext/list/): extension descriptions and package information.
+- [Design Records](/design/): why PIG works the way it does, and the alternatives that were rejected.
+- [Release notes](/release/): what changed in each version, with download files.
+- [Extension catalog](https://pigsty.io/ext/list/): a page for every extension, with packages per platform.
 - [GitHub Issues](https://github.com/pgsty/pig/issues): report a problem or request a feature.
 
-PIG is developed by [Vonng](https://vonng.com/en/) and released under [Apache 2.0](https://github.com/pgsty/pig/blob/main/LICENSE). [Pigsty](https://pigsty.io/) provides PostgreSQL deployment, monitoring, backups, and high availability.
+PIG is developed by [Vonng](https://vonng.com/en/) and released under
+[Apache 2.0](https://github.com/pgsty/pig/blob/main/LICENSE). It is the package manager of
+[Pigsty](https://pigsty.io/), a PostgreSQL distribution with high availability, monitoring, and
+backups.

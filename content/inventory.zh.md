@@ -1,157 +1,164 @@
 ---
 title: "pig inventory"
-description: "检视、编辑、校验、体检并与 CMDB 交换 Pigsty 配置清单"
+description: "查看、编辑和校验 Pigsty 配置清单（pigsty.yml），不破坏格式，也不泄露密码"
 weight: 155
 icon: fas fa-list-check
 categories: [参考]
 tags: [inventory, sty]
 ---
 
-`pig inventory`（别名 `pig inv`）查看、编辑和校验 Pigsty 配置清单 `pigsty.yml`，检查部署条件，并通过实验性的 `cmdb` 子命令与 PostgreSQL CMDB 交换配置。
+`pigsty.yml` 声明了 Pigsty 要部署的每台主机、每个集群和每项参数，密码也都写在里面。手工修改很容易出错：
+缩进错一格、多一个重复的键，下一次部署就可能失败；想看一眼集群结构而 `cat` 整个文件，又会把所有密码一起打印出来。
 
-编辑单个片段时，PIG 保留片段外的 YAML 内容与格式。保存前会重新解析完整文件；解析失败或原文件已被其他进程修改时，保留原文件并报告错误。
+`pig inventory`（别名 `pig inv`）为这个文件提供了更稳妥的工具：只列结构不显示取值；只编辑其中一个片段，
+文件其余部分连同注释和格式保持原样；部署前按 Pigsty 的规则校验；对比两份配置清单而不暴露取值。实验性的 `cmdb`
+子命令负责在配置清单和 Pigsty 的 PostgreSQL CMDB 之间导入导出。
 
-| 命令             | 别名   | 说明                            |
-|:---------------|:-----|:------------------------------|
-| `inv status`   |      | 检视当前生效的清单来源（不执行清单）            |
-| `inv list`     | `ls` | 列出清单拓扑与取值类型（`--depth` 限制深度）   |
-| `inv show`     |      | 原样显示清单 YAML（**可能包含敏感信息**）     |
-| `inv edit`     | `e`  | 在 `$EDITOR` 中编辑清单或选中片段        |
-| `inv validate` | `v`  | 校验一份完整的静态 Pigsty 清单           |
-| `inv check`    | `ck` | 检查清单、控制器与目标节点就绪状态             |
-| `inv diff`     |      | 对比两份清单的声明差异（不输出取值）            |
-| `inv cmdb`     |      | 与 PostgreSQL CMDB 交换配置（**实验性**）|
+| 命令 | 别名 | 用途 |
+|:---|:---|:---|
+| [`inv status`](#inv-status-list-show) | | 查看当前使用的是哪一份配置清单 |
+| [`inv list`](#inv-status-list-show) | `ls` | 列出分组、主机和键及其取值类型，不显示取值 |
+| [`inv show`](#inv-status-list-show) | | 原样打印 YAML，包括密码 |
+| [`inv edit`](#inv-edit) | `e` | 在 `$EDITOR` 中编辑整个文件或其中一个片段 |
+| [`inv validate`](#inv-validate) | `v` | 按 Pigsty 的规则校验文件 |
+| [`inv check`](#inv-check) | `ck` | 检查控制节点（以及可选的目标主机）是否具备部署条件 |
+| [`inv diff`](#inv-diff) | | 与另一份配置清单对比声明差异，不输出取值 |
+| [`inv cmdb`](#inv-cmdb) | | 与 PostgreSQL CMDB 交换配置清单（实验性） |
 {.full-width}
 
-使用全局 `-i, --inventory` 选择配置清单，或通过 `-H, --home` 选择 Pigsty 安装目录。未指定时，PIG 从当前配置和 Pigsty 安装目录解析清单来源。除 `show` 原样输出 YAML 外，其他命令支持 `-o json` 或 `-o yaml` 结构化结果。
+## 快速上手 {#quick-start}
+
+```bash
+pig inv status                           # 当前用的是哪个文件？
+pig inv list --depth 2                   # 声明了哪些集群和主机？
+pig inv edit pg-meta                     # 只编辑 pg-meta 集群
+pig inv validate                         # 部署前先校验
+pig inv check -p ssh --sudo              # 控制节点能否登录各主机并使用 sudo？
+```
+
+除 `show` 外，所有子命令都支持 `-o json` 和 `-o yaml`，见[脚本与 Agent](/zh/cmd/#automation)。
 
 ## 来源选择 {#source-selection}
 
-PIG 按以下优先级选择第一个已配置的来源。选中的来源缺失或无效时报告该问题，
-不会回退到另一份清单。
+所有读取配置清单的 PIG 命令，包括 [`pig sty deploy`](/zh/sty/#sty-deploy) 和 [`pig do`](/zh/do/)，
+都按同一规则选择来源，取第一个配置了的：
 
-| 优先级 | 来源 | 相对路径的基准目录 |
+| 优先级 | 来源 | 相对路径的基准 |
 |:---|:---|:---|
-| 1 | `-i, --inventory PATH` | 当前工作目录 |
-| 2 | `PIGSTY_INVENTORY` | 当前工作目录 |
-| 3 | `~/.pig/config.yml` 中的 `inventory` | 已解析的 Pigsty 安装目录 |
-| 4 | Pigsty 安装目录的 `ansible.cfg` 中的 `[defaults] inventory` | `ansible.cfg` 所在目录 |
-| 5 | `pigsty.yml` | 已解析的 Pigsty 安装目录 |
+| 1 | 全局参数 `-i, --inventory PATH` | 当前目录 |
+| 2 | 环境变量 `PIGSTY_INVENTORY` | 当前目录 |
+| 3 | `~/.pig/config.yml` 中的 `inventory` | Pigsty 目录 |
+| 4 | Pigsty 目录下 `ansible.cfg` 的 `[defaults] inventory` | `ansible.cfg` 所在目录 |
+| 5 | `pigsty.yml` | Pigsty 目录 |
+{.full-width}
 
-PIG 在解析路径前展开 `~/`，包括 `ansible.cfg` 中带引号的路径。
-`pig inv status` 只检查选中的来源，不执行动态清单。静态 Inventory 操作要求受支持的 YAML 来源。
-[`pig do`](/zh/do/) 可以将目录或可执行清单交给 Ansible；
-[`pig sty deploy`](/zh/sty/#sty-deploy) 要求普通文件。两者都显式向 Ansible 传入解析后的路径，
-避免 Ansible 静默选择另一份默认清单。
+Pigsty 目录依次取全局参数 `-H, --home`、`~/.pig/config.yml` 中的 `home`、`~/pigsty`。各来源中的 `~/`
+都会展开。选中的来源不存在或无效时，PIG 直接报错，不会顺延到下一项，避免在你不知情时改错文件。
 
-## 快速入门 {#quick-start}
-
-```bash
-pig inventory status                     # 当前生效的清单来源是什么？
-pig inventory list                       # 浏览清单拓扑
-pig inventory edit pg-meta               # 只编辑 pg-meta 集群片段
-pig inventory validate                   # 全量校验
-pig inventory check -p ssh --sudo        # 附加 SSH/sudo 就绪探测
-pig inventory diff /path/other.yml       # 与另一份清单对比声明
-```
+本页的命令只处理静态 YAML 文件。Ansible 还接受目录或可执行脚本形式的配置清单：[`pig do`](/zh/do/)
+会把它们原样交给 Ansible，而 [`pig sty deploy`](/zh/sty/#sty-deploy) 要求必须是普通文件。
 
 ## inv status / list / show {#inv-status-list-show}
 
 ```bash
-pig inv status                          # 显示当前清单路径与来源类型
-pig inv list --depth 2                  # 限制拓扑显示深度
-pig inv list pg-meta                    # 查看一个集群的结构
-pig inv show pg-meta                    # 原样输出集群 YAML
+pig inv status                          # 当前路径与来源类型
+pig inv list                            # 完整拓扑及取值类型
+pig inv list pg-meta --depth 1          # 单个集群，只看一层
+pig inv show pg-meta                    # 该集群的原始 YAML
 ```
 
-`status` 检查来源，不执行动态清单。`list` 显示分组、主机、键名与取值类型。`show` 输出实际取值，包括配置中的密码；加上 `-o json` 也不会改变其 YAML 输出。
+`status` 报告选中的路径以及它是怎么被选中的，不会执行动态配置清单。`list` 展示结构，即分组、主机、
+键，以及每个值是字符串、数字还是列表等类型。它不含取值，可以放心贴进工单，或交给 Agent 分析。
+
+`show` 原样打印 YAML，密码也在其中。对待它的输出要像对待文件本身一样，不要贴进日志。加 `-o json`
+也不会改变这一输出。
 
 ## 选择器 {#selectors}
 
-`list` / `show` / `edit` 接受可选的 **选择器** 参数，定位清单中的一个片段：
+`list`、`show`、`edit` 可以带一个选择器，定位到某个片段：
 
 ```bash
-pig inv e                                # 整个清单
-pig inv e vars                           # all.vars 全局参数
+pig inv e                                # 整个配置清单
+pig inv e vars                           # 全局参数（all.vars）
 pig inv e pg-meta                        # 一个集群分组
-pig inv e pg-meta.vars.pg_databases      # 嵌套键路径
-pig inv e 'pg-meta.hosts["10.10.10.10"]' # 含点的键（如 IP）用引号方括号
+pig inv e pg-meta.vars.pg_databases      # 一个嵌套键
+pig inv e 'pg-meta.hosts["10.10.10.10"]' # 含点号的键（如 IP 地址）用带引号的方括号
 ```
 
 ## inv edit {#inv-edit}
 
-在 `$EDITOR` 中打开选中片段。保存退出后，PIG 恢复缩进和换行风格，重新解析完整文档，检查原文件是否被并发修改，再原子替换原文件。解析失败时会保留临时文件，供你修正。
+在 `$EDITOR` 中打开选中的片段，保存后写回文件。文件其余部分，包括注释、键的顺序和格式，都保持原样。
 
 ```bash
-pig inventory edit                       # 编辑整个清单
-pig inv e pg-meta                        # 编辑一个片段
-pig inv e vars --from vars.yml           # 从文件（或 stdin：-）替换选中片段
+pig inv edit                             # 整个文件
+pig inv e pg-meta                        # 一个集群
+pig inv e vars --from vars.yml           # 用文件内容替换片段，不打开编辑器
+cat vars.yml | pig inv e vars --from -   # 同上，从标准输入读取
 ```
 
-| 参数       | 说明                            |
-|:---------|:------------------------------|
-| `--from` | 从常规文件或 stdin（`-`）替换选中片段，跳过编辑器 |
+| 参数 | 说明 |
+|:---|:---|
+| `--from` | 用普通文件或标准输入（`-`）的内容替换片段，不打开编辑器 |
 {.full-width}
 
-保存后的文件归当前用户所有，并移除组和其他用户的访问权限。通常权限变为 `0600`；原有更严格的仅属主权限会保留。结构化结果中的 `mode_tightened` 表示权限是否收紧。
+保存前，PIG 会重新解析整个文件。改出了语法错误时，原文件不动，你编辑的临时副本也会保留，改好再试即可。
+编辑期间如果有其他进程改动了原文件，PIG 拒绝覆盖。`"1:30"`、`"010"`、日期这类一旦去掉引号就会被 YAML
+另作解释的字符串，会保留引号。
+
+文件以原子方式替换，属主是执行命令的用户，权限只对属主开放（`0600`）。所以请用运行 Ansible 的账号
+（通常是 Pigsty 的管理用户）执行 `edit`，不要加 `sudo`，否则文件会变成 root 所有。
 
 ## inv validate {#inv-validate}
 
-校验一份完整的静态 Pigsty 清单：YAML 结构、Ansible 约定与 Pigsty 语义（如 `admin_ip`、`infra`
-分组、主机 IPv4 键等）逐层检查，诊断信息不回显敏感取值。
+按 Pigsty 的规则校验一份完整的静态配置清单：YAML 本身合法（单个文档、无重复键），符合 Ansible 的分组与主机约定，
+并满足 Pigsty 的要求，如 `admin_ip`、`infra` 分组、以 IPv4 地址作为主机键。错误信息不会打印配置取值。
 
 ```bash
-pig inventory validate                   # 校验当前清单
-pig inv v ./pigsty.yml                   # 校验指定文件
-pig inv v --strict                       # 警告视为失败
-pig inv v --ansible                      # 额外用 ansible-inventory 交叉解析
-pig inv v --strict -o json               # 结构化输出（CI 友好）
+pig inv validate                         # 当前配置清单
+pig inv v ./pigsty.yml                   # 指定文件
+pig inv v --strict                       # 警告也视为失败
+pig inv v --ansible                      # 再用 ansible-inventory 解析一遍
+pig inv v --strict -o json               # 用于 CI
 ```
 
-| 参数          | 说明                                    |
-|:------------|:--------------------------------------|
-| `--strict`  | 把校验警告当作失败                             |
-| `--ansible` | 额外使用 `ansible-inventory` 解析 |
-| `--timeout` | `--ansible` 兼容性校验超时（默认 10s）           |
+| 参数 | 说明 |
+|:---|:---|
+| `--strict` | 将警告视为失败 |
+| `--ansible` | 同时用 `ansible-inventory` 解析 |
+| `--timeout` | `--ansible` 的超时时间（默认 `10s`） |
 {.full-width}
 
-校验规则面向 Pigsty 配置，包括 `admin_ip`、`infra` 分组和主机地址要求。文件必须是单个 YAML 文档，且不能有重复键；这些解析规则同样适用于 `show` 和 `edit`。
-
-`pg_users[].roles` 支持角色名字符串，也支持包含 `name` 的对象；可选字段为
-`state`（`grant`、`revoke`、`absent`），以及允许 null 的布尔字段 `admin`、`set`、`inherit`。
-编辑、序列化和 CMDB YAML 导出保留看起来像 YAML 1.1 标量的字符串类型，包括 `"1:30"`、`"010"`、`"="`、`"<<"`、`"1e1"`
-以及作为字符串传入的日期和时间戳；必要的引号防止下游 YAML 解析器改变类型。已有的未加引号
-或显式标记为时间戳的值保留原始内容，其标量类型为不透明的 `unknown`；需要字符串时应加引号。
-`show` 和显式 CMDB 导出保留原始数据输出契约。
-
-CMDB YAML 导出将 `pg_version: 18` 这类整数写为整数，浮点数指数使用 YAML 1.1 可识别的格式。
-有符号和无符号 64 位整数保留精确值；无法往返还原的数据会报错，不会静默改变声明值。
+校验只看声明本身，不会推算 Ansible 在每台主机上最终生效的变量值。
 
 ## inv check {#inv-check}
 
-在静态校验之上做就绪体检：默认只检查清单与控制器本地条件，可用 `--profile` 追加探测。
+校验回答「文件写得对不对」，`check` 回答「环境能不能用它部署」。默认只做本地检查：配置清单校验、
+Pigsty 目录结构，以及控制节点上必需的工具。用 profile 追加更多检查：
 
 ```bash
-pig inventory check                      # 清单 + 控制器基础检查
-pig inv ck -p ansible                    # 追加 ansible 环境检查
-pig inv ck -p network                    # 追加网络可达性探测
-pig inv ck -p ssh --user admin           # 追加 SSH 登录探测
-pig inv ck -p ssh --sudo                 # SSH 探测并验证 sudo -n
+pig inv check                            # 只做本地检查
+pig inv ck -p ansible                    # 追加 ansible-inventory 解析
+pig inv ck -p network                    # 追加目标主机网络连通性探测
+pig inv ck -p ssh --user admin           # 追加到各主机的 SSH 登录探测
+pig inv ck -p ssh --sudo                 # SSH 探测，并在各主机上执行 sudo -n true
 ```
 
-| 参数          | 简写   | 说明                              |
-|:------------|:-----|:--------------------------------|
-| `--profile` | `-p` | 追加探测：`ansible` / `network` / `ssh` |
-| `--user`    |      | 显式 SSH 用户（默认控制器当前用户）            |
-| `--port`    |      | TCP/SSH 目标端口（默认 22）             |
-| `--sudo`    |      | 在 ssh 探测中额外验证 `sudo -n true`     |
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--profile` | `-p` | 追加检查：`ansible`、`network`、`ssh`，可用逗号组合 |
+| `--user` | | SSH 用户（默认为执行命令的用户） |
+| `--port` | | 探测的 SSH/TCP 端口（默认 `22`） |
+| `--sudo` | | 配合 `ssh`，额外执行 `sudo -n true` |
 {.full-width}
 
-`--user` 和 `--port` 使用显式参数或上表中的默认值，不从 Inventory 推导有效 SSH 变量。可用逗号组合检查，例如 `--profile ansible,ssh`。
+SSH 探测在每台主机上只执行 `true`（加 `--sudo` 时再执行 `sudo -n true`）。但登录失败仍会记入目标主机的
+认证日志，并计入登录锁定次数。`--user` 和 `--port` 只取命令行的值，不会从配置清单的 `ansible_user`、
+`ansible_port` 推断。
 
 ## inv diff {#inv-diff}
 
-比较当前清单与另一份文件，输出声明的增加、删除和修改。结果包含路径与取值类型，不包含配置值：
+将当前配置清单与另一个文件对比，按路径和取值类型列出新增、删除和变更的声明，不打印任何取值。替换文件之前，
+可以先用它审一遍改动。
 
 ```bash
 pig inv diff other.yml
@@ -160,30 +167,37 @@ pig inv diff other.yml -o json
 
 ## inv cmdb（实验性） {#inv-cmdb}
 
-`pig inventory cmdb` 通过原生 PostgreSQL 驱动，与 Pigsty 既有的 CMDB 模式
-（`files/cmdb.sql`，`pigsty` / `pglog` schema）交换配置清单。连接解析顺序：
-`-d/--database`（库名、URI 或 libpq conninfo）→ `METADB_URL` 环境变量 → `service=meta`。
+Pigsty 可以把配置清单存进 PostgreSQL 而不是 `pigsty.yml`：使用 `files/cmdb.sql` 定义的 `pigsty` 与
+`pglog` 模式，由 `inventory.sh` 作为 Ansible 的配置清单脚本。`pig inv cmdb` 负责在文件和数据库之间搬运
+配置清单。这组命令的接口可能还会变化。
 
-| 子命令       | 说明                                                        |
-|:----------|:----------------------------------------------------------|
-| `check`   | 只读：验证 CMDB 投影，并可选校验与静态清单的一致性                              |
-| `init`    | 应用 `cmdb.sql` 基线（覆盖既有 schema 需确认；`--plan` 预览） |
-| `load`    | 用静态清单 **替换全部** CMDB 声明行（单事务；需确认；支持 `--plan`/`--strict`）|
-| `dump`    | 将 CMDB 导出为静态清单文件（目标不同时需 `--force` 覆盖）                      |
-| `enable`  | 切换 `ansible.cfg` 的 inventory 指向 CMDB（`inventory.sh`）    |
-| `disable` | 切回静态 `pigsty.yml`（与 `enable` 均支持 `--plan`）         |
+| 子命令 | 作用 |
+|:---|:---|
+| `check` | 只读：检查 CMDB 内容，可选与静态配置清单比对 |
+| `init` | 执行 `files/cmdb.sql`，替换 `pigsty` 与 `pglog` 模式 |
+| `load` | 在一个事务内，用静态配置清单替换 CMDB 中的全部声明 |
+| `dump` | 把 CMDB 内容导出为静态配置清单文件 |
+| `enable` | 把 `ansible.cfg` 指向 `inventory.sh`，让 Ansible 从 CMDB 读取 |
+| `disable` | 把 `ansible.cfg` 指回 `pigsty.yml` |
 {.full-width}
 
 ```bash
-pig inventory cmdb check                 # 验证 CMDB 状态
-pig inventory cmdb init --plan           # 预览初始化计划
-pig inventory cmdb load -y               # 将静态清单载入 CMDB
-pig inventory cmdb dump -f pigsty.yml    # 将 CMDB 导出为静态清单
-pig inventory cmdb enable                # 切换 ansible 清单源到 CMDB
-pig inventory cmdb disable               # 切回静态 pigsty.yml
+pig inv cmdb init --plan                 # 预览 init 会替换什么
+pig inv cmdb init                        # 创建模式
+pig inv cmdb load                        # 把 pigsty.yml 写入 CMDB
+pig inv cmdb check                       # 确认 CMDB 与文件一致
+pig inv cmdb enable                      # 让 Ansible 改用 CMDB
+pig inv cmdb dump -f pigsty.yml          # 把 CMDB 导出回文件
+pig inv cmdb disable                     # 切回 pigsty.yml
 ```
 
-`init` 会执行 `cmdb.sql`，覆盖已有 `pigsty` / `pglog` schema；执行前先备份需要保留的数据。`load` 在单个事务中替换全部声明行。交互模式会要求确认目标；自动化和结构化输出模式使用 `--yes` 确认。用 `--plan` 查看操作内容。
+> [!WARNING]
+> `init` 会替换已有的 `pigsty` 与 `pglog` 模式，且不做备份；`load` 会替换 CMDB 中的全部声明行。
+> 需要保留的数据请先备份。两者都可以用 `--plan` 预览，替换数据前会要求确认，脚本中需加 `--yes`，
+> 见[计划与确认](/zh/cmd/#plan-and-confirm)。
+
+目标数据库依次取 `-d, --database`（数据库名、URI 或 libpq 连接串）、环境变量 `METADB_URL`、`service=meta`。
+目标文件已存在且内容不同时，`dump` 不会覆盖，除非加 `-f, --force`。`enable` 与 `disable` 也支持 `--plan`。
 
 ## 设计记录 {#design-records}
 

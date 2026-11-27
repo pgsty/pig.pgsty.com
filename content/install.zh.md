@@ -1,75 +1,52 @@
 ---
 title: "安装"
 linkTitle: "安装"
-description: "如何下载与安装 pig 包管理器"
+description: "在 Linux 或 macOS 上安装、升级和卸载 pig：安装脚本、软件仓库、发布压缩包或源码构建"
 weight: 30
 icon: fas fa-download
 categories: [任务]
 tags: [install, repo]
 ---
 
-可通过 Linux 安装脚本、系统软件包或发布压缩包安装 PIG。当前版本为 **v{{< param version >}}**，全部发布文件见 [下载页](/zh/download/)。
+PIG 是一个没有运行时依赖的单文件程序。当前版本为 v{{< param version >}}，全部发布文件见
+[下载页](/zh/download/)。
 
-## 脚本安装 {#script-installation}
+| 方式 | 适用场景 |
+|:---|:---|
+| [安装脚本](#script-installation) | 想在 Linux 主机上马上装好，一条命令 |
+| [软件仓库](#repository-installation) | 希望 `apt upgrade` 或 `dnf update` 顺带升级 PIG |
+| [发布压缩包](#download-release-artifacts) | 在 macOS 上，或主机无法执行安装脚本 |
+| [源码构建](#build-from-source) | 要修改 PIG，或构建尚未发布的提交 |
+{.full-width}
 
-在 Linux 上执行：
+## 安装脚本 {#script-installation}
 
 ```bash
-curl -fsSL https://repo.pigsty.cc/pig | bash
+curl -fsSL https://repo.pigsty.cc/pig | bash     # 中国大陆镜像
+curl -fsSL https://repo.pigsty.io/pig | bash     # 全球
 ```
 
-中国大陆以外可使用：
-
-```bash
-curl -fsSL https://repo.pigsty.io/pig | bash
-```
-
-脚本检测 CPU 架构，下载 RPM 或 DEB 包，再调用 `rpm` 或 `dpkg` 安装。安装需要 root 或 `sudo` 权限。
-
-检查安装后的版本：
+脚本检测 CPU 架构，下载匹配的 RPM 或 DEB 包，再用 `rpm` 或 `dpkg` 安装，因此需要 root 或
+`sudo`。装完检查一下：
 
 ```bash
 pig version
 ```
 
-指定已发布版本时，将版本号作为参数传入：
+要安装某个特定版本，把版本号作为参数传入：
 
 ```bash
 curl -fsSL https://repo.pigsty.cc/pig | bash -s {{< param version >}}
 ```
 
-## 发布产物下载 {#download-release-artifacts}
+## 软件仓库 {#repository-installation}
 
-在 [下载页](/zh/download/#packages) 或 [GitHub Release](https://github.com/pgsty/pig/releases/tag/v{{< param version >}}) 中选择对应操作系统与架构的文件。
-
-| 系统 | 格式 | 架构名称 |
-|:---|:---|:---|
-| EL | RPM | `x86_64`、`aarch64` |
-| Debian、Ubuntu | DEB | `amd64`、`arm64` |
-| Linux | tar.gz | `amd64`、`arm64` |
-| macOS | tar.gz | `amd64`（Intel）、`arm64`（Apple Silicon） |
-
-使用发布压缩包时，解压并将 `pig` 可执行文件放入 `PATH` 中的目录。例如，在 Apple Silicon 上执行：
-
-```bash
-curl -fLO https://github.com/pgsty/pig/releases/download/v{{< param version >}}/pig-v{{< param version >}}.darwin-arm64.tar.gz
-tar -xzf pig-v{{< param version >}}.darwin-arm64.tar.gz
-sudo mkdir -p /usr/local/bin
-sudo install -m 0755 pig /usr/local/bin/pig
-pig version
-```
-
-每个版本提供 [SHA-256 校验和](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt)。Linux 用 `sha256sum`，macOS 用 `shasum -a 256` 计算下载文件的哈希，再与清单比对。
-
-macOS 版支持目录查询、配置清单编辑等不依赖 Linux 包管理器的操作。安装 PostgreSQL 软件包请使用 [受支持的 Linux 主机](/zh/intro/#linux-compatibility)。
-
-## 仓库安装 {#repository-installation}
-
-要用系统包管理器维护 PIG，先添加 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)。按主机选择对应标签页：
+PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添加一次之后，系统包管理器
+就会像对待其他软件包一样安装和升级 PIG：
 
 ```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
 sudo tee /etc/apt/sources.list.d/pigsty-infra.list > /dev/null <<EOF
-deb [trusted=yes] https://repo.pigsty.cc/apt/infra generic main
+deb [trusted=yes] https://repo.pigsty.io/apt/infra generic main
 EOF
 
 sudo apt update
@@ -80,7 +57,7 @@ sudo apt install -y pig
 sudo tee /etc/yum.repos.d/pigsty-infra.repo > /dev/null <<-'EOF'
 [pigsty-infra]
 name=Pigsty Infra for $basearch
-baseurl=https://repo.pigsty.cc/yum/infra/$basearch
+baseurl=https://repo.pigsty.io/yum/infra/$basearch
 enabled=1
 gpgcheck=0
 module_hotfixes=1
@@ -90,50 +67,78 @@ sudo dnf makecache
 sudo dnf install -y pig
 ```
 
-这些仓库定义关闭了 Pigsty 仓库的签名校验。密钥处理与校验设置见 [仓库密钥](/zh/repo/#repo-key)。
+这两段配置不校验软件包签名（`trusted=yes`、`gpgcheck=0`），与 PIG 的默认做法一致。需要校验
+签名时，按[仓库密钥](/zh/repo/#repo-key)一节安装 Pigsty 公钥并开启校验。
 
-## 更新 {#update}
+## 发布压缩包 {#download-release-artifacts}
 
-在 Linux 上更新 PIG 程序：
+在[下载页](/zh/download/#packages)或 [GitHub Release](https://github.com/pgsty/pig/releases/tag/v{{< param version >}})
+选择与系统匹配的文件：
+
+| 系统 | 格式 | 架构名称 |
+|:---|:---|:---|
+| EL | RPM | `x86_64`、`aarch64` |
+| Debian、Ubuntu | DEB | `amd64`、`arm64` |
+| Linux | tar.gz | `amd64`、`arm64` |
+| macOS | tar.gz | `amd64`（Intel）、`arm64`（Apple Silicon） |
+{.full-width}
+
+解压后把 `pig` 可执行文件放到 `PATH` 中的某个目录。以 Apple Silicon 为例：
 
 ```bash
-sudo pig update
+curl -fLO https://github.com/pgsty/pig/releases/download/v{{< param version >}}/pig-v{{< param version >}}.darwin-arm64.tar.gz
+tar -xzf pig-v{{< param version >}}.darwin-arm64.tar.gz
+sudo mkdir -p /usr/local/bin
+sudo install -m 0755 pig /usr/local/bin/pig
+pig version
 ```
 
-加 `-m`（`--mirror`）使用中国镜像，加 `-v {{< param version >}}` 选择该版本。macOS 压缩包安装请下载新版归档并替换已安装的可执行文件。
+每个版本都发布了 [SHA-256 校验和](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt)，
+Linux 上用 `sha256sum`、macOS 上用 `shasum -a 256` 比对。
 
-单独刷新扩展目录：
+在 macOS 上，PIG 可以查询扩展目录、编辑 Pigsty 配置清单，以及执行其他不需要安装 Linux 软件包
+的命令。PostgreSQL 软件包需要装在[受支持的 Linux 主机](/zh/intro/#linux-compatibility)上。
+
+## 升级 {#update}
+
+```bash
+sudo pig update            # 通过系统包管理器升级到最新版
+sudo pig update -v {{< param version >}}  # 指定版本
+sudo pig update -m         # 从国内镜像下载
+```
+
+用压缩包安装的，或在 macOS 上，下载新版压缩包替换可执行文件即可。
+
+扩展目录有自己的更新节奏，往往比 PIG 发版更频繁。不升级 PIG 也能单独刷新：
 
 ```bash
 pig ext reload
 ```
 
-此命令更新目录元数据，已安装的软件包保持不变。
+它把目录元数据下载到 `~/.pig/`，不会动已安装的软件包。
 
 ## 卸载 {#uninstall}
 
-按安装方式选择对应命令：
-
 ```bash
-sudo apt remove pig              # Debian / Ubuntu 软件包
-sudo dnf remove pig              # EL 软件包
-sudo rm /usr/local/bin/pig        # 安装在此路径的归档二进制
+sudo apt remove pig              # 以 DEB 安装
+sudo dnf remove pig              # 以 RPM 安装
+sudo rm /usr/local/bin/pig       # 以压缩包安装到此路径
 ```
 
-如果归档二进制安装在其他位置，删除对应文件即可。PostgreSQL 及其扩展可以继续运行。
+卸掉 PIG 后，PostgreSQL 和扩展照常运行。如需一并清除下载的目录文件，删除 `~/.pig/`。
 
-## 构建 {#build-from-source}
+## 源码构建 {#build-from-source}
 
-安装 Git、Make，以及项目 [go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod) 指定的 Go 工具链。构建当前发布版本：
+需要 Git、Make，以及 [go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod)
+中指定的 Go 版本：
 
 ```bash
 git clone --branch v{{< param version >}} https://github.com/pgsty/pig.git
 cd pig
-go mod download
 make build
 ./pig version
 ```
 
-`make build` 在当前目录生成适用于本机平台的 `pig`。发布流程通过 GoReleaser 生成 RPM、DEB 和 tar.gz 文件。
+`make build` 生成适用于当前平台的 `./pig`。发布用的 RPM、DEB 和 tar.gz 由 GoReleaser 构建。
 
-接下来按 [上手教程](/zh/start/) 安装 PostgreSQL 并启用扩展。
+下一步：按[快速上手](/zh/start/)安装 PostgreSQL 并启用第一个扩展。

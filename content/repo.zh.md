@@ -1,326 +1,290 @@
 ---
 title: "pig repo"
-description: "使用 pig repo 子命令管理软件仓库"
+description: "添加提供 PostgreSQL 与扩展的软件仓库，或为无法联网的主机制作离线仓库"
 weight: 110
 icon: fas fa-warehouse
 categories: [参考]
 tags: [repo]
 ---
 
-`pig repo` 管理 Linux 软件仓库：添加或移除 APT/YUM/DNF 软件源，更新索引，并制作或解压离线包。`repo create` 还支持在 macOS 上通过 SOW 创建仓库。
+PIG 要装东西，主机上得先有对的软件仓库：PGDG 提供 PostgreSQL 和常用扩展，Pigsty 仓库提供 PGDG 没有打包的
+几百个扩展，操作系统仓库提供它们的依赖。手写这些仓库定义，需要为每个操作系统版本、架构和地区挑对 URL。
 
-| 命令            | 描述              | 备注                |
-|:--------------|:----------------|:------------------|
-| `repo list`   | 打印可用仓库与模块列表     |                   |
-| `repo info`   | 获取仓库详细信息        |                   |
-| `repo status` | 显示当前仓库状态        |                   |
-| `repo add`    | 添加新仓库           | 需要 sudo 或 root 权限 |
-| `repo set`    | 清空、覆盖并更新仓库      | 需要 sudo 或 root 权限 |
-| `repo rm`     | 移除仓库            | 需要 sudo 或 root 权限 |
-| `repo update` | 更新仓库缓存          | 需要 sudo 或 root 权限 |
-| `repo create` | 创建本地 YUM/APT 仓库 | Linux：sudo/root；macOS：当前用户 |
-| `repo cache`  | 从本地仓库创建离线包      | 需要 sudo 或 root 权限 |
-| `repo boot`   | 从离线包引导仓库        | 需要 sudo 或 root 权限 |
-| `repo reload` | 刷新仓库目录          |                   |
-{.full-width .wide .expand}
+`pig repo` 根据内置目录替你写好这些定义，并按模块分组管理。它还能制作离线仓库：在能联网的主机上下载软件包、
+打包，再到无法联网的主机上解包使用。
 
-## 快速入门 {#quick-start}
+## 快速上手 {#quick-start}
 
-为已配置系统软件源的主机添加 PostgreSQL 仓库，并更新索引：
+主机自带的系统仓库可用时，添加 PGDG 与 Pigsty 仓库并刷新元数据：
 
 ```bash
-pig repo add pgsql -u
+pig repo add pgsql -u            # 添加 PGDG + Pigsty 仓库并刷新
+pig repo add pgsql -m -u         # 同上，使用中国镜像
+pig repo status                  # 查看本机当前的仓库配置
 ```
 
-在中国网络环境中，加上 `-m` 选择中国区域镜像：
+想让 PIG 接管全部仓库定义，例如新装的主机或镜像源已经坏掉的主机，就直接替换：
 
 ```bash
-pig repo add pgsql -m -u
+pig repo set                     # 备份全部定义，写入 node + infra + pgsql，再刷新
 ```
 
-需要由 PIG 替换整套软件源时，使用 `set`。该命令先备份现有定义，再添加 `node`、`infra`、`pgsql` 并更新索引：
-
-```bash
-pig repo set
-```
-
-使用 `pig repo info pgsql` 查看仓库定义，使用 `pig repo status` 查看主机当前配置。
+修改仓库需要 root 权限，非 root 用户下 PIG 会自动使用 `sudo`。不指定 `--region` 或 `-m` 时，PIG 会探测网络自动选择地区。
 
 ## 模块 {#modules}
 
-在 pig 中，APT/YUM 仓库被组织为 **模块** —— 服务于特定目的的一组仓库。
+模块是一组服务于同一目的的仓库。增删的单位是模块，而不是单个仓库。
 
-|    模块     | 说明                      | 仓库列表                                              |
-|:---------:|:------------------------|:--------------------------------------------------|
-|   `all`   | 安装 PG 所需的全部核心模块         | `node` + `infra` + `pgsql`                        |
-|  `pgsql`  | PGDG + Pigsty PG 扩展     | `pigsty-pgsql` + `pgdg`                           |
-| `pigsty`  | Pigsty Infra + PGSQL 仓库 | pigsty-infra, pigsty-pgsql                        |
-|  `pgdg`   | PGDG 官方仓库               | EL：pgdg-common、pgdg15-19（`pgdg19` 仅 EL9/10）；APT：pgdg |
-|  `node`   | Linux 系统仓库              | base, updates, extras, epel, baseos, appstream... |
-|  `infra`  | 基础设施组件仓库 | pigsty-infra |
-| `nginx` | Nginx 仓库 | nginx |
-| `docker`  | Docker 仓库               | docker-ce                                         |
-|  `beta`   | PostgreSQL 20 Beta/测试仓库 | EL9/10：pgdg20-beta；Debian 12/13 与 Ubuntu 22/24/26：pgdg-beta |
-|  `extra`  | PGDG Non-Free 与三方扩展     | pgdg-extras, timescaledb, citus                   |
-| `groonga` | PGroonga 仓库             | groonga                                           |
-| `percona` | Percona PG + PG_TDE     | percona                                           |
-|  `llvm`   | LLVM 工具链仓库              | llvm                                              |
-|  `kube`   | Kubernetes 仓库           | kubernetes                                        |
-| `grafana` | Grafana 仓库              | grafana                                           |
-| `haproxy` | HAProxy 仓库              | haproxyd, haproxyu                                |
-|  `redis`  | Redis 仓库                | redis                                             |
-|  `mongo`  | MongoDB 仓库              | mongo                                             |
-|  `mysql`  | MySQL 仓库                | mysql                                             |
-|  `click`  | ClickHouse 仓库           | clickhouse                                        |
-| `gitlab`  | GitLab 仓库               | gitlab-ce, gitlab-ee                              |
+| 模块 | 包含 | 适用场景 |
+|:---|:---|:---|
+| `pgsql` | PGDG 与 Pigsty PGSQL | 系统仓库可用，需要 PostgreSQL 和扩展 |
+| `node` | 操作系统仓库：EL 的 BaseOS、AppStream、EPEL 等；Debian/Ubuntu 的 main、updates、security | 让 PIG 一并管理系统仓库 |
+| `infra` | Pigsty Infra：监控与基础设施工具、PIG 本身、部分 PostgreSQL 分支内核 | 运行 Pigsty 或需要这些工具 |
+| `all` | `node` + `infra` + `pgsql` | `repo add`、`repo set` 不带模块时的默认值 |
+| `pgdg` | 仅 PGDG | 不需要 Pigsty 扩展仓库 |
+| `pigsty` | 仅 Pigsty Infra 与 PGSQL | 不需要 PGDG |
 {.full-width .wide .expand}
 
-模块中的仓库会按当前操作系统与架构筛选（例如 `el8` 的 `pgdg`、`pgsql` 与 `all` 均不包含 `pgdg19`，`el8`/`d11` 上因上游不提供 PG 20 测试源，`beta` 模块为空）。用 `pig repo list` 查看本机可用项。模块在当前系统为空时（例如 `el8` 或 `d11` 上的 `beta`），单独添加不会写出空文件，也不影响替换失败后的回滚；但若仅使用空模块执行整套替换（如在 `el8` 上执行 `pig repo set beta`），命令会在备份移除既有仓库前直接拒绝。EL 上的 `pgdg*-nonfree` 仓库均启用 `skip_if_unavailable=1`。
+可选模块用于添加第三方仓库：`extra`（PGDG non-free、TimescaleDB、Citus）、`beta`（PostgreSQL 20 Beta 软件包）、
+`percona`（带 pg_tde 的 Percona PostgreSQL）、`groonga`（PGroonga）、`llvm`、`nginx`、`docker`、`grafana`、`haproxy`、
+`redis`、`mongo`、`mysql`、`click`（ClickHouse）、`kube`、`gitlab`。
 
-已有可用的系统软件源时，添加 `pgsql` 即可获取 PGDG 与 Pigsty 扩展包。`infra` 提供基础设施工具和部分 PostgreSQL 分支内核包。`all` 是 `node`、`infra`、`pgsql` 的组合；不带参数的 `repo add` 和 `repo set` 默认选择 `all`。
+并非每个仓库在所有平台上都存在，例如 PGDG 没有为 EL 8 发布 PostgreSQL 19 软件包。PIG 只保留适用于本机操作系统版本和架构的仓库，
+用 `pig repo list` 查看本机的结果。
 
-`repo add`、`repo set`、`repo info` 支持逗号分隔的名称，并忽略名称两侧的空白。
-空参数、纯空白或 `node,` 中的空项会使整次请求在操作仓库前失败；显式空参数不等于省略参数。
-`repo add` 和 `repo set` 的模块名只能包含英文字母、数字、下划线与连字符。`../escape` 这样的
-不安全名称会在安装密钥或修改仓库前使整次请求失败。名称格式正确但模块不存在时，保留原有行为：
-`repo add` 添加有效模块，并为未知模块返回失败；`repo set` 和 `repo add --remove` 整次拒绝。
+## 追加还是替换 {#trust-and-configuration-ownership}
 
-## 仓库定义 {#repository-definitions}
+修改仓库有两种方式，选哪种决定了之后由谁管理这些文件。
 
-Pigsty 中可用仓库的完整定义位于 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml)。
+- `repo add` 写入所选模块的文件，其他仓库定义一律不动。适合给别人管理的主机补上 PostgreSQL 仓库。
+- `repo set` 把现有定义全部移到备份目录，写入所选模块，再刷新元数据；中途失败时 PIG 会恢复备份。
+  适合让 PIG 全权管理主机的仓库配置。`repo add -r` 效果相同，只是不刷新元数据。
 
-创建 `~/.pig/repo.yml` 可覆盖内置目录。文件格式见上面的源码链接。`repo reload` 会更新此文件，因此应在更新前保存自己的修改。
+| 平台 | 模块文件 | 备份目录 |
+|:---|:---|:---|
+| EL | `/etc/yum.repos.d/<module>.repo` | `/etc/yum.repos.d/backup/` |
+| Debian / Ubuntu | `/etc/apt/sources.list.d/<module>.list` | `/etc/apt/sources.list.d/backup/` |
+{.full-width}
 
-`--region` 选择 `baseurl` 中的区域 URL；不存在对应区域时使用 `default`。`-m` 选择 `china`，包含 Pigsty 中国镜像及目录中配置的其他镜像。
+如果这些文件由 Ansible 等工具管理，请在那个工具里修改定义，否则它下次运行时会覆盖 PIG 写入的内容。
 
-### 信任策略与配置归属 {#trust-and-configuration-ownership}
+在 Debian 和 Ubuntu 上，同一 URI 和 suite 的所有源必须使用相同的信任选项（`trusted`、`signed-by`），否则 APT
+会拒绝整个源列表。因此 `repo add` 会沿用已有的策略，比如 `pig sty boot` 开启的签名校验。已有定义彼此冲突时，
+PIG 在写入任何文件之前停止；请先理顺这些定义，或者用 `repo set` 整体替换。
 
-`repo add` 写入所选模块的配置文件，并保留其他文件。`repo set` 或 `repo add --remove` 会先备份现有定义再替换。若仓库配置由 Ansible 等工具管理，请在对应配置中维护这些定义，避免下一次运行覆盖手工修改。
+## 查看仓库 {#inspect-repositories}
 
-Debian/Ubuntu 上，同一 APT URI 与 suite 的定义必须采用一致的信任选项，包括 `trusted` 和 `signed-by`。
-普通追加操作继承已有源的策略，避免在 `sty boot` 之后重新引入宽松默认值；保留其他 `.list` 与 `.sources` 文件。
-显式策略冲突或已有定义互相矛盾时，在修改仓库文件前失败。应先协调这些定义，或明确使用 `repo set` 替换。
-Deb822 `.sources` 文件中的内嵌公钥不能复制到 PIG 的单行 `.list` 格式；可保留原文件，或在替换时指定公钥文件路径。
+### repo list {#repo-list}
 
-### Pigsty 公钥 {#repo-key}
-
-添加包含 `pigsty-infra` 或 `pigsty-pgsql` 的模块时，PIG 会复用已有公钥文件，或从程序内嵌资源安装公钥，权限为 `0644`：
-
-| 平台 | 公钥路径 |
-|:---|:---|
-| EL | `/etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty` |
-| Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
-
-此步骤可以离线完成。只添加 `pgdg`、`node` 等其他仓库时，不会准备 Pigsty 公钥。
-
-**内置仓库默认不强制校验软件包签名**：EL 使用 `gpgcheck=0`，Debian/Ubuntu 使用 `trusted=yes`。普通 `repo add/set` 保留定义中的校验设置；[`pig sty boot`](/zh/sty/#sty-boot) 在公钥准备成功时启用 Pigsty 签名校验。需要强制校验时，在仓库元数据中配置可信密钥并启用校验。
-
-默认公钥安装失败时，命令会告警并继续。所选 Pigsty 仓库使用 `trusted=yes`，或 `gpgcheck=0` 与 `repo_gpgcheck=0`，并保留默认密钥引用。告警也会写入结构化结果的 `data.warnings`。APT 此时可能沿用旧索引，请检查缓存更新输出。
-
-显式指定密钥时，准备失败会中止仓库配置：
-
-- Debian/Ubuntu 的 `signed-by` 使用已有普通密钥文件的绝对路径，多个路径用逗号分隔。
-- EL 的 `gpgkey` 使用路径或不含变量的 URL，PIG 会调用 `rpm --import` 导入。
-- 显式引用默认 Pigsty 路径时，PIG 可从内嵌资源安装该文件。
-
-默认自动安装仅准备公钥文件和仓库引用。显式 EL `gpgkey` 才会额外导入 RPM 数据库。实现依据见 [设计记录](/zh/design/automatic-pigsty-repo-key/)。
-
-EL 仓库保留 DNF 的模块过滤规则。只有声明 `module_hotfixes=1` 的定义会绕过模块流过滤：Pigsty、PGDG，以及 `nginx`、`percona`、`mysql`、`redis`（AppStream 同样以模块形式提供这些软件）；生成 EL7 配置时会移除该键。
-
-`node` 模块中的 `appstream` 定义带有 `excludepkgs=postgresql* libpq*`，因此发行版自带的 PostgreSQL 与 libpq 软件包会被隐藏，请改用 PGDG 或 Pigsty 仓库。
-
-## repo list {#repo-list}
-
-`pig repo list` 将列出当前系统可用的所有仓库模块。
+列出本机操作系统和架构上可用的模块与仓库。
 
 ```bash
-pig repo list                # 列出当前系统可用仓库
-pig repo list all            # 列出所有仓库（不过滤）
+pig repo list                    # 按本机过滤
+pig repo list all                # 完整目录，不过滤
 ```
 
-## repo info {#repo-info}
+### repo info {#repo-info}
 
-显示特定仓库或模块的详细信息，包括 URL、元数据和区域镜像，以及 `.repo` / `.list` 仓库文件内容。
+显示模块或仓库的定义：各地区的 URL、元数据，以及 PIG 将写入的 `.repo` 或 `.list` 文件内容。
 
 ```bash
-pig repo info pgdg               # 显示 pgdg 模块的信息
-pig repo info pigsty pgdg        # 显示多个模块的信息
-pig repo info all                # 显示所有模块的信息
+pig repo info pgsql
+pig repo info pgdg pigsty
 ```
 
-## repo status {#repo-status}
+### repo status {#repo-status}
 
-显示系统上的当前仓库配置。
+显示主机上当前配置的仓库文件。
 
 ```bash
 pig repo status
 ```
 
-## repo add {#repo-add}
+## 修改仓库 {#change-repositories}
 
-添加仓库配置文件到系统。需要 root/sudo 权限。
+### repo add {#repo-add}
+
+添加模块，保留其他定义。不指定模块时添加 `all`。
 
 ```bash
-pig repo add pgdg                # 添加 PGDG 仓库
-pig repo add pgdg pigsty         # 添加多个仓库
-pig repo add all                 # 添加所有必要仓库 (pgdg + pigsty + node)
-pig repo add pigsty -u           # 添加并更新缓存
-pig repo add all -r              # 添加前移除现有仓库
-pig repo add all -ru             # 移除、添加并更新（完全重置）
-pig repo add pgdg --region=china # 使用中国镜像
-pig repo add pgsql -m            # 明确选择中国区域镜像
+pig repo add pgsql -u            # 添加一个模块并刷新元数据
+pig repo add pgdg pigsty         # 多个模块（也可用逗号分隔）
+pig repo add all extra -u        # 核心模块，再加第三方扩展仓库
+pig repo add all -ru             # 先备份移走全部定义，再添加并刷新
+pig repo add pgsql --region europe
 ```
 
 | 参数 | 说明 |
 |:---|:---|
-| `-r, --remove` | 添加新仓库前移除现有仓库 |
-| `-u, --update` | 添加仓库后运行包缓存更新 |
-| `-m, --mirror` | 明确选择内置的 `china` 仓库定义 |
-| `--region <region>` | 使用区域镜像仓库（`default` / `china` / `europe`） |
+| `-u, --update` | 添加后刷新软件包元数据 |
+| `-r, --remove` | 先备份并移除全部现有定义 |
+| `-m, --mirror` | 使用中国镜像，等同 `--region china` |
+| `--region` | `default`、`china` 或 `europe`；省略时根据网络探测 |
 {.full-width}
 
-|   平台   | 模块位置                                    |
-|:------:|:----------------------------------------|
-|   EL   | `/etc/yum.repos.d/<module>.repo`        |
-| Debian | `/etc/apt/sources.list.d/<module>.list` |
+### repo set {#repo-set}
+
+备份全部现有定义，写入所选模块，然后刷新元数据，等同 `repo add -ru`。别名：`overwrite`。
+
+```bash
+pig repo set                     # node + infra + pgsql
+pig repo set node,pgsql          # 只要系统仓库、PGDG 和 Pigsty 扩展仓库
+pig repo set all docker -m       # 加上 Docker，使用中国镜像
+```
+
+`repo set` 与 `repo add` 一样支持 `--region` 和 `-m`。在 Debian 和 Ubuntu 上，备份也包括 `/etc/apt/sources.list`。
+
+### repo rm {#repo-rm}
+
+移除仓库定义。
+
+```bash
+pig repo rm                      # 把全部定义移到备份目录
+pig repo rm pgdg                 # 删除 pgdg 模块的文件
+pig repo rm node pigsty -u       # 删除两个模块并刷新元数据
+```
+
+不带参数时，`repo rm` 把所有仓库文件移到备份目录，与 `repo set` 的备份相同。带模块名时，只删除这些模块的文件；
+`all` 指的是 `node`、`infra`、`pgsql` 三个模块的文件，而不是主机上的全部文件。删除一个本来就没配置的模块也算成功。
+
+### repo update {#repo-update}
+
+刷新软件包元数据：EL 上执行 `dnf makecache`（EL 7 为 `yum makecache`），Debian 和 Ubuntu 上执行 `apt-get update`。
+
+```bash
+pig repo update
+```
+
+## 仓库定义 {#repository-definitions}
+
+PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml)。
+其中每个仓库都写明了支持的操作系统版本、架构，以及各地区的 URL。`--region` 选择对应地区的 URL，
+某个仓库没有该地区的 URL 时退回 `default`。
+
+要修改仓库定义，把自己的目录放到 `~/.pig/repo.yml`，格式参照上面的文件。该文件存在时，PIG 用它代替内置目录。
+
+在 EL 上，有两项设置会影响你装到哪些包：
+
+- PGDG、Pigsty 以及 `nginx`、`percona`、`mysql`、`redis` 仓库设置了 `module_hotfixes=1`，AppStream 中的 DNF 模块流不会屏蔽它们的包。
+- `node` 模块中的 `appstream` 仓库排除了 `postgresql*` 和 `libpq*`，发行版自带的 PostgreSQL 不会与 PGDG 的包冲突。
+
+### repo reload {#repo-reload}
+
+从 repo.pigsty.io 下载最新的仓库目录（失败时改用 repo.pigsty.cc），保存到 `~/.pig/repo.yml`。
+
+```bash
+pig repo reload
+```
+
+该命令会覆盖 `~/.pig/repo.yml`。有本地修改的话先备份；删除该文件即可回到当前 PIG 版本内置的目录。
+
+## 签名密钥 {#repo-key}
+
+内置仓库定义默认不强制校验软件包签名：EL 定义使用 `gpgcheck=0`，Debian/Ubuntu 定义使用 `trusted=yes`。
+`repo add` 和 `repo set` 保持这一设置，所以主机在配好密钥之前也能安装软件包。
+
+PIG 会预先准备好 Pigsty 公钥。所选模块包含 Pigsty 仓库时，PIG 从程序内嵌的副本安装公钥（已有文件则直接复用），不需要联网：
+
+| 平台 | 公钥文件 |
+|:---|:---|
+| EL | `/etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty` |
+| Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
 {.full-width}
 
-## repo set {#repo-set}
+要强制校验签名：
 
-先备份并移除现有仓库定义，再写入所选模块，最后刷新软件包元数据。
-这等同于 `repo add --remove --update`（别名 `pig repo overwrite`）。省略模块时，PIG 使用 `all`。
+- [`pig sty boot`](/zh/sty/#sty-boot) 会在公钥就位后为 Pigsty 仓库开启签名校验：EL 上设
+  `gpgcheck=1`，Debian/Ubuntu 上去掉 `trusted=yes`。目前只有它会这样做，`repo add` 和
+  `repo set` 本身从不开启校验。
+- 在 EL 上，也可以在 `~/.pig/repo.yml` 的仓库定义里同时写 `gpgcheck: 1` 和 `gpgkey`，你写的值
+  会覆盖默认值。在 Debian/Ubuntu 上，PIG 写出的定义总会带上 `trusted=yes`，只加 `signed-by`
+  并不能强制校验。
+
+定义中显式引用了公钥时，该公钥必须准备成功，否则命令直接停止，不改动任何仓库。
+
+默认公钥安装失败时，PIG 打印警告，并在关闭 Pigsty 仓库签名校验的情况下继续。完整规则见[设计记录](/zh/design/automatic-pigsty-repo-key/)。
+
+## 离线仓库 {#offline-repository}
+
+对于无法联网的主机，先在一台操作系统版本和架构都相同、可以联网的主机上制作仓库，再打成一个包带过去：
 
 ```bash
-pig repo set                     # 替换为默认仓库
-pig repo set pgdg pigsty         # 替换为特定仓库并更新
-pig repo set all --region=china  # 使用中国镜像
-pig repo set -m                  # 明确选择中国区域镜像
+# 在联网的构建主机上
+pig repo add pgsql -u
+pig ext import pg18 pgsql-common postgis vector   # 下载包及依赖到 /www/pigsty
+pig repo create                                   # 建索引并标记完整
+pig repo cache                                    # 打包为 /var/tmp/pkg.tgz
 ```
 
-`repo set` 支持与 `repo add` 相同的 `--region` 与 `-m|--mirror` 区域选项。
-
-## repo rm {#repo-rm}
-
-真正不带参数时，将全部软件源定义移到既有备份目录。显式模块参数只删除对应模块文件；
-`all` 只展开为 `node`、`pgsql`、`infra`，不代表所有文件。空字符串、纯空白、逗号空项与
-不安全名称会在任何仓库或缓存操作前失败，混合列表也不例外。`-u` 在成功全量备份或模块删除后
-更新缓存。原有备份与恢复契约保持不变。
-目标模块文件已不存在时仍返回成功；摘要报告已确保不存在的模块数，不宣称每次请求都删除了
-既有文件。仍支持仓库目录内的自定义模块名称。
-全量备份没有找到仓库文件时，摘要明确报告没有文件需要备份。
-结构化结果的 `requested_modules` 保留原始参数，包括 `all` 和逗号分隔的参数；
-`removed_repos` 列出展开后的模块及各项执行结果。
+把 `/var/tmp/pkg.tgz` 复制到目标主机，然后：
 
 ```bash
-pig repo rm                      # 移除所有仓库
-pig repo rm pgdg                 # 移除特定仓库
-pig repo rm pgdg pigsty -u       # 移除并更新缓存
+pig repo rm                      # 可选：移走主机访问不到的在线仓库定义
+pig repo boot                    # 解包到 /www/pigsty，并添加为本地仓库
+pig repo update
+pig install pg18 postgis vector
 ```
 
-|   平台   | 备份位置                              |
-|:------:|:----------------------------------|
-|   EL   | `/etc/yum.repos.d/backup/`        |
-| Debian | `/etc/apt/sources.list.d/backup/` |
-{.full-width}
+如果要离线安装的是 Pigsty 本身，[`pig sty boot`](/zh/sty/#sty-boot) 会替你完成目标主机上的这些步骤。
 
-## repo update {#repo-update}
+### repo create {#repo-create}
 
-更新包管理器缓存以反映仓库更改。
+把一个装满软件包的目录建成本地仓库。默认目录在 Linux 上是 `/www/pigsty`，在 macOS 上是当前目录。
 
 ```bash
-pig repo update                  # 更新包缓存
+pig repo create                  # /www/pigsty
+pig repo create /srv/repo        # 其他目录
 ```
 
-|   平台   | 等效命令            |
-|:------:|:----------------|
-|   EL   | `dnf makecache`（EL7：`yum makecache`） |
-| Debian | `apt-get update`    |
-{.full-width}
+`PATH` 中有 [`sow`](https://sow.pgsty.com/zh/docs/reference/cli/create/) 时，PIG 使用它；否则在 EL 上使用 `createrepo_c`，
+在 Debian 和 Ubuntu 上使用 `dpkg-dev` 提供的 `dpkg-scanpackages`。macOS 上必须安装 `sow`。
 
-## repo create {#repo-create}
+建索引之前，PIG 会删掉 Pigsty 用不到的包：i386 的 DEB 包和 Patroni 3.0.4。最后写入 `repo_complete`，
+其中列出剩余的软件包及其校验和。`repo cache` 和 `repo boot` 只在这个文件存在时才认为仓库是完整的，
+但不会核对其中的校验和；分发离线包之前，可以用这份清单检查软件包。
 
-为离线安装创建本地包仓库。
+### repo cache {#repo-cache}
 
-```bash
-pig repo create                  # Linux：/www/pigsty；macOS：当前目录
-pig repo create /srv/repo        # 在自定义位置创建
-```
-
-当前实现会优先使用 `PATH` 中的 [`sow`](https://sow.pgsty.com/zh/docs/reference/cli/create/)。在 Linux 上选择 SOW 后，会对每个目标目录以 sudo 执行等价命令：
+把 `/www` 下的仓库打成离线包。
 
 ```bash
-sow create --pigsty --timeout 10m -- /absolute/repository/path
-```
-
-在 macOS 上，先安装 SOW。执行时不使用 `sudo`，默认目标为当前目录。
-
-在 Linux 上，未安装 SOW 时，PIG 在 EL 上使用 `createrepo_c`，在 Debian/Ubuntu 上使用 `dpkg-dev` 提供的 `dpkg-scanpackages`。
-SOW 执行失败时，PIG 直接返回错误。`10m` 限制等待 SOW 目录锁的时间。
-
-SOW 的 `--pigsty` 模式会：
-
-1. 只扫描顶层普通 `.rpm` 与 `.deb` 文件，不递归，也不跟随符号链接。
-2. 删除 `i386` 架构的 DEB 包，以及包名为 `patroni`、上游版本为 `3.0.4` 的 RPM/DEB 包。
-3. 生成 RPM/DEB 元数据，最后写入 `repo_complete`；标记文件按包文件名排序，记录剩余顶层软件包的 SHA-256。
-
-`annobin-docs` 等文档包会保留，除非命中其他清理规则；不会仅因文件名包含 `docs` 而删除软件包。
-
-SOW 保留非软件包文件和目录；软件包无法解析或同一软件包坐标冲突时停止。旧后端在 `repo_complete` 中记录 MD5，清理规则也与 SOW 不同。PIG 检查该文件是否存在，不校验其中的哈希；分发离线包前可用该清单检查文件完整性。
-
-## repo cache {#repo-cache}
-
-创建仓库内容的压缩 tarball 用于离线分发。
-
-```bash
-pig repo cache                   # 默认：/www 到 /var/tmp/pkg.tgz
-pig repo cache -d /srv           # 自定义源目录
-pig repo cache pigsty docker     # 包含多个顶层仓库
+pig repo cache                   # 打包为 /var/tmp/pkg.tgz
+pig repo cache pigsty docker     # pigsty 加上 /www 下的另一个仓库
+pig repo cache -d /srv -p /tmp/pkg.tgz
 ```
 
 | 参数 | 说明 |
 |:---|:---|
-| `-d, --dir` | 源目录（默认 `/www/`） |
-| `-p, --path` | 输出路径（默认 `/var/tmp/pkg.tgz`） |
+| `-d, --dir` | 存放仓库的目录（默认 `/www/`） |
+| `-p, --path` | 输出的离线包（默认 `/var/tmp/pkg.tgz`） |
 {.full-width}
 
-离线包必须包含 `pigsty`，且 `pigsty/repo_complete` 必须是普通文件。请求中不存在的仓库会被
-跳过，并与实际打包的仓库分别报告。原生 boot 解包器只接受目录和普通文件，因此 cache
-拒绝符号链接。cache 失败时不会覆盖已有的输出包。
+离线包必须包含带 `repo_complete` 文件的 `pigsty` 仓库，所以列出仓库时要把 `pigsty` 写上。
+指定了但不存在的仓库会被跳过并在结果中报告。不接受符号链接。打包失败时，输出路径上已有的离线包保持不变。
 
-## repo boot {#repo-boot}
+### repo boot {#repo-boot}
 
-不指定 `--path` 时，先查找 `/var/tmp/pkg.tgz`，仅在不存在时回退到 `/tmp/pkg.tgz`。
-显式路径（包括显式传入默认路径）不回退。`repo cache` 默认写入新路径，不采用读取时的旧路径回退。
-
-自动选择的离线包必须是非符号链接的普通文件，由 root 或调用者的 `SUDO_UID` 拥有，且不能允许组或其他用户写入。
-不可信的自动来源会在创建目标目录前被拒绝；显式 `--path` 选择不采用这项所有权检查。
-
-从离线包解压并设置本地仓库。
+解开离线包，并把它注册为本地仓库。
 
 ```bash
-pig repo boot                    # 默认：/var/tmp/pkg.tgz 到 /www
-pig repo boot -p /mnt/pkg.tgz   # 自定义包路径
-pig repo boot -d /srv           # 自定义目标目录
+pig repo boot                    # 把 /var/tmp/pkg.tgz 解到 /www
+pig repo boot -p /mnt/pkg.tgz    # 其他离线包
+pig repo boot -d /srv            # 其他目标目录
 ```
 
 | 参数 | 说明 |
 |:---|:---|
-| `-p, --path` | 包路径（默认 `/var/tmp/pkg.tgz`） |
+| `-p, --path` | 要读取的离线包（默认 `/var/tmp/pkg.tgz`，不存在时找 `/tmp/pkg.tgz`） |
 | `-d, --dir` | 目标目录（默认 `/www/`） |
 {.full-width}
 
-命令先解压到临时目录，检查目标路径，再移动仓库。附加仓库先移动，`pigsty` 最后移动。
+PIG 先解到临时目录，再把仓库移到位，然后写入指向 `/www/pigsty` 的本地仓库定义：EL 上是 `/etc/yum.repos.d/local.repo`，
+Debian 和 Ubuntu 上是 `/etc/apt/sources.list.d/local.list`。之后请执行 `pig repo update`。
 
-- 目标已有完整的 `pigsty/repo_complete` 时，直接复用该仓库。命令不会读取离线包，也不会导入包中的附加仓库；结构化结果显示 `reused: true`。
-- 目标路径冲突时停止。若上一次运行中断，先检查并移走已移动的冲突目录，再重试。
-- 离线包必须包含普通文件 `pigsty/repo_complete`。PIG 检查该文件是否存在，不校验其内容。
+- `/www/pigsty` 已经是完整仓库时，PIG 直接沿用它，不解包。要替换就先把旧目录移走。
+- 目标路径已存在时，PIG 停止。上次运行中断的话，把残留目录移走后重试。
+- 从默认路径自动找到的离线包必须属于 root（或在 `sudo` 下属于你本人），且其他用户不可写，否则 PIG 拒绝使用。用 `-p` 显式指定的文件不做这项检查。
 
-## repo reload {#repo-reload}
+## 设计记录 {#design-records}
 
-从 Pigsty 仓库站点下载最新仓库目录。
-
-```bash
-pig repo reload                  # 刷新仓库目录
-```
-
-更新后的文件会放置于 `~/.pig/repo.yml` 中。
+- [自动安装 Pigsty 仓库公钥](/zh/design/automatic-pigsty-repo-key/)

@@ -1,262 +1,275 @@
 ---
 title: "pig pitr"
-description: "Restore PostgreSQL to a selected recovery target with pgBackRest"
+description: "Roll a PostgreSQL instance back to a point in time from pgBackRest backups, including the service stop and restart"
 weight: 185
 icon: fas fa-clock-rotate-left
 categories: [Reference]
 tags: [pitr, pgbackrest]
 ---
 
-Use `pig pitr` to restore a local PostgreSQL instance from pgBackRest backups.
-For a managed restore, PIG stops services as needed and restores the data.
-By default, it then starts PostgreSQL and leaves Patroni stopped for you to verify the recovered database.
+Someone ran a `DELETE` without a `WHERE`, or a bad migration shipped at 09:30. With a pgBackRest
+backup and continuous WAL archiving, PostgreSQL can be rebuilt as it was at any moment those
+cover. Doing it by hand takes several steps in a fixed order: stop Patroni so it does not restart
+the instance or fail it over, stop PostgreSQL, run `pgbackrest restore` with the right recovery
+settings, start PostgreSQL, and check the data before making it writable again.
 
-Recovery replaces data in the target directory. Start with `--plan` to check the directory,
-backup source, recovery target, and service actions.
+`pig pitr` runs that sequence as one command. It checks the backups and the target first, shows
+the plan, and asks for confirmation. After the restore it starts PostgreSQL and prints the
+commands to verify the data, promote the instance, and bring Patroni back. Patroni stays stopped
+until you decide the recovered data is right.
 
 ## Before recovery {#before-recovery}
 
-You need an installed pgBackRest, a readable configuration file, a usable backup,
-and the archived WAL needed to reach the target. The default config path is
-`/etc/pgbackrest/pgbackrest.conf`. Select another file with `-c` and a stanza with `-s`.
+You need:
 
-Run the commands on the host that contains the target data directory. PIG runs PostgreSQL and
-pgBackRest operations as `--dbsu`, then `$PIG_DBSU`, then `postgres`.
-Service operations require root privileges, directly or through sudo.
+- pgBackRest installed and configured, with a healthy stanza and at least one backup.
+  `pig pb info` lists the backups and the archived WAL range; the target must fall inside it.
+- Root, or an account with `sudo`, on the host that holds the data directory. PIG stops and starts
+  services, and runs PostgreSQL and pgBackRest as the [database OS user](/cmd/#run-as-dbsu).
 
-| Task | `pig pitr` | `pig pb restore` |
+Pick the command that matches how much you want PIG to do:
+
+| Step | `pig pitr` | `pig pb restore` |
 |:---|:---|:---|
-| Stop Patroni for a managed restore | Automatic if active | Operator stops it |
-| Stop PostgreSQL | Checks and stops it | Requires it to be stopped |
-| Restore backup files | pgBackRest | pgBackRest |
-| Start PostgreSQL | Automatic unless `--no-restart` | Operator starts it |
-| Return the instance to Patroni | Operator verifies and resumes management | Operator handles it |
+| Stop Patroni on the target directory | Automatic if it is active | Refuses while Patroni is active there |
+| Stop PostgreSQL | Stops it, with retries | Must already be stopped |
+| Restore files with pgBackRest | Yes | Yes |
+| Start PostgreSQL | Automatic unless `--no-restart` | You start it |
+| Verify, promote, resume Patroni | You, with printed commands | You |
 {.full-width}
 
-Use [`pig pb restore`](/pb/#pb-restore) when you want to manage service shutdown and startup yourself.
+Use [`pig pb restore`](/pb/#pb-restore) when a script or runbook already controls the services.
+
+> [!WARNING]
+> Recovery overwrites the target data directory, and every change made after the recovery target
+> is lost on that instance. `pig pitr` stops only the local Patroni service. In a cluster, the
+> other members keep running and may elect a new leader while this instance is offline, so decide
+> how the recovered instance will rejoin the cluster and where applications will connect before
+> you start. To inspect old data without touching the running instance, use a
+> [side restore](#managed-directory-and-side-restore).
 
 ## Quick start {#quick-start}
 
-This example restores an existing managed data directory to a chosen time.
-Replace the timestamp with your recovery target:
+Restore the managed data directory to a point in time. Replace the timestamp with your target:
 
 ```bash
-# Inspect available backups
-pig pb info
-
-# Check the recovery plan
-pig pitr -t "2025-01-15 09:30:00+08" --plan -- --delta
-
-# Restore the data and start PostgreSQL
-pig pitr -t "2025-01-15 09:30:00+08" -- --delta
-
-# Connect to the recovered instance; use its actual data directory
-pig pg psql -D /pg/data
+pig pb info                                             # backups and WAL range
+pig pitr -t "2025-01-15 09:30:00+08" --plan -- --delta  # review the plan
+pig pitr -t "2025-01-15 09:30:00+08" -- --delta         # restore, then start
+pig pg psql -D /pg/data                                 # inspect the recovered data
 ```
 
-`--delta` lets pgBackRest restore over an existing directory by comparing file checksums.
-PIG asks for `y` or `yes` before recovery. Use `--yes` for execution without a prompt.
+`--delta` tells pgBackRest to keep files in the existing directory whose checksums already match
+the backup, which is much faster than restoring into an empty directory. PIG asks you to type `y`
+or `yes` before it changes anything; `--yes` skips the prompt.
 
-For a time, name, LSN, transaction ID, or immediate target, PostgreSQL normally pauses when it
-reaches the target. Inspect the data before promotion. See [post-recovery actions](#post-recovery-actions).
+With a time, name, LSN, transaction ID, or `--immediate` target, PostgreSQL pauses when it reaches
+the target and accepts read-only connections. Check the data, then promote it as described in
+[post-recovery actions](#post-recovery-actions).
 
 ## Parameters {#parameters}
 
 ### Recovery target {#recovery-target}
 
-Choose exactly one target. Without a target, PIG returns an error and shows help in text mode.
+Choose exactly one. Without a target, the command prints help and exits.
 
-| Option | Short | Description |
+| Option | Short | Recover to |
 |:---|:---|:---|
-| `--default` | `-d` | Recover to the end of available WAL |
-| `--immediate` | `-I` | Recover to the backup consistency point |
-| `--time` | `-t` | Recover to a timestamp |
-| `--name` | | Recover to a named restore point |
-| `--lsn` | | Recover to an LSN, such as `0/7C82CB8` |
-| `--xid` | | Recover to a positive transaction ID |
+| `--default` | `-d` | The end of the archived WAL: the latest state the backups can reach |
+| `--immediate` | `-I` | The point where the chosen backup becomes consistent |
+| `--time` | `-t` | A timestamp; see [time format](#time-format) |
+| `--name` | | A restore point created with `pg_create_restore_point()` |
+| `--lsn` | | A WAL position, such as `0/7C82CB8` |
+| `--xid` | | A transaction ID |
 {.full-width}
-
-`--set` selects a backup; it does not select a recovery target.
 
 ### Backup and target options {#backup-and-target-options}
 
 | Option | Short | Description |
 |:---|:---|:---|
-| `--set` | `-b` | Backup label from `pig pb info` |
-| `--target-action` | | Action at the target: `pause`, `promote`, or `shutdown` |
-| `--target-timeline` | `-T` | Timeline: `latest`, `current`, a positive integer, or `0xHEX` |
-| `--exclusive` | `-X` | Stop before a time, LSN, or transaction ID target |
+| `--set` | `-b` | Backup label from `pig pb info` to start from; by default pgBackRest picks one |
+| `--target-action` | | At the target: `pause` (pgBackRest default), `promote`, or `shutdown` |
+| `--target-timeline` | `-T` | Timeline to follow: `latest`, `current`, a number, or `0xHEX` |
+| `--exclusive` | `-X` | Stop just before the target instead of after it |
 {.full-width}
 
-Use `--no-restart` with `--target-action=shutdown`. Start PostgreSQL manually when you are ready
-for WAL replay; it will shut down after reaching the target.
+`--set` chooses where replay starts, not where it stops, so it always needs a recovery target.
+The options also combine under these rules:
 
-`--target-action` cannot be combined with `--default`. `--exclusive` requires `--time`, `--lsn`, or `--xid`.
+- `--target-action` cannot be combined with `--default`, which replays all WAL and then promotes.
+- `--exclusive` needs `--time`, `--lsn`, or `--xid`.
+- `--target-action=shutdown` needs `--no-restart`, because PostgreSQL exits as soon as it reaches
+  the target. Start it yourself when you are ready to replay.
 
 ### Flow control {#flow-control}
 
 | Option | Short | Default | Description |
 |:---|:---|:---|:---|
+| `--plan` | | false | Run the checks and show the plan; change nothing |
+| `--yes` | `-y` | false | Skip the confirmation prompt |
 | `--no-restart` | | false | Leave PostgreSQL stopped after restoring files |
-| `--plan` | | false | Inspect the plan without changing data or services |
-| `--yes` | `-y` | false | Skip confirmation |
-| `--timeout` | | 120 | Startup and recovery wait timeout, in seconds |
-| `--force-stop` | | false | Allow immediate shutdown and process termination if fast shutdown fails |
+| `--timeout` | | 120 | Seconds to wait for startup and recovery |
+| `--force-stop` | | false | If fast shutdown fails, allow immediate shutdown and then `kill -9` |
 {.full-width}
+
+`--plan` needs read access to the configuration, data directory, and backup repository, but it
+stops nothing and restores nothing. See [plans and confirmation](/cmd/#plan-and-confirm).
 
 ### Configuration {#configuration}
 
-| Option | Short | Default or source |
+| Option | Short | Default |
 |:---|:---|:---|
-| `--stanza` | `-s` | First stanza in the config file; specify it when several exist |
+| `--stanza` | `-s` | First stanza in the config file; set it when there are several |
 | `--config` | `-c` | `/etc/pgbackrest/pgbackrest.conf` |
-| `--repo` | `-r` | Repository selected by pgBackRest |
-| `--dbsu` | `-U` | PostgreSQL operating-system user: `$PIG_DBSU`, then `postgres` |
-| `--data` | `-D` | Target directory; configured `pg1-path`, then `$PGDATA`, then `/pg/data` |
+| `--repo` | `-r` | Repository chosen by pgBackRest |
+| `--dbsu` | `-U` | `$PIG_DBSU`, then `postgres` |
+| `--data` | `-D` | `pg1-path` of the stanza, then `$PGDATA`, then `/pg/data` |
 {.full-width .wide .expand}
+
+Relative `-c` and `-D` paths are resolved from your current directory.
 
 ### Native restore options {#native-restore-options}
 
-Put extra pgBackRest arguments after `--`:
+Put extra `pgbackrest restore` options after `--`:
 
 ```bash
 pig pitr -d -- --delta
+pig pitr -d -- --tablespace-map=ts1=/data/ts1
 ```
 
-Use PIG flags for the recovery target, data directory, config, stanza, and repository.
-Arguments that override these settings are rejected, including `--repoN-*` and `--recovery-option`.
-Their `--reset-*` and `--no-*` forms are also rejected. Explicitly empty or whitespace-only
-`-D/--data` values fail before confirmation or service changes; only omission selects the default.
-Other restore options, such as `--delta`, `--tablespace-map`, `--link-map`, and `--link-all`, can be forwarded.
+`--delta`, `--tablespace-map`, `--link-map`, `--link-all`, and other restore options pass through
+unchanged. Options that would change what the plan describes are rejected: the target and backup
+set (`--type`, `--target*`, `--set`, `--recovery-option`), the stanza and configuration
+(`--stanza`, `--config*`), the repository (`--repo` and every `--repoN-*` option), and the data
+path (`--pg1-path` and its variants), including their `--no-` and `--reset-` forms. Set these
+with PIG's own options.
 
 ## Time format {#time-format}
 
-PIG fills in missing date or timezone fields using the local date and timezone:
+Missing parts of a timestamp are filled from the local date and timezone:
 
-| Format | Example | Interpretation |
+| Input | Example | Means |
 |:---|:---|:---|
-| Full timestamp | `2025-01-01 12:00:00+08` | Explicit date, time, and timezone |
-| No timezone | `2025-01-01 12:00:00` | Local timezone; a `T` separator also works |
-| Date only | `2025-01-01` | Midnight on that date |
-| Time only | `12:00:00` | That time today |
+| Full timestamp | `2025-01-01 12:00:00+08` | Exactly that moment |
+| No timezone | `2025-01-01 12:00:00` | That time in the local timezone; `T` also works as the separator |
+| Date only | `2025-01-01` | Midnight at the start of that day, local time |
+| Time only | `12:00:00` | That time today, local time |
 {.full-width}
 
-Use a full timestamp with timezone in scripts. Plans and suggested follow-up commands expand
-short forms to a full timestamp so that rerunning the command keeps the same target.
+Use a full timestamp with timezone in scripts. The plan and the printed follow-up commands show
+the expanded timestamp, so rerunning them keeps the same target.
 
 ## Managed directory and side restore {#managed-directory-and-side-restore}
 
-The managed directory comes from `pg1-path` in the selected stanza, then `$PGDATA`, then `/pg/data`.
-It must already contain an initialized PostgreSQL instance. An explicit `-D` that resolves to this
-same path is still a managed restore, including a symlink to it.
+By default `pig pitr` restores the managed data directory: the stanza's `pg1-path`, then `$PGDATA`,
+then `/pg/data`. That directory must hold an initialized instance or be an empty directory owned
+by the database OS user. A `-D` path that resolves to the same directory, through a symlink for
+example, is still the managed directory.
 
-An explicit `-D` that resolves to a different path selects a **side restore**.
-PIG leaves Patroni and the managed instance alone. The side directory must exist, belong to the
-selected operating-system user, and be writable by that user. It can be empty.
+A `-D` path that resolves anywhere else is a side restore. It leaves Patroni and the running
+instance alone, which makes it the safe way to answer "what did this table look like at 09:29?":
+restore into a scratch directory, start it on a spare port, copy out the rows you need, and
+production keeps serving the whole time.
 
-The `-D` option selects only the data directory. If the backup contains tablespaces or external links, map them to separate paths.
-Add pgBackRest's `--tablespace-map` and `--link-map` options after `--` in the restore command.
+A side restore requires:
 
-A side restore requires `--no-restart`. The restored configuration retains the original port;
-start it manually with a free port:
+- an existing directory owned by the database OS user (it may be empty);
+- `--no-restart`, because the restored configuration still uses the original port;
+- `--tablespace-map` or `--link-map` after `--` if the backup has tablespaces or links, since `-D`
+  moves only the data directory.
 
 ```bash
-# Prepare the directory as root or through sudo
-sudo install -d -m 700 -o postgres -g postgres /tmp/pg-restore
-
-# Restore backup files into the side directory
-pig pitr -d -D /tmp/pg-restore --no-restart
-
-# Start the side instance on a free port
-pig pg start -D /tmp/pg-restore -O "-p 5433"
-pig pg psql -D /tmp/pg-restore
+sudo install -d -m 700 -o postgres -g postgres /tmp/pg-restore  # prepare the dir
+pig pitr -t "2025-01-15 09:29:00+08" -D /tmp/pg-restore --no-restart
+pig pg start -D /tmp/pg-restore -O "-p 5433"                    # on a free port
+pig pg psql -D /tmp/pg-restore                                  # read the old data
 ```
 
-`pig pg psql -D` reads the restored directory's `postmaster.pid` to select its port and socket.
-It returns an error if it cannot resolve that instance.
+When you are done, stop the side instance with `pig pg stop -D /tmp/pg-restore` and remove the
+directory.
 
 ## Execution flow {#execution-flow}
 
-1. Validate options, configuration, target directory, stanza health, and available backups.
-   If `--set` is given, check that the backup label exists.
-2. Show the operation and request confirmation, unless `--yes` is given.
-3. For a managed restore, stop an active Patroni service.
-4. Wait for PostgreSQL to stop, then retry fast shutdown if needed. Use `--force-stop` to allow
-   immediate shutdown and a final process-termination attempt.
+1. Validate the options, configuration, target directory, stanza status, and backups, including
+   the `--set` label if given.
+2. Show the plan and ask for confirmation, unless `--yes` is given.
+3. For the managed directory, stop the local Patroni service if it is active.
+4. Wait for PostgreSQL to stop, then stop it with fast shutdown, retrying a few times. With
+   `--force-stop`, fall back to immediate shutdown and finally `kill -9`.
 5. Run `pgbackrest restore`.
 6. Start PostgreSQL unless `--no-restart` is given. For `--default` or `--target-action=promote`,
-   wait until `pg_is_in_recovery()` is false. For other targets, verify recovery progress yourself.
-7. Print commands for data verification and the remaining recovery steps.
+   wait until recovery finishes and the instance is writable.
+7. Print the commands for the next steps.
 
-Declining confirmation or reaching EOF returns `CodePITRConfirmationRequired` (`161001`, exit
-status `7`) before stopping Patroni or PostgreSQL, restoring data, or starting PostgreSQL.
+If you decline the prompt, nothing has changed. If a later step fails, PIG reports where it
+stopped and what state it left behind:
 
-An indeterminate PostgreSQL runtime state is an error, not proof that the instance is stopped.
-PIG will not restore over an unverified instance or use an unverified PID for forced termination.
-After restoration, an unknown runtime state cannot count as successful startup and prevents
-follow-up SQL checks against an unverified connection target.
+- Stop failed: Patroni stays stopped and no files have been restored yet. Check the instance with
+  `pig pg status` before retrying.
+- Restore failed: the data directory may be partly restored. Read `pig pb log`, fix the cause, and
+  run `pig pitr` again.
+- Startup failed or timed out: the restored files stay in place. Read the PostgreSQL log.
 
-`--plan` runs the prechecks and returns the planned actions. It needs access to the configuration,
-data directory, and backup repository, but does not stop services or restore data.
+If PIG stopped Patroni, it stays stopped in every case, so it cannot start a half-restored
+instance. Start it only after the data is verified.
 
 ## More examples {#more-examples}
 
-Run one recovery command for the target you need:
-
 ```bash
-# Latest available state, restoring over an existing directory
+# Latest state the backups can reach
 pig pitr -d -- --delta
 
-# Backup consistency point
+# Earliest consistent state of the newest backup
 pig pitr -I -- --delta
 
-# Use a specific backup label
+# Start from a specific backup set
 pig pitr -d -b 20251225-120000F -- --delta
 
-# Restore files, then inspect them before starting PostgreSQL
+# Restore files only, inspect them, then start PostgreSQL yourself
 pig pitr -d --no-restart -- --delta
 
-# Promote automatically after a time target
+# Promote automatically once the target is reached
 pig pitr -t "2025-01-15 09:30:00+08" --target-action=promote -- --delta
 ```
 
 ## Post-recovery actions {#post-recovery-actions}
 
-1. Connect to the restored instance. Use its actual data directory:
+Promotion ends recovery and starts a new timeline, after which the instance cannot replay any
+further. Verify before you promote:
+
+1. Connect to the restored instance:
 
    ```bash
    pig pg psql -D /pg/data
    ```
 
-2. Check recovery state, then verify the tables and records you need:
+2. Confirm it stopped where you expected, then check the tables and rows you care about:
 
    ```sql
    SELECT pg_is_in_recovery() AS recovering,
           CASE WHEN pg_is_in_recovery() THEN pg_is_wal_replay_paused() END AS paused;
    ```
 
-3. If recovery is paused at the intended target and you want a writable primary, promote it:
+3. If the data is right, promote it to a writable primary:
 
    ```bash
    pig pg promote -D /pg/data
    ```
 
-4. For a Patroni-managed cluster, reconcile the restored instance with the cluster's recovery plan,
-   then resume Patroni with `pig pt svc start`. Handle other members and application routing
-   as part of that plan.
+4. In a Patroni cluster, bring this member back according to the plan you made before recovery,
+   then start Patroni with `pig pt start`.
 
-If a managed restore fails after stopping Patroni, Patroni stays stopped. The target directory can contain a partial restore. Inspect PostgreSQL and pgBackRest logs, fix the failure, and complete recovery before
-starting Patroni. A startup timeout also needs investigation; it does not undo the restored files.
+5. Take a new full backup with `pig pb backup full`, so future recoveries start from the recovered
+   timeline.
 
 ## Structured output {#structured-output}
 
-Use `--plan -o json` to inspect a structured plan. Use `--yes -o json` to execute without interaction.
-YAML is also available.
-
-Successful results include `requested_data_dir`, `effective_data_dir`, `managed_data_dir`, and
-`side_restore` in `data`. Follow-up commands are in the result's top-level `next_actions` field.
+`pig pitr --plan -o json` returns the plan as JSON. Execution with `-o json` or `-o yaml` never
+prompts and requires `--yes`; see [automation](/cmd/#automation). A successful result reports the
+requested and effective data directory and whether it was a side restore, and lists the follow-up
+commands in `next_actions`.
 
 ## Design record {#design-record}
 
-[PIG's Operations CLI Safety Contract](/design/ops-cli-safety/) explains the separate roles of
-`pig pb restore` and `pig pitr`.
+[PIG's Operations CLI Safety Contract](/design/ops-cli-safety/) explains why `pig pb restore` and
+`pig pitr` stay separate commands with different responsibilities.
