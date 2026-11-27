@@ -214,6 +214,11 @@ markup:
     renderer:
       unsafe: true
     extensions:
+      # 中文源文件按行折行：汉字之间的软换行不渲染成空格，中英文之间仍保留空格。
+      cjk:
+        enable: true
+        eastAsianLineBreaks: true
+        eastAsianLineBreaksStyle: css3draft
       footnote: true
       linkify: true
       table: true
