@@ -118,7 +118,8 @@ pig ext info vector timescaledb
 
 For one extension, `pig ext info postgis -o json` returns the install, configuration, SQL, and
 build commands in `data.operations`. The text table shows those same commands. Optional steps
-appear only when the extension requires them.
+appear only when the extension requires them. When packages share an extension name, querying
+by package alias shows the version selected for that package.
 
 ### ext avail {#ext-avail}
 

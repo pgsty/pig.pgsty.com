@@ -106,7 +106,7 @@ pig ext info vector timescaledb
 ```
 
 查询单个扩展时，`pig ext info postgis -o json` 会在 `data.operations` 中列出安装、配置、建扩展和构建命令。
-文本表格显示同一组命令。配置和建扩展这两步按扩展的实际需要出现。
+文本表格显示同一组命令。配置和建扩展这两步按扩展的实际需要出现。若多个软件包使用相同的扩展名，按软件包别名查询可查看该包对应的扩展版本。
 
 ### ext avail {#ext-avail}
 

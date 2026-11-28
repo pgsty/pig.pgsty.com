@@ -117,10 +117,11 @@ Command tests record calls to `pg_config`. A host-only request and an invalid mo
 
 Result and plan printers return destination write errors. Rendering a plan fills the default API version on the output copy, so callers can render the same plan repeatedly. [Rendering and write-error tests](https://github.com/pgsty/pig/commit/2629796369e6a84b71307c4d9cedee3917325af0)
 
-The full `ext info` table reads package metadata and operation commands from the structured
-detail selected for the request. A package alias can select one of two catalog rows that share
-an extension name. Regression tests exercise this lookup and the compact text output used
-when the corresponding catalog entry is unavailable. [Source and tests](https://github.com/pgsty/pig/commit/d317d93c9352d66b6c1afe087575cc106170cf7d)
+The full `ext info` table uses one current catalog row for its flags, package metadata and
+operation commands. Both the name and package indexes are checked against the result's extension
+name, package and version. Reloading a row at the same version updates the whole table. If the
+row is unavailable, the compact display uses the collected fields. Tests cover package aliases
+and reuse of a result across JSON or YAML decodes. [Source and tests](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059)
 
 ## Current status {#status}
 
