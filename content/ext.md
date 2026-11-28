@@ -193,6 +193,8 @@ A category alias installs every extension in one catalog category that has a pac
 target PostgreSQL on this OS and architecture. Contrib modules are left out; the server already
 provides them.
 
+After a catalog refresh, run `--plan` again to see the packages in the updated category.
+
 ```bash
 pig ext add pg17-gis --plan      # every GIS extension for PostgreSQL 17
 pig ext add pgsql-olap -v 18     # the same form with -v

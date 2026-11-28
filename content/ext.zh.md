@@ -177,6 +177,8 @@ PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedg
 分类别名会安装某个目录分类下、在本机操作系统和架构上有目标 PostgreSQL 版本软件包的全部扩展。
 contrib 模块不包括在内，服务端已经自带。
 
+刷新目录后，再运行一次 `--plan` 就能看到最新的分类包清单。
+
 ```bash
 pig ext add pg17-gis --plan      # PostgreSQL 17 的全部 GIS 扩展
 pig ext add pgsql-olap -v 18     # 用 -v 指定版本的写法

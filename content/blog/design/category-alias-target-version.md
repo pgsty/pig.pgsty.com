@@ -2,7 +2,7 @@
 title: "Target PostgreSQL Versions for Category Aliases"
 linkTitle: "Category Alias Target Versions"
 date: 2026-11-06
-lastmod: 2026-11-24
+lastmod: 2026-11-29
 description: "Use the requested PostgreSQL major when dynamic category aliases select extension packages."
 tags: [catalog, ext, install]
 weight: 97
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-06<br>
-> **Status:** Implemented in source commit [`7c069dc`](https://github.com/pgsty/pig/commit/7c069dcdc47a9fb51acd56a06dd2a4132723e6dd); released in [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4).<br>
+> **Status:** Target-major selection shipped in [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4). Request-scoped category expansion is implemented in [`afd87476`](https://github.com/pgsty/pig/commit/afd874769c16224011ca84cbe7cdf20bfbc6a4c8).<br>
 > **Current reference:** [`pig ext` category aliases](/ext/#category-aliases)<br>
 > **Scope:** Dynamic `pgN-*` and `pgsql-*` category aliases that resolve extension package groups.
 
@@ -49,6 +49,9 @@ metadata was corrected.
 
 ## Alternatives considered {#alternatives}
 
+- **Cache expanded groups across requests by catalog address.** Loading new rows into the same
+  catalog keeps its address, so the next request can receive an obsolete package list.
+  Reusing an expansion within one request needs no invalidation rule.
 - **Keep the latest stable template for every `pgsql-*` alias.** Rejected because an explicit
   `-v N` must respect the requested PostgreSQL-major support matrix.
 - **Add more extension-specific package exceptions.** Rejected because pgaudit and PostGIS
@@ -60,6 +63,9 @@ metadata was corrected.
 
 ## Contract {#contract}
 
+- Each install, extension operation, or repository import expands category aliases against its
+  selected catalog. Reloading that catalog before the next request makes the new rows visible
+  and drops removed rows from the next expansion.
 - A stable `pgN-<category>` alias evaluates visibility against PostgreSQL major N.
 - A stable `pgsql-<category>` alias evaluates visibility against the command's target version;
   an explicit `-v N` therefore has the same result as `pgN-<category>`.
@@ -103,6 +109,6 @@ the configured complexity lint, and `deadcode ./...`. The [v1.10.4 tag](https://
 
 ## Current status {#status}
 
-The target-version behavior is implemented in the source commit above and documented in the
-[`pig ext` reference](/ext/#category-aliases). Release notes and deployment status remain separate
-from this implementation record.
+The target-version rule is part of v1.10.4. A subsequent change limits cached expansions to a
+single request. Its tests reload the same catalog object and exercise concurrent readers of a
+fixed catalog. [Source and tests](https://github.com/pgsty/pig/commit/afd874769c16224011ca84cbe7cdf20bfbc6a4c8) · [Current reference](/ext/#category-aliases)

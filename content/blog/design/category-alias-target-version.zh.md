@@ -2,7 +2,7 @@
 title: "分类别名按目标 PostgreSQL 大版本解析"
 linkTitle: "分类别名目标版本"
 date: 2026-11-06
-lastmod: 2026-11-24
+lastmod: 2026-11-29
 description: "动态分类别名选择扩展软件包时，使用请求的 PostgreSQL 大版本。"
 tags: [catalog, ext, install]
 weight: 97
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-06<br>
-> **状态：** 已在源码提交 [`7c069dc`](https://github.com/pgsty/pig/commit/7c069dcdc47a9fb51acd56a06dd2a4132723e6dd) 中实现，已随 [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4) 发布。<br>
+> **状态：** 按目标大版本选择软件包的规则已随 [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4) 发布。分类展开结果按请求保存的行为已在 [`afd87476`](https://github.com/pgsty/pig/commit/afd874769c16224011ca84cbe7cdf20bfbc6a4c8) 实现。<br>
 > **当前参考：** [`pig ext` 分类别名](/zh/ext/#category-aliases)<br>
 > **范围：** 解析扩展软件包组的动态 `pgN-*` 与 `pgsql-*` 分类别名。
 
@@ -40,6 +40,7 @@ PG18 矩阵中存在的软件包，例如 Tiger Geocoder。编号形式 `pg14-gi
 
 ## 考虑过的方案 {#alternatives}
 
+- **按目录对象地址跨请求缓存展开结果。** 将新数据载入原对象时，地址保持不变，下次请求仍可能拿到旧的包清单。只在单次请求内复用结果，就无需维护缓存失效规则。
 - **所有 `pgsql-*` 别名都继续使用最新稳定版模板。** 否决，因为显式 `-v N` 必须遵守请求的 PostgreSQL 大版本支持矩阵。
 - **继续添加扩展专用的软件包特例。** 否决，因为 pgaudit 和 PostGIS 的软件包名称与支持行都是目录数据，通用解析器可以直接渲染。
 - **只使用 RPM/DEB 版本元数据。** 否决，因为软件包矩阵还记录操作系统、架构、来源仓库、隐藏状态和不可用单元格。
@@ -47,6 +48,7 @@ PG18 矩阵中存在的软件包，例如 Tiger Geocoder。编号形式 `pg14-gi
 
 ## 契约 {#contract}
 
+- 安装、扩展包操作和仓库导入都按本次选用的目录展开分类别名。两次请求之间重新加载目录后，下次展开会读到新增条目，也会移除已删除的条目。
 - 稳定版本的 `pgN-<category>` 别名按 PostgreSQL 大版本 N 判断可见性。
 - 稳定版本的 `pgsql-<category>` 别名按命令传入的目标版本判断；显式 `-v N` 时，它与 `pgN-<category>` 的结果相同。
 - 如果没有目标版本传入解析器，继续沿用现有命令探测与操作默认值；分类别名解析器收到零值时使用推荐默认大版本（`18`）。
@@ -77,5 +79,4 @@ EL 上 PG14/15 pgaudit 的 Pigsty 来源条目。
 
 ## 当前状态 {#status}
 
-目标版本行为已在上述源码提交中实现，并写入 [`pig ext` 参考文档](/zh/ext/#category-aliases)。发布注记和部署状态
-与本实现记录分开维护。
+按目标大版本选择软件包的规则已随 v1.10.4 发布。后续实现将分类展开结果保存在单次请求内。回归测试覆盖同一目录对象重新加载数据，以及多个调用并发读取固定目录。[源码与测试](https://github.com/pgsty/pig/commit/afd874769c16224011ca84cbe7cdf20bfbc6a4c8) · [当前参考](/zh/ext/#category-aliases)
