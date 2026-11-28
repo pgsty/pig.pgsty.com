@@ -178,6 +178,8 @@ pig install postgresql18 -n      # -n：不翻译，按原名安装
 
 `node`、`infra` 等 Pigsty 模块别名会展开为 Pigsty 在这类节点上安装的软件包列表。
 
+保存安装计划时，`command` 字段会保留你指定的 `-v`、`-p`、`-n` 和 `-y`。安装动作列出这次请求传给系统包管理器的参数。
+
 ## pig context {#pig-context}
 
 一次输出本机全貌：操作系统与内核，PostgreSQL 实例的版本、端口与角色，Patroni 集群，

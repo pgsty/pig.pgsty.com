@@ -2,7 +2,7 @@
 title: "受保护软件包只能通过显式内核别名卸载"
 linkTitle: "受保护软件包卸载"
 date: 2026-11-11
-lastmod: 2026-11-12
+lastmod: 2026-11-29
 description: "根据最终软件包和原始输入决定卸载边界，同时保留独立语言包的卸载能力。"
 tags: [ext, catalog, cli]
 weight: 96
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-11<br>
-> **状态：** 已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布，源码提交为 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f)；软件包边界、显式别名与整单拒绝规则于 2026-11-11 获批。<br>
+> **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。卸载计划锁定大版本的行为已在 [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) 实现。<br>
 > **当前参考：** [`pig ext rm`](/zh/ext/#ext-rm)<br>
 > **范围：** `ext rm` 的软件包选择；不包含包管理器依赖事务模拟。
 
@@ -89,6 +89,10 @@ PL/Tcl 与 PL/TclU 共用语言包，PL/Perl 与 PL/PerlU 也一样。因此不�
 `ext update` 同样存在通过扩展名意外选中整个内核的可能。建议后续复用来源检查，
 但升级保护作为单独的范围建议，本卸载设计不自动扩大为禁止更新。
 
+卸载计划的 `command` 锁定本次解析出的大版本。之后即使 `pg_config` 符号链接指向另一套安装，
+执行这条命令的目标也不会随之改变。只涉及 OpenHalo 的计划锁定为 19。隐式选择同时涉及 OpenHalo
+与其他大版本的软件包时，一个 `-v` 无法表达两个目标，计划会提示按大版本分别预览。每次卸载都要通过原有的保护检查。
+
 ## 影响 {#impact}
 
 删除内核捆绑扩展的脚本需要显式选择软件包边界，或另行管理数据库对象。
@@ -108,4 +112,4 @@ PL/Tcl 与 PL/TclU 共用语言包，PL/Perl 与 PL/PerlU 也一样。因此不�
 
 ## 当前状态 {#status}
 
-本决策于 2026-11-11 获批，并已在源码提交 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 中实现并验证。[当前参考](/zh/ext/#ext-rm) 描述生效契约，上文的固定源码链接证明原始缺陷；该实现已包含在 [v1.11.0 发布制品](https://github.com/pgsty/pig/releases/tag/v1.11.0)中。
+保护规则于 2026-11-11 获批，最初的实现随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。后续的计划命令测试覆盖按路径选择安装、OpenHalo 及混合版本请求，包括含受保护扩展的情况。[源码与测试](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [当前参考](/zh/ext/#ext-rm)

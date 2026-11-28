@@ -149,11 +149,13 @@ pig ext add postgis=3.5 -v 18    # pin a version the repository provides
 |:---|:---|
 | `-v, --version` | Target PostgreSQL major |
 | `-y, --yes` | Confirm the package manager's transaction automatically |
-| `--plan` | Print the resolved packages without running the package manager |
+| `--plan` | Show the native install command and the PostgreSQL services that may need a restart |
 {.full-width}
 
 Names must be catalog extensions or the aliases below; anything else fails. `pig install` accepts
 the same names and also passes unknown names through as ordinary OS packages.
+
+The plan's `command` keeps an explicit `-p` or `-v` and includes `-y` if you supplied it.
 
 A successful install only makes the files available. Finish with the database steps in
 [Packages and databases](#package-layer-vs-database-layer).
@@ -216,6 +218,10 @@ pig ext rm vector --plan         # see which packages and extensions would go
 pig ext rm plpython3u -v 18      # language packages can be removed by name
 pig ext rm pg18-contrib --plan   # remove the whole contrib bundle (EL only)
 ```
+
+The plan records the selected PostgreSQL major as `-v N`, including when you selected the
+installation by its `pg_config` path. An OpenHalo-only plan records `-v 19`. If a request
+combines OpenHalo with packages for another major, preview each major separately.
 
 > [!WARNING]
 > `ext rm` removes files, not database objects. Drop or migrate the extension in every database

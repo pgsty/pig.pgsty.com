@@ -2,7 +2,7 @@
 title: "Require Explicit Kernel Aliases for Protected Package Removal"
 linkTitle: "Protected Package Removal"
 date: 2026-11-11
-lastmod: 2026-11-12
+lastmod: 2026-11-29
 description: "A removal boundary based on the resolved package and the user's original operand, while retaining independent language-package removal."
 tags: [ext, catalog, cli]
 weight: 96
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-11<br>
-> **Status:** Released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0), from implementation commit [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f); the owner approved the package boundary, explicit aliases, and whole-request rejection on 2026-11-11.<br>
+> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned plan commands are implemented in [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5).<br>
 > **Current reference:** [`pig ext rm`](/ext/#ext-rm)<br>
 > **Scope:** Package selection for `ext rm`; package-manager dependency simulation remains outside this scope.
 
@@ -105,6 +105,11 @@ disappear. It also does not predict every dependency that APT or DNF may remove.
 The same unintended-kernel-selection issue can affect `ext update`. Reusing the provenance check
 there is a separate proposed extension of scope; this removal design does not silently ban updates.
 
+A removal plan pins the resolved major in its `command` so a later change to the `pg_config`
+symlink cannot redirect the command. OpenHalo alone pins major 19. When an implicit selection
+mixes OpenHalo with packages for another major, a single `-v` cannot select both. The plan
+advises separate previews. Each request still goes through the usual protection checks.
+
 ## Consequences {#impact}
 
 Scripts removing bundled extensions must select the documented package boundary explicitly or
@@ -128,4 +133,4 @@ status using isolated fake executables rather than uninstalling host packages.
 
 ## Current status {#status}
 
-Implemented in source commit [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20), following owner approval on 2026-11-11. The [current reference](/ext/#ext-rm) documents the approved contract, and the pinned source links above establish the original defect; the implementation is included in the [v1.11.0 release artifacts](https://github.com/pgsty/pig/releases/tag/v1.11.0).
+The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo, and mixed requests, including a protected operand. [Source and tests](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [Current reference](/ext/#ext-rm)

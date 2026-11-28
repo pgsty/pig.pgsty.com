@@ -136,11 +136,13 @@ pig ext add postgis=3.5 -v 18    # 锁定仓库中存在的某个版本
 |:---|:---|
 | `-v, --version` | 目标 PostgreSQL 大版本 |
 | `-y, --yes` | 自动确认包管理器的事务 |
-| `--plan` | 打印解析出的软件包，不调用包管理器 |
+| `--plan` | 预览包管理器的安装命令和可能需要重启的 PostgreSQL 服务 |
 {.full-width}
 
 参数必须是目录中的扩展名或下面的别名，其他名称会报错。`pig install` 接受同样的名称，
 并且会把不认识的名称原样当作系统软件包传给包管理器。
+
+计划的 `command` 字段保留显式指定的 `-p` 或 `-v`。如果指定了 `-y`，该字段也会带上它。
 
 安装成功只代表文件已就位，还要完成[软件包与数据库](#package-layer-vs-database-layer)中的数据库步骤。
 
@@ -198,6 +200,9 @@ pig ext rm vector --plan         # 查看会卸载哪些包、影响哪些扩展
 pig ext rm plpython3u -v 18      # 过程语言包可以直接按名称卸载
 pig ext rm pg18-contrib --plan   # 卸载整个 contrib 包（仅 EL）
 ```
+
+卸载计划用 `-v N` 锁定选中的 PostgreSQL 大版本，即使最初是按 `pg_config` 路径选择的。
+只卸载 OpenHalo 时，计划使用 `-v 19`。如需同时卸载 OpenHalo 和另一大版本的软件包，先按大版本分别预览。
 
 > [!WARNING]
 > `ext rm` 删除的是文件，不是数据库对象。先在每个用到该扩展的数据库里删除或迁移它；

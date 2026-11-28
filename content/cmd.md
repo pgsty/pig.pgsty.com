@@ -188,6 +188,9 @@ pig install postgresql18 -n    # -n: no translation, use the name as is
 Pigsty module aliases such as `node` and `infra` expand to the package lists Pigsty installs on
 those hosts.
 
+When you save an install plan, its `command` keeps the `-v`, `-p`, `-n`, and `-y` options you
+supplied. The install action shows the native package-manager arguments for that request.
+
 ## pig context {#pig-context}
 
 Print a snapshot of the host in one call: OS and kernel, PostgreSQL instances with version, port,
