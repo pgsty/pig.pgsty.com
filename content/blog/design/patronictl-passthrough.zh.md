@@ -2,7 +2,7 @@
 title: "让 Patronictl 自己说话"
 linkTitle: "Patronictl 透明透传"
 date: 2026-07-21
-lastmod: 2026-10-13
+lastmod: 2026-11-29
 description: "为什么 pig pt 不再镜像 Patronictl 命令树，而是只保留少量 PIG 本地辅助功能的透明启动器。"
 tags: [patroni, cli]
 weight: 80
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-07-21<br>
-> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。<br>
+> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。 2026-11-29 的调用级配置隔离已在源码中实现。<br>
 > **当前参考：** [`pig pt`](/zh/pt/)<br>
 > **范围：** Patronictl 集群命令，以及 PIG 拥有的配置选择、参数设置、服务、状态和日志辅助功能。
 
@@ -62,6 +62,9 @@ PIG 不再维护一份持续变化的 Patronictl 命令树副本。
 重写提交为 [`6cbc23b`](https://github.com/pgsty/pig/commit/6cbc23b)。
 测试覆盖 token 边界、argv 原样保留、配置优先级、数据库用户执行、原生退出码、无配置 help、
 输出模式拒绝、`--` 逃逸与本地辅助命令冲突。最终 help 路径修正在 v1.6.0 前完成。
+
+配置文件、DCS 地址和 TLS 选项现在随本次操作传递。并行转发测试为两个数据库账户分别指定配置，检查各自收到的完整参数。
+[配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be)
 
 ## 当前状态 {#status}
 

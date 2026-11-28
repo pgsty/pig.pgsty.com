@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-11-11
+lastmod: 2026-11-29
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-02-12<br>
-> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，不声明已发布。<br>
+> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，不声明已发布。 2026-11-29 的采集与写入修订已在源码中实现。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 
@@ -97,6 +97,12 @@ v1.10.0 已提交修订的固定源码与回归测试证据包括：
 
 输出修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 中补充进程级参数错误测试，并通过旧式包装器执行隔离的 HTTP 下载，验证 stdout 恰好能解析为一个结果；
 诊断截断测试保留末尾失败信息，并在超过捕获上限后继续读完输入。
+
+命令行测试用 `pg_config` 替身记录调用次数。仅选择 `host` 或传入非法模块时，调用次数均为零。选择扩展时，快照复用本次完成的扫描，遇到部分安装信息会重试。
+[上下文采集](https://github.com/pgsty/pig/commit/bb1aaf8017fef223664a7cc29d51c4e1015fe031)
+
+结果和计划把写入失败返回给调用方。渲染计划时，程序在输出副本上填入默认 API 版本，同一份计划可以重复读取。
+[渲染和写入测试](https://github.com/pgsty/pig/commit/2629796369e6a84b71307c4d9cedee3917325af0)
 
 ## 当前状态 {#status}
 

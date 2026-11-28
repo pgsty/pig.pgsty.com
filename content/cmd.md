@@ -203,6 +203,8 @@ pig context -m postgres,!host    # exclude a module with !
 
 Modules: `host`, `postgres`, `patroni`, `pgbackrest`, `extensions`.
 
+Select `postgres` or `extensions` to inspect PostgreSQL installations. For OS and kernel information alone, `pig context -m host` skips PostgreSQL discovery.
+
 ## pig license {#license}
 
 Manage Pigsty commercial licenses. `status` and `verify` check an installed or supplied license;

@@ -2,7 +2,7 @@
 title: "Let Patronictl Speak for Itself"
 linkTitle: "Patronictl Passthrough"
 date: 2026-07-21
-lastmod: 2026-10-13
+lastmod: 2026-11-29
 description: "Why pig pt stopped mirroring Patronictl's command tree and became a transparent launcher with only a few PIG-owned local helpers."
 tags: [patroni, cli]
 weight: 80
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-07-21<br>
-> **Status:** Implemented and released in [pig v1.6.0](/release/pig-1.6.0/).<br>
+> **Status:** Implemented and released in [pig v1.6.0](/release/pig-1.6.0/). Per-invocation configuration was implemented on 2026-11-29.<br>
 > **Current reference:** [`pig pt`](/pt/)<br>
 > **Scope:** Patronictl-backed cluster commands plus PIG-owned configuration selection, settings sugar, service, status, and log helpers.
 
@@ -73,6 +73,9 @@ The rewrite landed in
 verbatim argv preservation, config precedence, database-user execution, native exit propagation,
 help without configuration, output-mode rejection, the `--` escape, and local-helper collisions.
 The final help-path refinement landed before v1.6.0.
+
+Each operation carries its selected config file, DCS URL and TLS option. A parallel forwarding test checks the complete argument list for two database users with different configs.
+[Implementation and tests](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be)
 
 ## Current status {#status}
 

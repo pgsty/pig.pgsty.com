@@ -193,6 +193,8 @@ pig context -m postgres,!host    # 用 ! 排除模块
 
 模块：`host`、`postgres`、`patroni`、`pgbackrest`、`extensions`。
 
+需要检查 PostgreSQL 安装时，选择 `postgres` 或 `extensions`。若只想了解操作系统和内核，`pig context -m host` 会跳过 PostgreSQL 安装探测。
+
 ## pig license {#license}
 
 管理 Pigsty 商业许可证。`status` 和 `verify` 检查已安装或指定的许可证；`add` 把许可证写入

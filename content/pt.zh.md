@@ -95,6 +95,9 @@ PIG 按以下顺序选定配置文件，交给 patronictl：
 
 `-c` 或环境变量给出的路径按原样使用，不会回退到后面的候选。服务管理命令和原生帮助不需要配置文件。
 
+每次调用独立选择配置。
+`pig context -m patroni` 使用自己的默认选项采集状态。为 `pig pt` 指定的 DCS 地址和 TLS 选项仅用于该条命令。
+
 ## 命令分发与输出 {#command-dispatch-and-output}
 
 `set`、`status`、`service`、`start`、`stop`、`log` 由 PIG 自己处理，其余命令一律转发。

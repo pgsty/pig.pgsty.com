@@ -101,6 +101,8 @@ PIG passes patronictl the first configuration file found in this order:
 A path from `-c` or the environment is used as given, with no fallback. Service commands and native
 help do not need a configuration file.
 
+Each invocation selects its own configuration. `pig context -m patroni` uses its own defaults. DCS and TLS options supplied to `pig pt` apply to that command.
+
 ## Command dispatch and output {#command-dispatch-and-output}
 
 PIG handles `set`, `status`, `service`, `start`, `stop`, and `log` itself and forwards anything else.
