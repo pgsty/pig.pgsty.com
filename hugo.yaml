@@ -74,9 +74,14 @@ languages:
           weight: 40
           pageRef: /cmd
           params: { icon: fa-solid fa-terminal }
+        - identifier: download
+          name: Download
+          weight: 20
+          url: /download/
+          pre: <i class='fa-solid fa-download'></i>
         - identifier: blog
           name: Blog
-          weight: 20
+          weight: 30
           pageRef: /blog
           pre: <i class='fa-solid fa-blog'></i>
         - identifier: blog-article
@@ -91,17 +96,11 @@ languages:
           weight: 20
           pageRef: /blog/design
           params: { icon: fa-solid fa-pen-ruler }
-        - identifier: blog-release
-          parent: blog
+        - identifier: release
           name: Release
-          weight: 30
-          pageRef: /blog/release
-          params: { icon: fa-solid fa-clipboard-list }
-        - identifier: download
-          name: Download
-          weight: 30
-          url: /download/
-          pre: <i class='fa-solid fa-download'></i>
+          weight: 40
+          pageRef: /release
+          pre: <i class='fa-solid fa-tags'></i>
   zh:
     label: 简体中文
     locale: zh-CN
@@ -150,9 +149,14 @@ languages:
           weight: 40
           pageRef: /cmd
           params: { icon: fa-solid fa-terminal }
+        - identifier: download
+          name: 下载
+          weight: 20
+          url: /zh/download/
+          pre: <i class='fa-solid fa-download'></i>
         - identifier: blog
           name: 博客
-          weight: 20
+          weight: 30
           pageRef: /blog
           pre: <i class='fa-solid fa-blog'></i>
         - identifier: blog-article
@@ -167,17 +171,11 @@ languages:
           weight: 20
           pageRef: /blog/design
           params: { icon: fa-solid fa-pen-ruler }
-        - identifier: blog-release
-          parent: blog
+        - identifier: release
           name: 发布
-          weight: 30
-          pageRef: /blog/release
-          params: { icon: fa-solid fa-clipboard-list }
-        - identifier: download
-          name: 下载
-          weight: 30
-          url: /zh/download/
-          pre: <i class='fa-solid fa-download'></i>
+          weight: 40
+          pageRef: /release
+          pre: <i class='fa-solid fa-tags'></i>
 
 #=======================================#
 # Taxonomies and blog URLs
@@ -190,8 +188,8 @@ taxonomies:
   author: authors
 
 # 博客内容按栏目组织在 content/blog/ 下，但 URL 不带 blog 前缀：
-# content/blog/release/pig-1.6.0.md → /release/pig-1.6.0/
-# content/blog/release/_index.md    → /release/
+# content/release/pig-1.6.0.md → /release/pig-1.6.0/
+# content/release/_index.md    → /release/
 # :sections[1:] 丢掉第一段（blog），新开的博客栏目自动照此规则。
 # content/blog/_index.md 自身会算出 "/"，所以它在 front matter 里显式写死 url。
 permalinks:

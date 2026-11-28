@@ -24,7 +24,7 @@
 {{- with .OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
 - [{{ .Title }}]({{ $url }}){{ with .Description }}: {{ . | strings.TrimSpace | replaceRE `\s+` " " }}{{ end }}
 {{ end }}
-{{ range slice "blog/design" "blog/release" -}}
+{{ range slice "blog/design" "release" -}}
 {{- with $.Site.GetPage . -}}
 {{- $url := .Permalink -}}
 {{- with .OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end }}

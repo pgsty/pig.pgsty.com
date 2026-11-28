@@ -196,7 +196,7 @@ The Managed path caches parsed “package facts” in SQLite, keyed by their imm
 
 Optimizations like these matter only when they show up in the numbers.
 
-In the project benchmark, membership expansion for a Dist with 5,000 objects fell from about **4.1 seconds to 33 milliseconds**. At 50,000 objects, the new implementation finishes in **under a second**, where the old one did not finish in the benchmark. See the [v0.3.0 release notes](https://sow.pgsty.com/blog/release/sow-v0.3.0/) for the benchmark context. Payload promotion now uses bounded, single-writer group commits, capped at 512 objects or 1 GiB per batch. This both reduces `fsync` storms and prevents file-descriptor use and recovery state from growing without bound as the repository expands.
+In the project benchmark, membership expansion for a Dist with 5,000 objects fell from about **4.1 seconds to 33 milliseconds**. At 50,000 objects, the new implementation finishes in **under a second**, where the old one did not finish in the benchmark. See the [v0.3.0 release notes](https://sow.pgsty.com/release/sow-v0.3.0/) for the benchmark context. Payload promotion now uses bounded, single-writer group commits, capped at 512 objects or 1 GiB per batch. This both reduces `fsync` storms and prevents file-descriptor use and recovery state from growing without bound as the repository expands.
 
 These numbers are not there to decorate a benchmark slide. They simply demonstrate that once a repository truly holds 100,000 artifacts, “the state model is correct” is only the passing grade. Whether routine small changes remain cheap enough determines whether the tool stays viable over time.
 

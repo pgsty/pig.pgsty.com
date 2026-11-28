@@ -16,6 +16,7 @@ outputs:
   - RSS
   - print
   - markdown
+blog_index_toggle: true
 cascade:
   type: blog
   images: [/images/pig.webp]

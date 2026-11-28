@@ -5,10 +5,9 @@ pig.pgsty.com —— PIG 官网（Hugo + Docsy，与 pigsty.cc / silo.pgsty.com 
 
 ## OINK build baseline
 
-As of 2026-11-07, this site uses OINK v1.5.1, Hugo Extended 0.168.0, and Go 1.27.3.
-Keep CI and local builds on this baseline. Do not enable `--panicOnWarning`
-or `HUGO_PANICONWARNING`; keep warnings visible and review them. The upstream
-LibSass deprecation warning is accepted. No external Sass compiler is required.
+OINK v1.7.0 requires Hugo 0.169.0 or newer. Use the Go version in `go.mod`.
+CI installs the latest standard Hugo release. Keep build warnings visible and
+review them with `make check`. Leave `--panicOnWarning` and `HUGO_PANICONWARNING` off.
 
 ## 硬性约定（不要「顺手修正」）
 
@@ -32,8 +31,8 @@ front matter `url: /docs/xxx/`，那是回归。
 内容按栏目放在 `content/blog/` 下，但 URL 里没有 `blog` 这一段 ——
 `hugo.yaml` 的 `permalinks.page/section` 用 `:sections[1:]` 砍掉了第一段：
 
-    content/blog/release/pig-1.6.0.md → /release/pig-1.6.0/
-    content/blog/release/_index.md    → /release/
+    content/release/pig-1.6.0.md → /release/pig-1.6.0/
+    content/release/_index.md    → /release/
 
 新开一个博客栏目（比如 `content/blog/news/`）自动就是 `/news/`，不用改配置。
 只有 `content/blog/_index.md` 自己算出来是 `/`，所以它 front matter 里写死了
@@ -50,11 +49,11 @@ front matter `url: /docs/xxx/`，那是回归。
 `contract`、`impact`、`verification`、`status`。不得公开原始 Agent prompt、临时评审稿、
 本机绝对路径、秘密或未经验证的完成声明。新增或修改后要通过 `bin/check_design.py`。
 
-### 发布注记一个版本一篇，放在 `content/blog/release/`
+### 发布注记一个版本一篇，放在 `content/release/`
 
 发新版时加一对 `pig-X.Y.Z.md` / `.zh.md`，`weight` 从最新的往下递增（最新的最小）。
 文中的 `**要点**` 这类整行加粗标签统一写成 `## 要点`，这样每篇都有目录。
-front matter 与正文的具体形态见下面「发布注记写成 OINK 1.5.1 的原生形态」。
+front matter 与正文的具体形态见下面「发布注记写成 OINK 的原生形态」。
 
 文档侧栏里的「版本 / Release」是 `content/_link_release.md` 这个占位页：
 `manual_link` 指向 `/release/`，`build.render: link` 表示不产出页面本身。
@@ -114,14 +113,14 @@ silo / sow / pigsty.cc 的整套模板或 `pig-*` chrome 拷回本仓库。
 `--pig-section-pad-top` 自定义属性交给 landing-v3.css 里的接缝规则，值仍然只写一处。
 下载页里的嵌套 `section`（安装方式面板、子标签面板）同理。
 
-`static/img/pig-word.svg` 是**纯文字**字标。OINK 1.5.1 的品牌是「图标 + 文字」的
+`static/img/pig-word.svg` 是**纯文字**字标。OINK 的品牌是「图标 + 文字」的
 组合标：图标一直在，字标是旁边可折叠的那一半。字标里再画一次猪头会重复。
 
 改 Hero 文案时注意：`.pig-hero-title` 的窄屏字号 clamp 在 `pig-v3.css` 里，
 双栏版的覆盖必须写在 `@media (min-width: 981px)` 内，否则窄屏会被高权重规则压住。
 
 下载页的版本号与制品名全部由 `params.version` 推出来（`pig-X.Y.Z-1.x86_64.rpm`
-这类命名跟着 goreleaser 走），发布日期从 `/blog/release/pig-<version>/` 那篇取。
+这类命名跟着 goreleaser 走），发布日期从 `/release/pig-<version>/` 那篇取。
 发新版时改 `hugo.yaml` 的 `version` 就够了，下载页不用动。
 
 ### 分类法：categories 本地化，tags 用一套子系统词表
@@ -149,7 +148,7 @@ silo / sow / pigsty.cc 的整套模板或 `pig-*` chrome 拷回本仓库。
 博客索引用 OINK 默认的列表形态；站点开了 `blog_index_toggle`，工具栏里那个按钮
 可以让读者在列表 / 卡片 / 表格之间切换。
 
-### 发布注记写成 OINK 1.5.1 的原生形态
+### 发布注记写成 OINK 的原生形态
 
 新增一个版本时，一篇发布注记长这样（中英各一份）：
 
@@ -228,7 +227,7 @@ Agent 要能照着做对。改写或新增文档页时遵守下面几条。
 ## 其它
 
 - 文案改动同时维护中英两版（`$zh` 分支 / `.md` 与 `.zh.md` 成对）。
-- 本站构建只需要 Hugo Extended、Go 与 Git；OINK 已内置运行资源，不需要 Node/npm。
+- 本站构建只需要标准版 Hugo、Go 与 Git。OINK 已内置运行资源。
 - 改完模板或 CSS 跑 `make check` 验证：它会做 production 构建并跑
   `bin/check_internal_links.py`。`static/css/*` 靠 md5 query string 破缓存，
   不需要手动改版本号。

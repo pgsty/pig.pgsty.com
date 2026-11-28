@@ -10,7 +10,7 @@
 {{- $base := printf "https://github.com/pgsty/pig/releases/download/%s" $tag -}}
 {{- $mirror := cond $zh "https://repo.pigsty.cc" "https://repo.pigsty.io" -}}
 {{- $pigstyDocs := cond $zh "https://pigsty.cc" "https://pigsty.io" -}}
-{{- $relPage := .Site.GetPage (printf "/blog/release/pig-%s" $v) -}}
+{{- $relPage := .Site.GetPage (printf "/release/pig-%s" $v) -}}
 {{- $relDate := "" -}}
 {{- with $relPage }}{{ $relDate = .Date.Format "2006-01-02" }}{{ end -}}
 {{- $rpm64 := printf "pig-%s-1.x86_64.rpm" $v -}}

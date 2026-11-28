@@ -39,13 +39,13 @@ data/home/metrics.yaml # landing page counters
 
 Blog URLs drop the `blog` prefix: `permalinks.page` and
 `permalinks.section` in `hugo.yaml` use `:sections[1:]`, so
-`content/blog/release/pig-1.6.0.md` publishes at
+`content/release/pig-1.6.0.md` publishes at
 `/release/pig-1.6.0/`. A new blog subsection is a new top-level prefix with
 no config change. Only `content/blog/_index.md` pins its own
 `url: /blog/`, because slicing its single section would resolve to `/`.
 
 Release notes are one dated post per version under
-`content/blog/release/`. Adding a release means adding a
+`content/release/`. Adding a release means adding a
 `pig-X.Y.Z.md` / `.zh.md` pair with `weight` ascending from the newest.
 
 Design records are dated bilingual posts under `content/blog/design/`. Their historical
@@ -129,7 +129,7 @@ that user questions filed against `pgsty/pig` stay separate from page comments.
 
 The pinned OINK module owns the documentation and blog layouts, navigation shell, search, table
 of contents, blocks and shortcodes, styles, scripts, fonts, and third-party
-runtimes. The site imports the pinned OINK 1.5.1 release as a Hugo Module.
+runtimes. The site pins the OINK Hugo Module in `go.mod`.
 
 The landing page and the download page keep their bespoke visual design, but
 they render *inside* the theme shell: OINK supplies `<head>`, the navbar, the
@@ -183,8 +183,8 @@ keep local overrides limited to PIG-specific behavior.
 
 ## Local development
 
-Install Hugo Extended 0.168.0, Go 1.27.3, and Git. OINK vendors its runtime
-assets, so this site does not require Node.js, npm, or a CDN.
+Install standard Hugo 0.169.0 or newer, the Go version in `go.mod`, and Git.
+OINK vendors its runtime assets.
 
 Debug against the latest sibling OINK checkout with an inline Hugo Module
 replacement (no Go workspace file is created):
