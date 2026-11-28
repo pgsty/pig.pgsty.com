@@ -105,6 +105,9 @@ pig ext info postgis
 pig ext info vector timescaledb
 ```
 
+查询单个扩展时，`pig ext info postgis -o json` 会在 `data.operations` 中列出安装、配置、建扩展和构建命令。
+文本表格显示同一组命令。配置和建扩展这两步按扩展的实际需要出现。
+
 ### ext avail {#ext-avail}
 
 以「操作系统 × 架构 × PostgreSQL 版本」矩阵展示扩展在哪些地方有包。别名：`matrix`。
