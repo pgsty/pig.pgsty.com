@@ -210,16 +210,19 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 | `--ip A,B,...` | 依次替换占位 IP `10.10.10.10`、`10.10.10.11` …… `10.10.10.19` |
 | 不带 `--ip` | 用控制节点的 IPv4 地址替换 `10.10.10.10`；有多个地址时询问，在 `-n` 或结构化输出下报错 |
 | `-g` | 为 `grafana_admin_password`、`pg_admin_password`、`pg_monitor_password`、`pg_replication_password`、`patroni_password`、`haproxy_admin_password`、`minio_secret_key`、`etcd_root_password`，以及文档中列出的 `DBUser.*`、`S3User.*`、`Vibe.Coding` 占位密码生成随机值 |
-| `-v N` | 设置 PostgreSQL 版本及对应的 locale；指定 `20` 时还会加入 `beta` 仓库 |
+| `-v N` | 设置 PostgreSQL 大版本和对应的 locale。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
 | `-r` / `-m` | 写入 `all.vars.region`；`china` 还会启用模板里预置的 Docker 与 pip 镜像 |
 | `--domain NAME` | 只替换完整的 `i.pigsty`，不碰仅包含这个字符串的其他域名 |
 | `-x` | 把 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 写入 `all.vars.proxy_env` |
 | CPU 少于 4 核 | 把 `node_tune` 与 `pg_conf` 切换为 `tiny` 配置 |
 {.full-width}
 
-不带 `-r` 或 `-m` 时，conf 根据网络状况判断区域并写入，覆盖模板里原有的值。绑定了 PostgreSQL 版本的模板
-（如 `fork/polar`、`fork/mssql`）保持自身版本，`-v` 指定其他版本时只给出警告。`conf/build/` 下的模板
-描述的是构建机而不是本机，所以保留占位 IP，也不做 SSH/sudo 检查。
+不带 `-r` 或 `-m` 时，conf 根据网络状况判断区域并写入，覆盖模板里原有的值。`conf/build/` 下的构建机模板保留占位 IP，跳过控制节点的 SSH/sudo 检查。
+
+生成 PG 19 配置时，conf 会从软件包下载和安装清单、预加载库、默认扩展和各数据库的扩展清单中移除可选的 TimescaleDB 与 Citus。
+混合版本模板按每份清单声明处的 PG 版本处理。如果指定的版本会让 Citus 集群使用 PG 19 或 20，conf 会给出警告并保留模板原有的 PostgreSQL 配置。例如，`citus -v 20` 和 `citus` 生成相同的 PG 18 配置。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
+
+内核分支模板遇到不支持的版本会在预检前报错。例如，`oriole -v 19` 以退出码 2 结束，保留已有输出文件。OpenHalo（`halo`）默认使用 PG 19。Babelfish（`mssql`）默认使用 PG 18，也支持显式指定 `-v 17`。按版本命名的模板（如 `pg19`）使用其固定的大版本。
 
 生成的密码只写入 `pigsty.yml`，命令输出里只列出改了哪些密码项，不显示密码本身。
 

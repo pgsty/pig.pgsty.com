@@ -2,7 +2,7 @@
 title: "Compile, Validate, Then Commit: The Native sty conf Pipeline"
 linkTitle: "Native sty conf"
 date: 2026-02-18
-lastmod: 2026-11-12
+lastmod: 2026-11-28
 description: "Why pig sty conf treats Inventory generation as a bounded compiler pipeline with path safety, structural mutations, secret discipline, and atomic output."
 tags: [sty, inventory]
 weight: 15
@@ -39,10 +39,9 @@ or truncate the destination after a late validation failure.
 The output Inventory may contain administrative credentials, so both file handling and result
 rendering are part of the security boundary.
 
-Pigsty groups templates into subdirectories while accepting short names such as `full`. Merely
-finding `ha/full.yml` is insufficient: build templates skip IP mapping and admin checks, and
-`fork/mssql` and `fork/polar` pin their PostgreSQL version. These rules must follow the selected
-template, regardless of the input spelling.
+Pigsty groups templates into subdirectories while accepting short names such as `full`. Build
+templates skip IP mapping and admin checks. Kernel templates constrain the PostgreSQL major.
+Both rules follow the resolved template path.
 
 ## Alternatives considered {#alternatives}
 
@@ -70,7 +69,7 @@ template, regardless of the input spelling.
 - leading `./`, the `conf/` prefix, and the `.yml` suffix are optional; traversal components are
   rejected before path cleaning, and invalid selected content does not trigger fallback;
 - the resolved mode drives preflight, mutation, and the existing `mode`/`template_path` result
-  fields; root `mssql`/`polar` remain version-pinned for older Pigsty installations;
+  fields. Legacy root kernel templates use the same version rules as their `fork/` counterparts.
 - absolute paths, traversal, path escape, and direct, symlink, symlinked-parent, or hard-link
   source/output aliasing are rejected;
 - parsing and IP-collision checks precede external preflight;
@@ -90,7 +89,8 @@ template, regardless of the input spelling.
 Use `sty conf` to generate a new Inventory from a known template. Use the lossless
 `pig inventory` workflow to edit an existing Inventory.
 
-Version-pinned templates keep their version and warn when a conflicting version request cannot apply.
+Kernel templates reject unsupported PostgreSQL majors before preflight. Citus templates warn and
+keep their original PostgreSQL settings when PG 19 or 20 is requested. [PostgreSQL 19 lifecycle](/design/postgresql-19-lifecycle/#contract) · [Implementation and tests](https://github.com/pgsty/pig/commit/7e83badf515b50c1036a4f523c3bfa72b6ebe4dc)
 
 Root precedence preserves existing installations. With the standard grouped layout, `full` and
 `ha/full` select the same template, as do `oss` and `build/oss`. Short-name collisions use the

@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-11-25
+lastmod: 2026-11-28
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -139,6 +139,14 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
     in help output), rewrites generic templates to PostgreSQL 19 without injecting `beta`, injects
     `beta` and emits a Beta warning for PostgreSQL 20, and emits a non-fatal warning when configuring
     PG 19 or 20 on a Linux `el8` host.
+  - During PG 19 rollout, omit optional TimescaleDB and Citus packages, preload libraries, and
+    database extensions in PG 19 declarations. Use the PG 19 package groups for `pgsql-time`
+    and `pgsql-olap`. Remove the testing module from beta-era `pg19.yml` templates.
+    Revisit the filter as each extension becomes available. [TimescaleDB catalog entry](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L2) · [Citus catalog entry](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L103)
+  - A PG 19 or 20 request for a Citus template produces a warning and skips the PostgreSQL
+    version adjustment. Kernel forks reject unsupported requests before preflight. OpenHalo
+    defaults to PG 19 and Babelfish to PG 18, with PG 17 selectable for Babelfish. Repository
+    and locale choices follow the effective major. [Configuration reference](/sty/#structural-mutations)
 - **Parameter tuning (`cli/postgres`):**
   - `pig pg tune` emits `io_workers` only when `pgVersion == 18`, omitting it on PostgreSQL 19+.
 
@@ -178,6 +186,13 @@ On 2026-11-25, `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'` pas
 PIG commit [`e85d512`](https://github.com/pgsty/pig/commit/e85d512d97dc244f846a18266bc4cd62c07233f0).
 EL 9 and Debian 12 container checks unpacked the local recipe bundles with `pig build spec`.
 They verified the PG19 Make target with `make -n` and checked that the retired goals fail.
+
+The `rich` template exercises installation, preloading, and database creation together. Generate it with
+`pig sty conf rich -v 19 -r default -s -n -O rich-pg19.yml`.
+`go test ./cli/sty -run 'Configure(PG19|Citus|Fork)'` covers mixed-major declarations, required
+Citus, and supported and unsupported kernel overrides. Running `-v 19` on all 54 templates at
+Pigsty `d71d9de` produced 46 inventories accepted by Ansible. The eight unsupported kernel
+templates exited with code 2. [PIG implementation and tests](https://github.com/pgsty/pig/commit/7e83badf515b50c1036a4f523c3bfa72b6ebe4dc) · [Pigsty templates](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
 
 When PostgreSQL 20 reaches GA, advance `PostgresActiveMajorVersions` to `[20, 19, 18, 17, 16]` and
 retarget `PostgresBetaMajorVersion` and `beta` repositories to PostgreSQL 21 testing.

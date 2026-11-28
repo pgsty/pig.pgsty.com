@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-11-25
+lastmod: 2026-11-28
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -109,6 +109,9 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
   - `pig build repo --beta`、`pig build tool --beta` 与 `pig build pgrx --beta` 在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26）
     指向 PostgreSQL 20 测试/Beta 目标，并在 `el8` 与 `d11` 上安全跳过。
   - `pig sty conf` 的 `-v` 接受 `15–19` 及显式 `20` beta（帮助文本显示 `19|18|17|16|15 (beta: 20)`），显式选择 `19` 时直接改写通用模板而不再注入 `beta` 模块，选择 `20` 时自动注入 `beta` 模块并发出 Beta 提示，并在 Linux `el8` 主机上选择 PG 19 或 20 时给出非致命告警。
+  - PG 19 过渡期内，从使用 PG 19 的清单中移除可选的 TimescaleDB 和 Citus 包、预加载库及数据库扩展，`pgsql-time` 与 `pgsql-olap` 使用 PG 19 对应的包组。
+    生成旧版 `pg19.yml` 时移除 Beta 时期的测试仓库。各扩展提供 PG 19 包后，分别复核过滤规则。[TimescaleDB 扩展条目](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L2) · [Citus 扩展条目](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L103)
+  - Citus 专用模板遇到 PG 19 或 20 请求时会给出警告，跳过 PostgreSQL 版本调整。内核分支遇到不支持的版本时在预检前报错。OpenHalo 默认使用 PG 19，Babelfish 默认使用 PG 18，也支持显式选择 PG 17。仓库与 locale 均按实际生效的版本选择。[配置参考](/zh/sty/#structural-mutations)
 - **参数调优（`cli/postgres`）：**
   - `pig pg tune` 仅在 `pgVersion == 18` 时输出 `io_workers`，PostgreSQL 19+ 不再输出该参数。
 
@@ -143,6 +146,11 @@ PostgreSQL 18。EL 8 主机继续正常构建与安装 PostgreSQL 15–18，不�
 2026-11-25，PIG 提交 [`e85d512`](https://github.com/pgsty/pig/commit/e85d512d97dc244f846a18266bc4cd62c07233f0)
 通过了 `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'`。
 在 EL 9 和 Debian 12 容器内用 `pig build spec` 展开本地配方包，以 `make -n` 验证了 PG19 目标可用，同时确认旧版目标会被拒绝。
+
+`rich` 模板同时声明了 TimescaleDB 的安装、预加载和数据库扩展。运行
+`pig sty conf rich -v 19 -r default -s -n -O rich-pg19.yml` 可复核生成结果。
+`go test ./cli/sty -run 'Configure(PG19|Citus|Fork)'` 覆盖混合版本声明、Citus 的告警回退以及内核分支的默认版本与兼容性检查。
+对 Pigsty 提交 `d71d9de` 的全部 54 个模板指定 `-v 19`，46 份生成的 Inventory 通过了 Ansible 校验，8 个不支持 PG 19 的内核模板以退出码 2 结束。[PIG 实现与测试](https://github.com/pgsty/pig/commit/7e83badf515b50c1036a4f523c3bfa72b6ebe4dc) · [验收用的 Pigsty 模板](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
 
 后续当 PostgreSQL 20 正式发布时，将 `PostgresActiveMajorVersions` 推进至 `[20, 19, 18, 17, 16]`，并将
 `PostgresBetaMajorVersion` 与 `beta` 仓库顺移至 PostgreSQL 21 testing。

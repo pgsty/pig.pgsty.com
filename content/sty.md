@@ -229,7 +229,7 @@ unchanged.
 | `--ip A,B,...` | Replaces the placeholders `10.10.10.10`, `10.10.10.11`, ... `10.10.10.19` in order |
 | no `--ip` | Uses the controller's IPv4 address for `10.10.10.10`; asks when there are several, and fails under `-n` or structured output |
 | `-g` | Sets random values for `grafana_admin_password`, `pg_admin_password`, `pg_monitor_password`, `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `minio_secret_key`, `etcd_root_password`, and the documented `DBUser.*`, `S3User.*`, and `Vibe.Coding` placeholder passwords |
-| `-v N` | Sets the PostgreSQL version and matching locale; with `20`, also adds the `beta` repository |
+| `-v N` | Sets the PostgreSQL major version and locale. For PG 20, conf adds `beta` to global repository module lists containing `pgsql`. |
 | `-r` / `-m` | Writes `all.vars.region`; `china` also turns on the template's Docker and pip mirrors |
 | `--domain NAME` | Replaces the exact `i.pigsty` token, not names that merely contain it |
 | `-x` | Writes `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY` into `all.vars.proxy_env` |
@@ -237,10 +237,19 @@ unchanged.
 {.full-width}
 
 Without `-r` or `-m`, conf detects the region from network conditions and writes it, replacing the
-template's own value. Templates pinned to a PostgreSQL version, such as `fork/polar` or `fork/mssql`,
-keep their version and warn when `-v` asks for another. Templates under `conf/build/` keep their
-placeholder IPs and skip the SSH/sudo checks, because they describe build hosts rather than this
-controller.
+template's own value. Build templates under `conf/build/` keep their placeholder IPs and skip
+the controller's SSH/sudo checks.
+
+On PG 19, conf removes optional TimescaleDB and Citus entries from package downloads and installs,
+preload libraries, and default and per-database extension lists. Each list follows the major at
+its declaration. If the request would put a Citus cluster on PG 19 or 20, conf warns and keeps
+the template's original PostgreSQL settings. For example, `citus -v 20` generates the same PG 18
+configuration as `citus`. Older `pg19.yml` templates also drop the `beta` repository.
+
+Kernel fork templates reject unsupported majors before preflight. For example, `oriole -v 19`
+exits with code 2 and leaves the destination untouched. OpenHalo (`halo`) defaults to PG 19.
+Babelfish (`mssql`) defaults to PG 18 and also accepts `-v 17`. Version-named templates such
+as `pg19` keep their pinned major.
 
 Generated passwords are written only to `pigsty.yml`; the command output names the identifiers it
 changed, not their values.
