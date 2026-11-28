@@ -2,7 +2,7 @@
 title: "为什么 PIG 保持扁平的 Cobra 命令层"
 linkTitle: "扁平 Cobra 命令层"
 date: 2026-06-30
-lastmod: 2026-10-13
+lastmod: 2026-11-29
 description: "一个顶层命令对应 cmd 中一个文件，具体行为进入 cli 与 internal 包的源码布局决策。"
 tags: [cli]
 weight: 30
@@ -60,6 +60,9 @@ PIG 的命令族很大，但它们的公开语法是一个整体。把语法集�
 约定记录在 [`9eb70db`](https://github.com/pgsty/pig/commit/9eb70db)，
 随后由大型命令面整合提交 [`fb93602`](https://github.com/pgsty/pig/commit/fb93602) 落实。
 Guard 测试检查别名冲突与命令注册，实现层行为则由各包测试验证。
+
+仓库测试扫描各构建目标的 Go 生产源码。`cli` 包之间新增未获准的依赖，或最后一处导入已删除却仍保留许可，
+都会让检查失败。直接导入旧版 YAML v2 或 v3 库也会被拦截。[架构测试](https://github.com/pgsty/pig/blob/55560a6235d7eb4ff9111fff51ac4b9b931dd34c/architecture_test.go)
 
 ## 当前状态 {#status}
 

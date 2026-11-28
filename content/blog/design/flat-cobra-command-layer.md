@@ -2,7 +2,7 @@
 title: "Why PIG Keeps the Cobra Command Layer Flat"
 linkTitle: "Flat Cobra Layer"
 date: 2026-06-30
-lastmod: 2026-10-13
+lastmod: 2026-11-29
 description: "The source-layout decision that keeps one top-level command in one cmd file and moves concrete behavior into cli and internal packages."
 tags: [cli]
 weight: 30
@@ -74,6 +74,11 @@ The convention was recorded in
 consolidation in [`fb93602`](https://github.com/pgsty/pig/commit/fb93602). Guard tests check alias
 collisions and command registration, while package tests exercise the implementation beneath the
 Cobra layer.
+
+The repository tests scan production Go files across build targets. They flag new `cli`
+package-to-package dependencies outside the approved list and permissions left behind after the
+last import is removed. They also reject direct imports of the legacy YAML v2 and v3 libraries.
+[Architecture tests](https://github.com/pgsty/pig/blob/55560a6235d7eb4ff9111fff51ac4b9b931dd34c/architecture_test.go)
 
 ## Current status {#status}
 
