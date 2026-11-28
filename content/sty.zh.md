@@ -274,6 +274,9 @@ pig sty get {{< param pigsty_version >}}  # 指定版本
 pig sty get -m     # 优先使用 pigsty.cc 镜像
 ```
 
+每次下载都单独查询版本列表。国际仓库和中国仓库都返回有效列表时，优先使用国际仓库的列表。
+`-m` 将压缩包地址切换到中国镜像，并保留选中列表中已有的校验和。
+
 ## sty grafana {#sty-grafana}
 
 Pigsty 的监控仪表盘是 `~/pigsty/files/grafana` 下的 JSON 文件。`sty grafana`（别名 `gf`）通过 HTTP API

@@ -307,6 +307,9 @@ pig sty get {{< param pigsty_version >}}  # a specific version
 pig sty get -m     # prefer the pigsty.cc mirror
 ```
 
+Each download queries the release list. If both repositories return usable lists, the international list takes precedence.
+With `-m`, the archive URL points to the China mirror and retains any checksum from the selected list.
+
 ## sty grafana {#sty-grafana}
 
 Pigsty's monitoring dashboards are JSON files under `~/pigsty/files/grafana`. `sty grafana` (alias
