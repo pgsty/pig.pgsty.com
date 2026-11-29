@@ -148,8 +148,11 @@ pig pt set ttl=60 max_connections=200 synchronous_mode=on
 - Without `--yes`, patronictl shows the diff and asks for confirmation. `--yes` passes native
   `--force`. With JSON or YAML output, `--yes` is required, as described in
   [Plans and confirmation](/cmd/#plan-and-confirm).
-- `--plan` changes nothing. It prints the selected configuration file and the native command,
-  including the values you gave, while redacting credentials in `--dcs-url`.
+- `--plan` changes nothing and does not create or rewrite `~/.pig/config.yml`. It prints the
+  selected configuration file and the native command, including the values you gave, while
+  redacting credentials in `--dcs-url` (failing closed on opaque or ambiguous forms). Follow-up
+  commands preserve safe target flags (`-c`, `--dbsu`, `--dcs-url`, `--insecure`) and omit copyable
+  execution commands when `--dcs-url` credentials were redacted.
 - If a changed parameter needs a restart, PIG reminds you to check `pig pt list` and then run
   `pig pt restart CLUSTER --pending`.
 

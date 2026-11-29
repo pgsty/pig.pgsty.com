@@ -64,8 +64,8 @@ PIG 不再维护一份持续变化的 Patronictl 命令树副本。
 输出模式拒绝、`--` 逃逸与本地辅助命令冲突。最终 help 路径修正在 v1.6.0 前完成。
 
 配置文件、DCS 地址和 TLS 选项现在随本次操作传递。并行转发测试为两个数据库账户分别指定配置，检查各自收到的完整参数。
-`pt set --plan` 在文本、JSON 和 YAML 输出中对 `--dcs-url` 的用户信息、查询参数与片段脱敏，实际执行仍保留原始地址。
-[配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [计划 DCS 凭据脱敏](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a)
+`pt set --plan` 按分层 URL 与裸 `host[:port]` 端点白名单对 `--dcs-url` 凭据脱敏（不透明或歧义输入默认整体遮蔽），在后续与验证命令中保留安全目标参数（`-c`、`--dbsu`、`--dcs-url`、`--insecure`），当 DCS 凭据被脱敏时省略可复制的执行命令；结构化 `pt list` 与 `pt status` 的错误详情也会清洗回显的 DCS URL 凭据。
+[配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [计划 DCS 凭据脱敏](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a) · [脱敏加固与目标保留](https://github.com/pgsty/pig/commit/36fa552fdfecf98c22f9d6d001482adc0f06aa55)
 
 ## 当前状态 {#status}
 

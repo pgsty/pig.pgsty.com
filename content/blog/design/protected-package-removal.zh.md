@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-11<br>
-> **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。卸载计划锁定大版本的行为已在 [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) 和 [`b324b5b`](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) 实现。<br>
+> **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。卸载计划锁定大版本的行为已在 [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5)、[`b324b5b`](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) 和 [`8b4562a`](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356) 实现。<br>
 > **当前参考：** [`pig ext rm`](/zh/ext/#ext-rm)<br>
 > **范围：** `ext rm` 的软件包选择；不包含包管理器依赖事务模拟。
 
@@ -90,8 +90,9 @@ PL/Tcl 与 PL/TclU 共用语言包，PL/Perl 与 PL/PerlU 也一样。因此不�
 但升级保护作为单独的范围建议，本卸载设计不自动扩大为禁止更新。
 
 卸载计划的 `command` 锁定本次解析出的大版本。之后即使 `pg_config` 符号链接指向另一套安装，
-执行这条命令的目标也不会随之改变。包含 OpenHalo 的请求只要在 PG 19 下得到完全相同的软件包集合与安全判定（例如与 `pg19-server` 等显式大版本别名组合），
-计划就锁定为 19。仅当隐式选择混入依赖其他大版本的软件包、单个 `-v` 无法同时表达两个目标时，计划才提示按大版本分别预览。每次卸载都要通过原有的保护检查。
+执行这条命令的目标也不会随之改变。包含 OpenHalo 的请求只要在 PG 19 下得到完全相同的有序软件包列表、缺失/无包项以及安全判定（含保护提示文案），
+计划就锁定为 19。仅当隐式选择混入解析结果或保护提示依赖其他大版本的软件包、单个 `-v` 无法同时表达两个目标时，计划才提示按大版本分别预览。
+`ext rm` 在解析前统一拒绝不支持的 `=VERSION` 参数，每次卸载仍需通过原有的保护检查。
 
 ## 影响 {#impact}
 
@@ -112,4 +113,4 @@ PL/Tcl 与 PL/TclU 共用语言包，PL/Perl 与 PL/PerlU 也一样。因此不�
 
 ## 当前状态 {#status}
 
-保护规则于 2026-11-11 获批，最初的实现随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。后续的计划命令测试覆盖按路径选择安装、OpenHalo 与显式大版本别名或未知名称组合、以及真正跨大版本的混合请求（含受保护扩展）。[大版本锁定计划](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [OpenHalo 重放等价判定](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) · [当前参考](/zh/ext/#ext-rm)
+保护规则于 2026-11-11 获批，最初的实现随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。后续的计划命令测试覆盖按路径选择安装、OpenHalo 与显式大版本别名或未知名称组合、Debian 保护提示对齐、`=VERSION` 拒绝、缺失与无包风险区分、以及真正跨大版本的混合请求。[大版本锁定计划](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [OpenHalo 重放等价判定](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) · [提示对齐与卸载参数校验](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356) · [当前参考](/zh/ext/#ext-rm)

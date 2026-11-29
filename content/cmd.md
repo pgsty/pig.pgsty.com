@@ -180,8 +180,8 @@ pig install postgresql18 -n    # -n: no translation, use the name as is
 |:---|:---|
 | `-v, --version` | PostgreSQL major version for translation; default is the detected installation |
 | `-p, --path` | Select a PostgreSQL installation by its `pg_config` path |
-| `-n, --no-translation` | Pass names to the package manager unchanged |
-| `--plan` | Print the package-manager command without running it |
+| `-n, --no-translation` | Skip alias and `$v` translation while keeping each operand intact (still trims surrounding whitespace and parses `=VERSION`) |
+| `--plan` | Print the package-manager command without running it or writing `~/.pig/config.yml` |
 | `-y, --yes` | Answer yes to the package manager |
 {.full-width}
 
@@ -190,8 +190,9 @@ those hosts.
 
 When you save an install plan, its `command` keeps the `-v`, `-p`, `-n`, and `-y` options you
 supplied. The install action shows the native package-manager arguments for that request.
-Package operands starting with `-` are rejected before invoking the package manager; raw operands
-keep their original boundaries without whitespace or comma splitting or `$v` substitution.
+Operands starting with `-` (and trailing `-` on APT/Debian, which would remove packages) are
+rejected before invoking the package manager in both execution and `--plan` paths. With `-n`, raw
+operands keep their original boundaries without whitespace or comma splitting or `$v` substitution.
 
 ## pig context {#pig-context}
 

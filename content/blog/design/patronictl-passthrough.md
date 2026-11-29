@@ -75,8 +75,8 @@ help without configuration, output-mode rejection, the `--` escape, and local-he
 The final help-path refinement landed before v1.6.0.
 
 Each operation carries its selected config file, DCS URL and TLS option. A parallel forwarding test checks the complete argument list for two database users with different configs.
-`pt set --plan` redacts userinfo, query parameters, and fragments in `--dcs-url` across text, JSON, and YAML outputs while keeping the raw URL for execution.
-[Config scoping](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [Plan DCS redaction](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a)
+`pt set --plan` redacts credentials in `--dcs-url` using an allowlist of hierarchical URLs and bare `host[:port]` peers (failing closed on opaque or ambiguous forms), preserves safe target selectors (`-c`, `--dbsu`, `--dcs-url`, `--insecure`) in follow-up and verification commands, and omits copyable execute commands when DCS credentials were redacted. Structured `pt list` and `pt status` error details also scrub echoed DCS URL credentials.
+[Config scoping](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [Plan DCS redaction](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a) · [Hardened redaction & target scoping](https://github.com/pgsty/pig/commit/36fa552fdfecf98c22f9d6d001482adc0f06aa55)
 
 ## Current status {#status}
 

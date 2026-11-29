@@ -104,14 +104,16 @@ v1.10.0 已提交修订的固定源码与回归测试证据包括：
 结果和计划把写入失败返回给调用方。渲染计划时，程序在输出副本上填入默认 API 版本，同一份计划可以重复读取。
 [渲染和写入测试](https://github.com/pgsty/pig/commit/2629796369e6a84b71307c4d9cedee3917325af0)
 
-`ext info` 完整表格的属性、软件包信息和操作命令均来自当前目录中的同一条记录。程序在名称和软件包两个索引中，
-按结果的扩展名、软件包和扩展版本匹配记录；当自定义目录中两个索引命中三元组完全相同的不同行时，按已采集字段消歧，使文本与结构化输出描述同一条记录。
-同版本的记录重载后，整张表随之更新。找不到对应记录时，简版文本显示已采集的字段。
-测试覆盖了软件包别名查询、自定义重复目录行，以及用同一个结果对象接收多次 JSON 或 YAML 解码的情况。
-[单行渲染](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [重复条目消歧](https://github.com/pgsty/pig/commit/fc0a52697234b4a34cd4c4f037b1463eef56b895)
+`ext info` 完整表格的属性、软件包信息和操作命令均来自当前目录中的同一条记录。
+实时结果会固定到当前目录所选中的那一行；同版本目录重载后，完整表格读取重载后的目录行，而已采集的 JSON/YAML 载荷保留采集时的快照。
+解码结果在名称和软件包两个索引中按精确的名称、软件包与版本匹配，当自定义目录出现重复三元组时按全部已采集字段消歧，平局时回退到已采集字段的简版显示而不猜测。
+[单行渲染](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [重复条目绑定](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12)
 
-`pig install` 在执行与 `--plan` 路径中均于调用包管理器前拒绝以 `-` 开头的软件包参数，原始包名保留完整操作数边界，不按空白或逗号拆分，也不替换 `$v`。
-[安装参数边界](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8)
+软件包操作（`pig install`、`ext add`/`rm`/`update` 与 `ext import`）在调用原生工具前会拒绝以 `-` 开头的包名，
+并在 APT/Debian 安装路径中拒绝会反转动作的尾部 `-` 参数，执行与 `--plan` 路径均返回非零退出码。
+使用 `pig install -n` 时原始包名保留完整参数边界，不按空白或逗号拆分、也不替换 `$v`；普通模式未命中目录时维持原有回退行为。
+`--plan` 预览采用只读配置初始化，不会创建或修改 `~/.pig/config.yml`。
+[安装参数边界](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT 与 ext 参数校验](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [只读 `--plan` 初始化](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
 
 ## 当前状态 {#status}
 

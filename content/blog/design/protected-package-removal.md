@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-11<br>
-> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned plan commands are implemented in [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) and [`b324b5b`](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1).<br>
+> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned plan commands are implemented in [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5), [`b324b5b`](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1), and [`8b4562a`](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356).<br>
 > **Current reference:** [`pig ext rm`](/ext/#ext-rm)<br>
 > **Scope:** Package selection for `ext rm`; package-manager dependency simulation remains outside this scope.
 
@@ -107,10 +107,11 @@ there is a separate proposed extension of scope; this removal design does not si
 
 A removal plan pins the resolved major in its `command` so a later change to the `pg_config`
 symlink cannot redirect the command. Requests containing OpenHalo pin major 19 whenever PG 19
-resolves the exact same package set and safety outcome (including OpenHalo paired with explicit
-major aliases such as `pg19-server`). When an implicit selection mixes OpenHalo with packages whose
-resolution depends on another major, a single `-v` cannot select both, and the plan advises
-separate previews. Each request still goes through the usual protection checks.
+produces the exact same ordered package list, missing/unavailable items, and safety outcome
+(including protection diagnostics). When an implicit selection mixes OpenHalo with packages whose
+resolution or protection guidance depends on another major, a single `-v` cannot select both, and
+the plan advises separate previews. `ext rm` rejects unsupported `=VERSION` specifiers before
+resolution, and every request still goes through the usual protection checks.
 
 ## Consequences {#impact}
 
@@ -135,4 +136,4 @@ status using isolated fake executables rather than uninstalling host packages.
 
 ## Current status {#status}
 
-The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo combined with explicit major aliases or unknown names, and genuinely mixed-major requests, including protected operands. [Major-pinned plans](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [OpenHalo replay equivalence](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) · [Current reference](/ext/#ext-rm)
+The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo combined with explicit major aliases or unknown names, Debian protected-hint alignment, `=VERSION` rejection, distinct missing vs unavailable risks, and genuinely mixed-major requests. [Major-pinned plans](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [OpenHalo replay equivalence](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) · [Hint alignment & rm guards](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356) · [Current reference](/ext/#ext-rm)

@@ -35,7 +35,7 @@ Passing the result directly gives each caller the information it needs for its o
 
 The two repository checks and the Google reachability check share a 1.5-second deadline.
 A usable international repository list takes precedence. The China list is the fallback.
-When a repository responds and Google does not, the inferred region is China.
+When a repository returns a parseable non-empty release list and Google is unreachable, the inferred region is China.
 A caller that requests the China mirror uses that host for archive URLs and retains the checksums from the selected list.
 
 A partial version selects the highest matching stable release at a component boundary.
