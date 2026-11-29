@@ -105,15 +105,16 @@ v1.10.0 已提交修订的固定源码与回归测试证据包括：
 [渲染和写入测试](https://github.com/pgsty/pig/commit/2629796369e6a84b71307c4d9cedee3917325af0)
 
 `ext info` 完整表格的属性、软件包信息和操作命令均来自当前目录中的同一条记录。
-实时结果会固定到当前目录所选中的那一行；同版本目录重载后，完整表格读取重载后的目录行，而已采集的 JSON/YAML 载荷保留采集时的快照。
-解码结果在名称和软件包两个索引中按精确的名称、软件包与版本匹配，当自定义目录出现重复三元组时按全部已采集字段消歧，平局时回退到已采集字段的简版显示而不猜测。
-[单行渲染](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [重复条目绑定](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12)
+实时结果会固定到当前目录选中的那一行，并在同版本目录重载后按原查找索引重新绑定，而已采集的 JSON/YAML 载荷保留采集时的快照。
+JSON/YAML 解码会清空私有行指针，在名称和软件包两个索引中按精确的名称、软件包与版本匹配；自定义目录出现重复三元组时按已采集字段（元数据、属性、包信息与操作命令）消歧，平局时回退到简版显示而不猜测。
+[单行渲染](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [重复条目绑定](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12) · [解码重置与重载重绑](https://github.com/pgsty/pig/commit/571a788932d494cfa0d7702f1d9902a4b24ca8d4)
 
-软件包操作（`pig install`、`ext add`/`rm`/`update` 与 `ext import`）在调用原生工具前会拒绝以 `-` 开头的包名，
-并在 APT/Debian 安装路径中拒绝会反转动作的尾部 `-` 参数，执行与 `--plan` 路径均返回非零退出码。
-使用 `pig install -n` 时原始包名保留完整参数边界，不按空白或逗号拆分、也不替换 `$v`；普通模式未命中目录时维持原有回退行为。
+`pig install` 在解析前与展开后均拒绝空白、以 `-` 开头以及 APT/Debian 下以 `-` 结尾的参数，执行与 `--plan` 均返回退出码 2。
+`ext add`、`ext rm`、`ext update` 与 `ext import` 在调用原生工具前校验最终解析出的软件包名（拒绝空白、仅含分隔符的空展开、前导 `-`、APT 安装/升级的尾部 `-` 以及 APT 卸载的尾部 `+`/`-`）；
+支持 `--plan` 的命令（`pig install`、`ext add`、`ext rm`）遇到非法输入或非法展开包名均返回退出码 2，而 `ext add --plan` 中未命中目录的普通名称仍按未找到报告。
+使用 `pig install -n` 时原始包名保留完整参数边界，不按空白或逗号拆分、也不替换 `$v`（仍会裁剪首尾空白并解析 `=VERSION`）；普通模式未命中目录时维持原有回退行为。
 `--plan` 预览采用只读配置初始化，不会创建或修改 `~/.pig/config.yml`。
-[安装参数边界](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT 与 ext 参数校验](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [只读 `--plan` 初始化](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
+[安装参数边界](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT 与 ext 参数校验](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT 卸载修饰符与空展开拦截](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [只读 `--plan` 初始化](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
 
 ## 当前状态 {#status}
 

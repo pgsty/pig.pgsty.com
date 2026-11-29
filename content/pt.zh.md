@@ -134,11 +134,12 @@ pig pt set ttl=60 max_connections=200 synchronous_mode=on
 #   --set ttl=60 --pg max_connections=200 --set synchronous_mode=on
 ```
 
+- 以 `-` 开头的键会被拒绝。
 - 值按 YAML 解析。`KEY=null` 和 `KEY=` 都会删除该键。
 - 不加 `--yes` 时，由 patronictl 展示差异并请求确认；`--yes` 会传入原生的 `--force`。
   使用 JSON 或 YAML 输出时必须加 `--yes`，见[计划与确认](/zh/cmd/#plan-and-confirm)。
-- `--plan` 不做任何修改，也不会创建或改写 `~/.pig/config.yml`，只打印选定的配置文件和转换后的原生命令（包含你给出的值，并对 `--dcs-url` 中的连接凭据脱敏，遇到不透明或歧义形式时默认整体遮蔽）。后续命令会保留安全的目标选项（`-c`、`--dbsu`、`--dcs-url`、`--insecure`），当 `--dcs-url` 含已脱敏凭据时省略可直接复制的执行命令。
-- 改动了需要重启才生效的参数时，PIG 会提醒你先看 `pig pt list`，再执行 `pig pt restart CLUSTER --pending`。
+- `--plan` 不做任何修改，也不会创建或改写 `~/.pig/config.yml`，只打印选定的配置文件和转换后的原生命令（包含你给出的值，并对 `--dcs-url` 中的连接凭据脱敏，遇到空白、不透明或歧义形式时默认整体遮蔽）。后续命令会保留安全的目标选项（`-c`、`--dbsu`、`--dcs-url`、`--insecure`），当 `--dcs-url` 含已脱敏凭据时省略可直接复制的执行命令。
+- 改动了需要重启才生效的参数时，PIG 会提醒你按相同目标选项先看 `pig pt list`，再执行 `pig pt restart CLUSTER --pending`。
 
 ## 服务管理 {#service-management}
 

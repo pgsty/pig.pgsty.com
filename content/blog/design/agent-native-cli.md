@@ -118,20 +118,26 @@ Command tests record calls to `pg_config`. A host-only request and an invalid mo
 Result and plan printers return destination write errors. Rendering a plan fills the default API version on the output copy, so callers can render the same plan repeatedly. [Rendering and write-error tests](https://github.com/pgsty/pig/commit/2629796369e6a84b71307c4d9cedee3917325af0)
 
 The full `ext info` table uses one current catalog row for its flags, package metadata and
-operation commands. Live results stay pinned to the row selected from the current catalog;
-reloading the catalog at the same version updates live full-table rendering from the reloaded row
-while already-collected JSON/YAML payloads retain their snapshot. Decoded results match exact
-name, package, and version across both indexes, disambiguating duplicate custom rows by collected
-fields and falling back to compact display on an ambiguous tie rather than guessing.
-[Single-row rendering](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [Duplicate-row pinning](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12)
+operation commands. Live results stay pinned to the row selected from the current catalog and
+rebind through their original lookup index after a same-version catalog reload, while already-collected
+JSON/YAML payloads retain their snapshot. Decoding JSON or YAML resets private row pins and matches
+exact name, package, and version across both indexes, disambiguating duplicate custom rows by
+collected fields (metadata, properties, packages, and operations) and falling back to compact display
+on an ambiguous tie rather than guessing.
+[Single-row rendering](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [Duplicate-row pinning](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12) · [Decode reset & reload rebind](https://github.com/pgsty/pig/commit/571a788932d494cfa0d7702f1d9902a4b24ca8d4)
 
-Package operations (`pig install`, `ext add`/`rm`/`update`, and `ext import`) reject option-like
-package names starting with `-` (and trailing `-` on APT/Debian installs, which would reverse an
-install into removal) before invoking native tools, exiting non-zero in both execution and `--plan`
-paths. With `pig install -n`, raw operands keep their original boundaries without whitespace or
-comma splitting or `$v` substitution, while normal unmapped fallbacks keep baseline splitting.
-`--plan` previews initialize configuration read-only without creating or changing `~/.pig/config.yml`.
-[Install operand boundaries](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT & ext argv guards](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [Read-only `--plan` init](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
+`pig install` rejects blank, leading-`-`, and (on APT/Debian) trailing-`-` operands both before
+resolution and after expansion, exiting 2 in both execution and `--plan`. `ext add`, `ext rm`,
+`ext update`, and `ext import` validate final resolved package names before invoking native tools
+(rejecting blank names, empty separator-only expansions, leading `-`, APT trailing `-` on
+install/upgrade, and APT trailing `+`/`-` on removal); the commands with `--plan` (`pig install`,
+`ext add`, and `ext rm`) exit 2 on invalid operands or invalid resolved package names, while unknown
+extension names in `ext add --plan` remain reported as not found. With `pig install -n`, raw
+operands keep their original boundaries without whitespace or comma splitting or `$v` substitution
+(while still trimming surrounding whitespace and parsing `=VERSION`), and normal unmapped fallbacks
+keep baseline splitting. `--plan` previews initialize configuration read-only without creating or
+changing `~/.pig/config.yml`.
+[Install operand boundaries](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT & ext argv guards](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT removal & empty-expansion guards](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [Read-only `--plan` init](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
 
 ## Current status {#status}
 
