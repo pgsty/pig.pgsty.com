@@ -190,9 +190,11 @@ those hosts.
 
 When you save an install plan, its `command` keeps the `-v`, `-p`, `-n`, and `-y` options you
 supplied. The install action shows the native package-manager arguments for that request.
-Operands starting with `-` (and trailing `-` on APT/Debian, which would remove packages) are
-rejected before invoking the package manager in both execution and `--plan` paths. With `-n`, raw
-operands keep their original boundaries without whitespace or comma splitting or `$v` substitution.
+Both execution and `--plan` check the requested package name and the expanded native operands.
+A leading `-` is invalid. On Debian, a trailing `-` on the package name would request removal
+and is rejected. A version prefix can end in `-`. For example, `bash=5.2.15-` is passed to APT
+as the single argument `bash=5.2.15-*`. With `-n`, each operand retains its boundaries and `$v`
+stays literal.
 
 ## pig context {#pig-context}
 

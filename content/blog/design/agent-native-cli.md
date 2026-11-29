@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-02-12<br>
-> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements are implemented in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20), without a release claim. The collection and output refinements of 2026-11-29 are implemented in source.<br>
+> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements are implemented in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20), without a release claim. The 2026-11-29 source also covers collection, output, and package operand validation.<br>
 > **Current reference:** [`pig` command overview](/cmd/)<br>
 > **Scope:** PIG-owned commands and their machine-consumption contract; opaque passthrough commands keep their native interface.
 
@@ -126,8 +126,12 @@ collected fields (metadata, properties, packages, and operations) and falling ba
 on an ambiguous tie rather than guessing.
 [Single-row rendering](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [Duplicate-row pinning](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12) · [Decode reset & reload rebind](https://github.com/pgsty/pig/commit/571a788932d494cfa0d7702f1d9902a4b24ca8d4)
 
-`pig install` rejects blank, leading-`-`, and (on APT/Debian) trailing-`-` operands both before
-resolution and after expansion, exiting 2 in both execution and `--plan`. `ext add`, `ext rm`,
+`pig install` validates the requested name before alias resolution and the native operands after
+expansion. Blank names, a leading `-`, or an APT removal suffix on a package name exit 2 in both
+execution and `--plan`. A Debian revision prefix may end in `-`. APT receives `bash=5.2.15-*`
+for `bash=5.2.15-`, as one operand. [Version-prefix and removal-modifier tests](https://github.com/pgsty/pig/commit/8b101a3e9e6f0db7ae532dfac0df75242d824d65)
+
+`ext add`, `ext rm`,
 `ext update`, and `ext import` validate final resolved package names before invoking native tools
 (rejecting blank names, empty separator-only expansions, leading `-`, APT trailing `-` on
 install/upgrade, and APT trailing `+`/`-` on removal); the commands with `--plan` (`pig install`,
@@ -138,6 +142,11 @@ operands keep their original boundaries without whitespace or comma splitting or
 keep baseline splitting. `--plan` previews initialize configuration read-only without creating or
 changing `~/.pig/config.yml`.
 [Install operand boundaries](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT & ext argv guards](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT removal & empty-expansion guards](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [Import empty-expansion guard](https://github.com/pgsty/pig/commit/2daa86f3bd7ed6bc0ca77bfa398cf472d91a90c0) · [Read-only `--plan` init](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
+
+`ext import` resolves and validates the full request before checking download tools or creating
+the destination. An invalid expansion exits 2, including when the output path is unusable or tools
+are missing. An entirely unavailable selection exits 6. For a mixed selection the result retains
+completed downloads, lists the unavailable names, and exits 1. [Import ordering and partial-result tests](https://github.com/pgsty/pig/commit/a770c21329d90975a17e66c43935909785f67615)
 
 ## Current status {#status}
 

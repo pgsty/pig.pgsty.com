@@ -138,8 +138,9 @@ pig pt set ttl=60 max_connections=200 synchronous_mode=on
 - 值按 YAML 解析。`KEY=null` 和 `KEY=` 都会删除该键。
 - 不加 `--yes` 时，由 patronictl 展示差异并请求确认；`--yes` 会传入原生的 `--force`。
   使用 JSON 或 YAML 输出时必须加 `--yes`，见[计划与确认](/zh/cmd/#plan-and-confirm)。
-- `--plan` 不做任何修改，也不会创建或改写 `~/.pig/config.yml`，只打印选定的配置文件和转换后的原生命令（包含你给出的值，并对 `--dcs-url` 中的连接凭据脱敏，遇到空白、不透明或歧义形式时默认整体遮蔽）。后续命令会保留安全的目标选项（`-c`、`--dbsu`、`--dcs-url`、`--insecure`），当 `--dcs-url` 含已脱敏凭据时省略可直接复制的执行命令。
-- 改动了需要重启才生效的参数时，PIG 会提醒你按相同目标选项先看 `pig pt list`，再执行 `pig pt restart CLUSTER --pending`。
+- `--plan` 预览选中的配置文件和有序的原生命令参数，不修改集群或 `~/.pig/config.yml`。计划会显示删除参数的操作，以及 `ttl=60`、`shared_buffers=4GB` 等可识别的标量设置。连接串、自定义 GUC 等其他值显示为 `<redacted>`。要应用含遮蔽值的改动，请在原命令上加 `--yes` 重新执行。
+- 计划中的后续命令和执行后的提示都会带上选定配置的绝对路径和实际使用的 `--dbsu`，包括从环境变量取得的值。安全的 `--dcs-url` 和 `--insecure` 也会保留。PIG 会遮蔽 DCS 地址中的凭据、查询串和片段，对有歧义的端点整体遮蔽。当目标被遮蔽时，每一步后续操作都应使用原来的目标选项。如果只有设置值被遮蔽，仍可复制集群核验命令。
+- PostgreSQL 参数需要重启时，先用 `pig pt list` 确认哪些成员处于待重启状态，再对同一目标执行 `pig pt restart CLUSTER --pending`。
 
 ## 服务管理 {#service-management}
 

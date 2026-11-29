@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-07-21<br>
-> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。2026-11-29 的调用级配置隔离与计划 DCS 凭据脱敏已在源码中实现。<br>
+> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。2026-11-29 的源码已实现按调用选择目标、计划脱敏和保留目标的后续命令。<br>
 > **当前参考：** [`pig pt`](/zh/pt/)<br>
 > **范围：** Patronictl 集群命令，以及 PIG 拥有的配置选择、参数设置、服务、状态和日志辅助功能。
 
@@ -64,8 +64,10 @@ PIG 不再维护一份持续变化的 Patronictl 命令树副本。
 输出模式拒绝、`--` 逃逸与本地辅助命令冲突。最终 help 路径修正在 v1.6.0 前完成。
 
 配置文件、DCS 地址和 TLS 选项现在随本次操作传递。并行转发测试为两个数据库账户分别指定配置，检查各自收到的完整参数。
-`pt set` 拒绝以 `-` 开头的键名。`pt set --plan` 按分层 URL（校验主机、端口范围且路径不含 `@`）与裸 `host[:port]` 端点白名单对 `--dcs-url` 凭据脱敏（空白、不透明或歧义输入默认整体遮蔽）；计划后续动作与执行后文本提示均保留安全目标参数（`-c`、`--dbsu`、`--dcs-url`、`--insecure`），当 DCS 凭据被脱敏时省略可复制命令。结构化 `pt status`（及其内部 `ListResult`）失败时不透传原始 `patronictl` stderr，仅返回带脱敏 DCS 地址的 PIG 诊断。
+`pt set` 拒绝以 `-` 开头的键名。`pt set --plan` 按分层 URL（校验主机、端口范围且路径不含 `@`）与裸 `host[:port]` 端点白名单对 `--dcs-url` 凭据脱敏（空白、不透明或歧义输入默认整体遮蔽）。当 DCS 目标被遮蔽时，计划省略可复制的后续命令。结构化 `pt status`（及其内部 `ListResult`）失败时不透传原始 `patronictl` stderr，仅返回带脱敏 DCS 地址的 PIG 诊断。
 [配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [计划 DCS 凭据脱敏](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a) · [脱敏加固与目标保留](https://github.com/pgsty/pig/commit/36fa552fdfecf98c22f9d6d001482adc0f06aa55) · [状态安全诊断与文本提示对齐](https://github.com/pgsty/pig/commit/b751009912273c81b034503c717343ff208bede5) · [空 `--dcs-url` 拒绝](https://github.com/pgsty/pig/commit/2daa86f3bd7ed6bc0ca77bfa398cf472d91a90c0)
+
+配置值可能是连接串、Shell 命令或自定义 GUC 中的令牌。计划会显示删除参数的操作，以及已知设置中可识别的数值、带单位数值和布尔值。其他值在整份计划中均被遮蔽，应用步骤提示操作者重新执行原命令。如果目标可安全显示，仍会给出可复制的集群核验命令。执行时，Patronictl 接收原始值。文本提示和结构化后续动作都使用该子进程实际选中的配置文件绝对路径与系统用户。测试覆盖四种计划输出格式，以及带空格和单引号的配置路径。[设置计划与执行目标测试](https://github.com/pgsty/pig/commit/fa27925682608bb9e2e9fcbc7a66a7ca3ee1466a)
 
 ## 当前状态 {#status}
 

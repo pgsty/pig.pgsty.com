@@ -149,13 +149,18 @@ pig pt set ttl=60 max_connections=200 synchronous_mode=on
 - Without `--yes`, patronictl shows the diff and asks for confirmation. `--yes` passes native
   `--force`. With JSON or YAML output, `--yes` is required, as described in
   [Plans and confirmation](/cmd/#plan-and-confirm).
-- `--plan` changes nothing and does not create or rewrite `~/.pig/config.yml`. It prints the
-  selected configuration file and the native command, including the values you gave, while
-  redacting credentials in `--dcs-url` (failing closed on blank, opaque, or ambiguous forms).
-  Follow-up commands preserve safe target flags (`-c`, `--dbsu`, `--dcs-url`, `--insecure`) and omit
-  copyable execution commands when `--dcs-url` credentials were redacted.
-- If a changed parameter needs a restart, PIG reminds you to check `pig pt list` and then run
-  `pig pt restart CLUSTER --pending` with the same target options.
+- `--plan` previews the selected configuration file and the ordered native arguments without
+  changing the cluster or `~/.pig/config.yml`. It shows key removals and recognized scalar settings
+  such as `ttl=60` and `shared_buffers=4GB`. Other values, including connection strings and custom
+  GUC values, appear as `<redacted>`. To apply a change with a masked value, rerun your original
+  command with `--yes`.
+- Plan follow-ups and execution hints carry the selected absolute configuration path and effective
+  `--dbsu`, including selections from the environment. They also retain a safe `--dcs-url` and
+  `--insecure`. PIG masks credentials, query strings, and fragments in DCS URLs, and hides
+  ambiguous endpoints. When the target is masked, supply the original target options for every
+  follow-up. When only a setting value is masked, the cluster verification command is still available.
+- If a PostgreSQL parameter needs a restart, check `pig pt list` for pending members before running
+  `pig pt restart CLUSTER --pending` on the same target.
 
 ## Service Management {#service-management}
 

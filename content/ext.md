@@ -321,8 +321,12 @@ pig ext import -d /srv/repo postgis          # into another directory
 Run it on the same OS release and architecture as the hosts that will install the packages. Then
 index and pack the directory as described in [Offline repository](/repo/#offline-repository).
 
-If some names cannot be resolved, PIG downloads the rest and then exits with failure; the output
-lists what was downloaded and what failed. A failed download can leave partial files behind.
+PIG resolves the full request before creating the destination directory or starting a package
+download. PIG exits 2 if a package name is invalid or a catalog entry expands to separators alone.
+If none of the requested names have a package for this platform, PIG exits 6.
+
+If only some names are unknown or unavailable, PIG downloads the available packages, lists the
+downloads and failed names, and exits 1. A failed download can leave partial files behind.
 
 | Option | Description |
 |:---|:---|

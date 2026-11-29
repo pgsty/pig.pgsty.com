@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-02-12<br>
-> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，不声明已发布。 2026-11-29 的采集与写入修订已在源码中实现。<br>
+> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，不声明已发布。2026-11-29 的源码还涵盖采集、输出和软件包参数校验。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 
@@ -109,12 +109,15 @@ v1.10.0 已提交修订的固定源码与回归测试证据包括：
 JSON/YAML 解码会清空私有行指针，在名称和软件包两个索引中按精确的名称、软件包与版本匹配；自定义目录出现重复三元组时按已采集字段（元数据、属性、包信息与操作命令）消歧，平局时回退到简版显示而不猜测。
 [单行渲染](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [重复条目绑定](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12) · [解码重置与重载重绑](https://github.com/pgsty/pig/commit/571a788932d494cfa0d7702f1d9902a4b24ca8d4)
 
-`pig install` 在解析前与展开后均拒绝空白、以 `-` 开头以及 APT/Debian 下以 `-` 结尾的参数，执行与 `--plan` 均返回退出码 2。
+`pig install` 在解析别名前检查请求中的包名，展开后再检查传给包管理器的参数。空白包名、以 `-` 开头的包名和带 APT 卸载后缀的包名，在执行与 `--plan` 时均返回退出码 2。Debian 版本前缀可以以 `-` 结尾，`bash=5.2.15-` 会作为单个参数 `bash=5.2.15-*` 传给 APT。[版本前缀与卸载标记测试](https://github.com/pgsty/pig/commit/8b101a3e9e6f0db7ae532dfac0df75242d824d65)
+
 `ext add`、`ext rm`、`ext update` 与 `ext import` 在调用原生工具前校验最终解析出的软件包名（拒绝空白、仅含分隔符的空展开、前导 `-`、APT 安装/升级的尾部 `-` 以及 APT 卸载的尾部 `+`/`-`）；
 支持 `--plan` 的命令（`pig install`、`ext add`、`ext rm`）遇到非法输入或非法展开包名均返回退出码 2，而 `ext add --plan` 中未命中目录的普通名称仍按未找到报告。
 使用 `pig install -n` 时原始包名保留完整参数边界，不按空白或逗号拆分、也不替换 `$v`（仍会裁剪首尾空白并解析 `=VERSION`）；普通模式未命中目录时维持原有回退行为。
 `--plan` 预览采用只读配置初始化，不会创建或修改 `~/.pig/config.yml`。
 [安装参数边界](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT 与 ext 参数校验](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT 卸载修饰符与空展开拦截](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [导入空展开拦截](https://github.com/pgsty/pig/commit/2daa86f3bd7ed6bc0ca77bfa398cf472d91a90c0) · [只读 `--plan` 初始化](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
+
+`ext import` 先解析并校验整批请求，再检查下载工具、创建目标目录。即使目录不可用或缺少工具，非法展开也会返回退出码 2。整批都没有可用包时退出码为 6。部分名称不可用时，结果保留已完成的下载，列出失败名称，并返回退出码 1。[导入顺序与部分成功测试](https://github.com/pgsty/pig/commit/a770c21329d90975a17e66c43935909785f67615)
 
 ## 当前状态 {#status}
 
