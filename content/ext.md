@@ -157,8 +157,9 @@ pig ext add postgis=3.5 -v 18    # pin a version the repository provides
 | `--plan` | Show the native install command and the PostgreSQL services that may need a restart |
 {.full-width}
 
-Names must be catalog extensions or the aliases below; anything else fails. `pig install` accepts
-the same names and also passes unknown names through as ordinary OS packages.
+Names must be catalog extensions or the aliases below; unknown names are skipped and reported as
+not found in `--plan`, and fail when executing. `pig install` accepts the same names and also
+passes unknown names through as ordinary OS packages.
 
 The plan's `command` keeps an explicit `-p` or `-v` and includes `-y` if you supplied it.
 

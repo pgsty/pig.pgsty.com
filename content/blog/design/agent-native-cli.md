@@ -137,7 +137,7 @@ operands keep their original boundaries without whitespace or comma splitting or
 (while still trimming surrounding whitespace and parsing `=VERSION`), and normal unmapped fallbacks
 keep baseline splitting. `--plan` previews initialize configuration read-only without creating or
 changing `~/.pig/config.yml`.
-[Install operand boundaries](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT & ext argv guards](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT removal & empty-expansion guards](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [Read-only `--plan` init](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
+[Install operand boundaries](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT & ext argv guards](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT removal & empty-expansion guards](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [Import empty-expansion guard](https://github.com/pgsty/pig/commit/2daa86f3bd7ed6bc0ca77bfa398cf472d91a90c0) · [Read-only `--plan` init](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
 
 ## Current status {#status}
 

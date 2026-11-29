@@ -151,7 +151,7 @@ pig pitr -o json --help | jq '.schema'
 | `idempotent` | 重复执行是否安全 |
 {.full-width}
 
-Agent 可以先读一遍命令树：`query` 类命令放心用，`confirm` 不是 `none` 的命令先跑 `--plan`。
+Agent 可以先读一遍命令树：`query` 类命令放心用，对支持 `--plan` 且 `confirm` 不是 `none` 的命令先跑 `--plan`。
 
 ## pig install {#pig-install}
 

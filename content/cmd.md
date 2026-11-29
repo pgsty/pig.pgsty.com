@@ -158,8 +158,8 @@ pig pitr -o json --help | jq '.schema'
 | `idempotent` | Whether running the command twice is safe |
 {.full-width}
 
-An agent can read the tree once, use `query` commands freely, and run `--plan` before any command
-whose `confirm` is not `none`.
+An agent can read the tree once, use `query` commands freely, and run `--plan` before supported
+mutating commands whose `confirm` is not `none`.
 
 ## pig install {#pig-install}
 

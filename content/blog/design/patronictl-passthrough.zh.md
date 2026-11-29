@@ -65,7 +65,7 @@ PIG 不再维护一份持续变化的 Patronictl 命令树副本。
 
 配置文件、DCS 地址和 TLS 选项现在随本次操作传递。并行转发测试为两个数据库账户分别指定配置，检查各自收到的完整参数。
 `pt set` 拒绝以 `-` 开头的键名。`pt set --plan` 按分层 URL（校验主机、端口范围且路径不含 `@`）与裸 `host[:port]` 端点白名单对 `--dcs-url` 凭据脱敏（空白、不透明或歧义输入默认整体遮蔽）；计划后续动作与执行后文本提示均保留安全目标参数（`-c`、`--dbsu`、`--dcs-url`、`--insecure`），当 DCS 凭据被脱敏时省略可复制命令。结构化 `pt status`（及其内部 `ListResult`）失败时不透传原始 `patronictl` stderr，仅返回带脱敏 DCS 地址的 PIG 诊断。
-[配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [计划 DCS 凭据脱敏](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a) · [脱敏加固与目标保留](https://github.com/pgsty/pig/commit/36fa552fdfecf98c22f9d6d001482adc0f06aa55) · [状态安全诊断与文本提示对齐](https://github.com/pgsty/pig/commit/b751009912273c81b034503c717343ff208bede5)
+[配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [计划 DCS 凭据脱敏](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a) · [脱敏加固与目标保留](https://github.com/pgsty/pig/commit/36fa552fdfecf98c22f9d6d001482adc0f06aa55) · [状态安全诊断与文本提示对齐](https://github.com/pgsty/pig/commit/b751009912273c81b034503c717343ff208bede5) · [空 `--dcs-url` 拒绝](https://github.com/pgsty/pig/commit/2daa86f3bd7ed6bc0ca77bfa398cf472d91a90c0)
 
 ## 当前状态 {#status}
 
