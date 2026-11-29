@@ -137,7 +137,7 @@ pig pt set ttl=60 max_connections=200 synchronous_mode=on
 - 值按 YAML 解析。`KEY=null` 和 `KEY=` 都会删除该键。
 - 不加 `--yes` 时，由 patronictl 展示差异并请求确认；`--yes` 会传入原生的 `--force`。
   使用 JSON 或 YAML 输出时必须加 `--yes`，见[计划与确认](/zh/cmd/#plan-and-confirm)。
-- `--plan` 不做任何修改，只打印选定的配置文件和转换后的原生命令（包含你给出的值）。
+- `--plan` 不做任何修改，只打印选定的配置文件和转换后的原生命令（包含你给出的值，并对 `--dcs-url` 中的连接凭据脱敏）。
 - 改动了需要重启才生效的参数时，PIG 会提醒你先看 `pig pt list`，再执行 `pig pt restart CLUSTER --pending`。
 
 ## 服务管理 {#service-management}

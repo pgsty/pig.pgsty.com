@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-07-21<br>
-> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。 2026-11-29 的调用级配置隔离已在源码中实现。<br>
+> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。2026-11-29 的调用级配置隔离与计划 DCS 凭据脱敏已在源码中实现。<br>
 > **当前参考：** [`pig pt`](/zh/pt/)<br>
 > **范围：** Patronictl 集群命令，以及 PIG 拥有的配置选择、参数设置、服务、状态和日志辅助功能。
 
@@ -64,7 +64,8 @@ PIG 不再维护一份持续变化的 Patronictl 命令树副本。
 输出模式拒绝、`--` 逃逸与本地辅助命令冲突。最终 help 路径修正在 v1.6.0 前完成。
 
 配置文件、DCS 地址和 TLS 选项现在随本次操作传递。并行转发测试为两个数据库账户分别指定配置，检查各自收到的完整参数。
-[配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be)
+`pt set --plan` 在文本、JSON 和 YAML 输出中对 `--dcs-url` 的用户信息、查询参数与片段脱敏，实际执行仍保留原始地址。
+[配置选择的实现与测试](https://github.com/pgsty/pig/commit/4ae4bf6cafb509a7c60e8341c5ea73e59a6377be) · [计划 DCS 凭据脱敏](https://github.com/pgsty/pig/commit/febae60bd0a85c3eeafe6ff6a1e083f08943839a)
 
 ## 当前状态 {#status}
 

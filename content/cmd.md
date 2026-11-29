@@ -190,6 +190,8 @@ those hosts.
 
 When you save an install plan, its `command` keeps the `-v`, `-p`, `-n`, and `-y` options you
 supplied. The install action shows the native package-manager arguments for that request.
+Package operands starting with `-` are rejected before invoking the package manager; raw operands
+keep their original boundaries without whitespace or comma splitting or `$v` substitution.
 
 ## pig context {#pig-context}
 

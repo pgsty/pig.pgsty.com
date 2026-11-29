@@ -119,9 +119,15 @@ Result and plan printers return destination write errors. Rendering a plan fills
 
 The full `ext info` table uses one current catalog row for its flags, package metadata and
 operation commands. Both the name and package indexes are checked against the result's extension
-name, package and version. Reloading a row at the same version updates the whole table. If the
-row is unavailable, the compact display uses the collected fields. Tests cover package aliases
-and reuse of a result across JSON or YAML decodes. [Source and tests](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059)
+name, package and version, disambiguating duplicate custom-catalog triples by collected fields so
+text and structured output describe the same row. Reloading a row at the same version updates the
+whole table. If the row is unavailable, the compact display uses the collected fields. Tests cover
+package aliases, duplicate custom rows, and reuse of a result across JSON or YAML decodes.
+[Single-row rendering](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [Duplicate-row disambiguation](https://github.com/pgsty/pig/commit/fc0a52697234b4a34cd4c4f037b1463eef56b895)
+
+`pig install` rejects package operands starting with `-` before invoking the package manager in
+both execution and `--plan` paths, and keeps raw operands intact without splitting on whitespace or
+commas or expanding `$v`. [Install operand boundaries](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8)
 
 ## Current status {#status}
 

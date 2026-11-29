@@ -227,8 +227,9 @@ pig ext rm pg18-contrib --plan   # remove the whole contrib bundle (EL only)
 ```
 
 The plan records the selected PostgreSQL major as `-v N`, including when you selected the
-installation by its `pg_config` path. An OpenHalo-only plan records `-v 19`. If a request
-combines OpenHalo with packages for another major, preview each major separately.
+installation by its `pg_config` path. Requests containing OpenHalo record `-v 19` whenever PG 19
+resolves the exact same package set. If an implicit request mixes OpenHalo with packages whose
+resolution depends on another major, preview each major separately.
 
 > [!WARNING]
 > `ext rm` removes files, not database objects. Drop or migrate the extension in every database

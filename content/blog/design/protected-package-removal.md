@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-11<br>
-> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned plan commands are implemented in [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5).<br>
+> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned plan commands are implemented in [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) and [`b324b5b`](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1).<br>
 > **Current reference:** [`pig ext rm`](/ext/#ext-rm)<br>
 > **Scope:** Package selection for `ext rm`; package-manager dependency simulation remains outside this scope.
 
@@ -106,9 +106,11 @@ The same unintended-kernel-selection issue can affect `ext update`. Reusing the 
 there is a separate proposed extension of scope; this removal design does not silently ban updates.
 
 A removal plan pins the resolved major in its `command` so a later change to the `pg_config`
-symlink cannot redirect the command. OpenHalo alone pins major 19. When an implicit selection
-mixes OpenHalo with packages for another major, a single `-v` cannot select both. The plan
-advises separate previews. Each request still goes through the usual protection checks.
+symlink cannot redirect the command. Requests containing OpenHalo pin major 19 whenever PG 19
+resolves the exact same package set and safety outcome (including OpenHalo paired with explicit
+major aliases such as `pg19-server`). When an implicit selection mixes OpenHalo with packages whose
+resolution depends on another major, a single `-v` cannot select both, and the plan advises
+separate previews. Each request still goes through the usual protection checks.
 
 ## Consequences {#impact}
 
@@ -133,4 +135,4 @@ status using isolated fake executables rather than uninstalling host packages.
 
 ## Current status {#status}
 
-The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo, and mixed requests, including a protected operand. [Source and tests](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [Current reference](/ext/#ext-rm)
+The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo combined with explicit major aliases or unknown names, and genuinely mixed-major requests, including protected operands. [Major-pinned plans](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [OpenHalo replay equivalence](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) · [Current reference](/ext/#ext-rm)

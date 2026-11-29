@@ -149,7 +149,7 @@ pig pt set ttl=60 max_connections=200 synchronous_mode=on
   `--force`. With JSON or YAML output, `--yes` is required, as described in
   [Plans and confirmation](/cmd/#plan-and-confirm).
 - `--plan` changes nothing. It prints the selected configuration file and the native command,
-  including the values you gave.
+  including the values you gave, while redacting credentials in `--dcs-url`.
 - If a changed parameter needs a restart, PIG reminds you to check `pig pt list` and then run
   `pig pt restart CLUSTER --pending`.
 
