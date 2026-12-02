@@ -98,8 +98,7 @@ PIG passes patronictl the first configuration file found in this order:
 1. `/infra/conf/patronictl.yml`, if the database user can read it;
 1. otherwise `/etc/patroni/patroni.yml`, and patronictl reports that it is missing.
 
-A path from `-c` or the environment is used as given, with no fallback. Service commands and native
-help do not need a configuration file.
+PIG resolves a relative `-c` or environment path from the caller's working directory before switching users. That selection takes precedence even if the file is missing. Service commands and native help do not need a configuration file.
 
 Each invocation selects its own configuration. `pig context -m patroni` uses its own defaults. DCS and TLS options supplied to `pig pt` apply to that command.
 

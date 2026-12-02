@@ -79,8 +79,9 @@ pig pg fork dev --start
 
 有些操作会删数据或打断客户端，PIG 会先和你确认：`init --force`、`promote`、`clone` 和
 `vacuum --full` 会提示确认；`fork rm`，以及只能退回完整复制时的 `fork init`，会倒数五秒，
-给你按 Ctrl+C 取消的机会。使用结构化输出时没有交互提示，这些操作必须加 `--yes`；多数还支持
-`--plan`。详见[计划与确认](/zh/cmd/#plan-and-confirm)。`kill` 的规则不同：不加 `-x` 时只列出目标，
+给你按 Ctrl+C 取消的机会。使用结构化输出时，可用 `--yes` 确认执行这些操作。
+`fork rm` 和 `fork init` 也接受 `--force` 作为确认，其中 `fork init --force` 还允许替换已有且已停止的副本。
+详见[计划与确认](/zh/cmd/#plan-and-confirm)。`kill` 的规则不同：不加 `-x` 时只列出目标，
 不会动手。
 
 ## 选择实例 {#global-options}
@@ -225,8 +226,8 @@ pig pg status
 pig pg status -D /data/pg18 -o json   # 数据目录、版本、PID、端口、控制文件信息
 ```
 
-实例没有运行时命令返回非零，脚本可以直接拿它做存活检查。残留的 `postmaster.pid` 不算运行；
-PIG 无法判断状态时报告 `unknown` 并返回失败，不会猜测。
+文本与结构化输出使用相同的退出码。实例已停和探测失败都会返回非零。权限不足返回 `3`（`130201`），
+PID 元数据无效或无法确认进程身份返回 `1`（`130808`）。状态为 `unknown` 时，应先查清探测失败的原因，再决定能否强制初始化或执行 PITR。
 
 ### pg promote {#pg-promote}
 
@@ -552,11 +553,11 @@ PIG 这样制作副本：
 |:---|:---|:---|:---|
 | `--log-dir` | | `/pg/log/postgres` | 日志目录 |
 | `--lines` | `-n` | 50 | 显示的行数 |
-| `--follow` | `-f` | | 持续跟踪最新日志（仅 `pg log`） |
+| `--follow` | `-f` | | 持续跟踪最新日志（`pg log` 与 `pg log tail`） |
 {.full-width}
 
 当前用户读不了日志目录时，PIG 会通过 `sudo` 重试。`pg log -o json` 和 `pg log show -o json`
-每条日志记录输出一个 JSON 对象（JSONL），其他日志命令只输出文本。
+每条日志记录输出一个 JSON 对象（JSONL）。`pg log list` 支持 JSON 和 YAML，返回单个结果对象。持续跟踪、`less` 和 `grep` 只支持文本模式。
 
 ### pg log {#pg-log}
 

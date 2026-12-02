@@ -83,8 +83,9 @@ To install PostgreSQL and create a first instance, follow [Getting Started](/sta
 
 Some operations destroy data or interrupt clients, so PIG checks with you first. `init --force`,
 `promote`, `clone`, and `vacuum --full` prompt for confirmation. `fork rm`, and `fork init` when it
-has to fall back to a full copy, pause five seconds so you can cancel. With structured output
-there is no prompt, so these operations need `--yes`; most also accept `--plan`. See
+has to fall back to a full copy, pause five seconds so you can cancel. With structured output,
+pass `--yes` to confirm these operations. For `fork rm` and `fork init`, `--force` also confirms
+execution. On `fork init` it authorizes replacing an existing stopped fork. See
 [Plans and confirmation](/cmd/#plan-and-confirm). `kill` is different: it only lists its targets
 until you add `-x`.
 
@@ -239,9 +240,10 @@ pig pg status
 pig pg status -D /data/pg18 -o json  # dir, version, PID, port, control data
 ```
 
-The command exits nonzero when the instance is not running, so scripts can use it as a liveness
-check. A stale `postmaster.pid` does not count as running; when PIG cannot determine the state, it
-reports `unknown` and fails rather than guessing.
+Text and structured output use the same exit codes. A stopped instance returns a nonzero code,
+as does a failed probe. A permission error returns exit `3` (`130201`). Invalid PID metadata or
+an unverifiable process identity returns exit `1` (`130808`). When the state is `unknown`,
+resolve the probe failure before forced initialization or PITR.
 
 ### pg promote {#pg-promote}
 
@@ -582,12 +584,11 @@ The log commands read PostgreSQL's CSV logs in `/pg/log/postgres`. They share th
 |:---|:---|:---|:---|
 | `--log-dir` | | `/pg/log/postgres` | Log directory |
 | `--lines` | `-n` | 50 | Lines to show |
-| `--follow` | `-f` | | Follow the latest log (`pg log` only) |
+| `--follow` | `-f` | | Follow the latest log (`pg log` and `pg log tail`) |
 {.full-width}
 
 If you cannot read the directory, PIG retries through `sudo`. `pg log -o json` and
-`pg log show -o json` emit one JSON object per log record (JSONL); the other log commands produce
-text only.
+`pg log show -o json` emit one JSON object per log record (JSONL). `pg log list` accepts JSON or YAML and returns a single result object. Following logs, `less`, and `grep` require text mode.
 
 ### pg log {#pg-log}
 

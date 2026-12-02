@@ -31,7 +31,7 @@ Patroni 成员回退到某个时间点，请用 [`pig pitr`](/zh/pitr/)，它连
 | `pb start` | `up` | `start` | 恢复 pgBackRest 操作 |
 | `pb stop` | `dw` | `stop` | 维护期间阻止新的 pgBackRest 操作 |
 | `pb log` | `l` | | 查看、列出或跟踪 pgBackRest 日志 |
-{.full-width}
+{.full-width .wide .expand}
 
 ## 第一次备份 {#quick-start}
 
@@ -92,7 +92,7 @@ pig pb info -r 2       # 只看 repo2
 
 ### pb info {#pb-info}
 
-列出每个备份集的类型、时间和大小，以及已归档 WAL 的范围。WAL 范围决定了恢复最远能到哪个时间点。
+列出每个备份集的类型、时间和大小，以及已归档 WAL 的首尾段名。文本摘要中的 `Recovery Window` 从最早备份的开始时刻算到最新备份的结束时刻。恢复到指定目标需要合适的备份和其间连续的 WAL。
 
 ```bash
 pig pb info                            # 格式化摘要
@@ -121,8 +121,7 @@ pig pb ls stanza       # pgbackrest.conf 中定义的 stanza
 
 ### pb backup {#pb-backup}
 
-执行物理备份。pgBackRest 从主库备份，所以 PIG 会先检查本机实例的角色：如果是从库、没有运行，
-或者无法判断角色，就不会执行。
+执行物理备份。PIG 会先检查本机实例是否正以主库身份运行。遇到从库、实例已停止或无法判断角色时，命令会退出。
 
 ```bash
 pig pb backup          # pgBackRest 默认：增量；还没有全量备份时自动做全量
@@ -131,7 +130,7 @@ pig pb backup diff     # 差异：自上次全量以来的变化
 pig pb backup incr     # 增量：自上次任意类型备份以来的变化
 ```
 
-全量备份最慢，恢复最简单；增量备份最省，但恢复时需要从上一个全量备份起的整条备份链。
+省略类型时，PIG 交由 pgBackRest 选择。缺少可用的基础备份时，即使显式请求 `diff` 或 `incr`，pgBackRest 也可能改做 `full`。备份标签和 `pb info` 均可确认实际类型。全量备份可独立恢复；增量备份复制自上次备份以来的变更，恢复时需要沿依赖链回溯到全量备份。
 常见做法是每周一次全量、每天一次增量。
 
 | 参数 | 简写 | 说明 |
@@ -139,7 +138,7 @@ pig pb backup incr     # 增量：自上次任意类型备份以来的变化
 | `--force` | `-f` | 跳过 PIG 的主库检查；pgBackRest 自身的检查仍然生效 |
 {.full-width}
 
-只有当你的 pgBackRest 配置自己处理了角色问题时，才使用 `--force`。
+如果 pgBackRest 已配置为从备库备份，可用 `--force` 跳过 PIG 的角色检查。pgBackRest 仍按自身配置选择备份来源。
 
 ### pb expire {#pb-expire}
 
@@ -147,8 +146,10 @@ pig pb backup incr     # 增量：自上次任意类型备份以来的变化
 
 ```ini
 [global]
-repo1-retention-full=2         # 保留最近两个全量备份及依赖它们的备份
-repo1-retention-diff=4         # 保留四个差异备份
+# 保留最近两个全量备份
+repo1-retention-full=2
+# 差异备份的保留额度为四个，全量备份也占用这一额度
+repo1-retention-diff=4
 ```
 
 ```bash
@@ -212,19 +213,23 @@ pig pb restore -d -- --delta                    # 复用已有目录中校验一
 | `--yes` | `-y` | 跳过确认提示 |
 {.full-width .wide .expand}
 
-必须且只能指定一个恢复目标；不指定时命令打印帮助后退出。恢复目标的组合规则、时间格式，以及
-`--` 之后可以追加哪些 pgBackRest 参数，都与 `pig pitr` 相同，见[恢复目标](/zh/pitr/#recovery-target)、
-[时间格式](/zh/pitr/#time-format)和[原生恢复参数](/zh/pitr/#native-restore-options)。
+必须且只能选一个[恢复目标](/zh/pitr/#recovery-target)。`-X/--exclusive` 只适用于 `--time`、`--lsn` 或 `--xid`。
+`--default` 不能与 `--target-action` 同用。指定 `--target-action=shutdown` 时，`pb restore` 写入恢复参数后保持停库。
+手工启动 PostgreSQL 后，它会在到达目标时自行关闭。只有 [`pig pitr` 的恢复流程](/zh/pitr/#backup-and-target-options)要求同时指定 `--no-restart`。
+
+PIG 会把完整时间戳截到整秒。需要更精确的恢复位置时，可用命名还原点或 LSN。
+参阅[时间格式](/zh/pitr/#time-format)和 [`--` 之后的 pgBackRest 参数](/zh/pitr/#native-restore-options)。
 恢复会覆盖目标目录，因此[需要确认](/zh/cmd/#plan-and-confirm)。
 
-手工恢复 `/pg/data` 上一个单机实例的完整流程：
+以下示例恢复 `/pg/data` 上开启了 `hot_standby` 的单机实例。先看计划，再停库、恢复和启动。
+提升前等回放状态达到 `paused`，再核对恢复的数据。[恢复结果的验证方法](/zh/pitr/#post-recovery-actions)
 
 ```bash
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan   # 先看计划
+pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan -- --delta  # 先看计划
 pig pg stop -D /pg/data
 pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" -- --delta
 pig pg start -D /pg/data
-pig pg psql -D /pg/data         # 检查数据；此时恢复暂停在目标点
+pig pg psql -D /pg/data         # 检查回放暂停状态和恢复的数据
 pig pg promote -D /pg/data      # 数据无误后提升为可写主库
 ```
 

@@ -33,7 +33,7 @@ which also handles the services.
 | `pb start` | `up` | `start` | Allow pgBackRest operations again |
 | `pb stop` | `dw` | `stop` | Block new pgBackRest operations for maintenance |
 | `pb log` | `l` | | Show, list, or follow pgBackRest logs |
-{.full-width}
+{.full-width .wide .expand}
 
 ## Take the first backup {#quick-start}
 
@@ -94,8 +94,7 @@ pig pb info -r 2    # show repo2 only
 
 ### pb info {#pb-info}
 
-Show every backup set with its type, time, and size, plus the archived WAL range. The WAL range
-tells you how far forward a recovery can go.
+Show every backup set with its type, time, and size, plus the first and last archived WAL segment names. The text summary's `Recovery Window` spans the oldest backup's start through the newest backup's end. Recovery to a target requires a suitable backup and every intervening WAL segment.
 
 ```bash
 pig pb info                          # formatted summary
@@ -124,8 +123,8 @@ pig pb ls stanza  # stanzas defined in pgbackrest.conf
 
 ### pb backup {#pb-backup}
 
-Take a physical backup. pgBackRest backs up the primary, so PIG checks the local instance's role
-first and stops if it is a replica, is not running, or cannot be identified.
+Take a physical backup. PIG checks that the local instance is running as the primary.
+It stops if the instance is a standby, is down, or its role cannot be determined.
 
 ```bash
 pig pb backup       # pgBackRest default: incremental, or full if none exists yet
@@ -134,8 +133,7 @@ pig pb backup diff  # changes since the last full backup
 pig pb backup incr  # changes since the last backup of any type
 ```
 
-A full backup is the slowest to take and the simplest to restore. An incremental backup is the
-cheapest, but restoring it needs every backup back to the last full one. A common schedule is a
+With no type argument, PIG leaves the choice to pgBackRest. Without a usable prior backup, pgBackRest can switch a requested `diff` or `incr` to `full`. The backup label and `pb info` show which type it actually took. A full backup can be restored independently. An incremental backup copies changes since the previous backup. A restore needs its chain of prior backups back to a full backup. A common schedule is a
 weekly full backup with daily incrementals.
 
 | Option | Short | Description |
@@ -143,7 +141,8 @@ weekly full backup with daily incrementals.
 | `--force` | `-f` | Skip PIG's primary check; pgBackRest still applies its own checks |
 {.full-width}
 
-Use `--force` only when your pgBackRest configuration handles the role question itself.
+If pgBackRest is configured to back up from a standby, `--force` bypasses PIG's role check.
+pgBackRest still selects the backup source according to its configuration.
 
 ### pb expire {#pb-expire}
 
@@ -152,8 +151,10 @@ Delete backups and archived WAL that the retention policy no longer needs. The p
 
 ```ini
 [global]
-repo1-retention-full=2  # keep the two newest full backups and their dependents
-repo1-retention-diff=4  # keep four differential backups
+# Keep the two newest full backups.
+repo1-retention-full=2
+# Count full backups toward the four-backup differential retention limit.
+repo1-retention-diff=4
 ```
 
 ```bash
@@ -219,20 +220,26 @@ pig pb restore -d -- --delta                # reuse matching files in place
 | `--yes` | `-y` | Skip the confirmation prompt |
 {.full-width .wide .expand}
 
-Exactly one recovery target is required; without one, the command prints help and exits.
-Target rules, time formats, and the pgBackRest options you may add after `--` are the same as for
-`pig pitr`: see [recovery target](/pitr/#recovery-target), [time format](/pitr/#time-format), and
-[native restore options](/pitr/#native-restore-options). Restore
-[asks for confirmation](/cmd/#plan-and-confirm) because it overwrites the target directory.
+Choose exactly one [recovery target](/pitr/#recovery-target). `-X/--exclusive` works with
+`--time`, `--lsn`, or `--xid`. An explicit `--target-action` requires a target other than `--default`.
+With `--target-action=shutdown`, `pb restore` writes the recovery settings and leaves PostgreSQL
+stopped. When you start it, PostgreSQL shuts down on reaching the target. The `--no-restart`
+requirement applies to the [`pig pitr` workflow](/pitr/#backup-and-target-options).
 
-A complete manual restore of a standalone instance at `/pg/data`:
+PIG truncates full timestamps to whole seconds. Use a named restore point or an LSN for finer
+control. See [time formats](/pitr/#time-format) and [pgBackRest options after `--`](/pitr/#native-restore-options).
+Restore [asks for confirmation](/cmd/#plan-and-confirm) because it overwrites the target directory.
+
+For a standalone instance at `/pg/data` with `hot_standby=on`, preview the restore, stop the
+instance, then restore and start it. Before promoting, wait for the replay state to reach
+`paused` and check the recovered data. [How to verify recovery](/pitr/#post-recovery-actions)
 
 ```bash
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan    # review first
+pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan -- --delta  # review first
 pig pg stop -D /pg/data
 pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" -- --delta
 pig pg start -D /pg/data
-pig pg psql -D /pg/data       # check the data; replay pauses at the target
+pig pg psql -D /pg/data       # check the pause state and the recovered rows
 pig pg promote -D /pg/data    # make it writable once the data is right
 ```
 
