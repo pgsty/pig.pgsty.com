@@ -33,8 +33,7 @@ pig status
 ```
 
 The output shows what PIG detected: the OS code (such as `el9` or `u24`), the CPU architecture,
-any PostgreSQL already installed, and whether the package repositories are reachable. PIG uses
-these facts to choose package names later.
+detected PostgreSQL installations, and connectivity to the Pigsty download mirrors. The repository metadata refresh in the next step tests the configured package sources.
 
 ## Add repositories {#add-repositories}
 
@@ -45,8 +44,7 @@ Add both and refresh the package index:
 sudo pig repo add pgsql --update
 ```
 
-In mainland China, add `--mirror` to use domestic mirrors. Your existing repository files are left
-alone; [`pig repo`](/repo/) explains how to replace them instead.
+In mainland China, add `--mirror` to use domestic mirrors. `repo add pgsql` writes the `pgsql` module file, replacing its previous contents if present. Other repository files stay in place. See [repository configuration](/repo/#trust-and-configuration-ownership).
 
 ## Install PostgreSQL and pgvector {#install-pg}
 
@@ -73,8 +71,9 @@ pig ext status -v 18
 
 ## Start a test instance {#start-a-test-instance}
 
-The packages do not create a database. Create one in its own directory, `/pg/data-demo`, and run
-it on port `15432`, so it cannot collide with a PostgreSQL already using the default port `5432`.
+On Debian and Ubuntu, `postgresql-common` may already have created a `main` cluster on port
+`5432`. Give the test instance its own empty directory and unused port. The examples use
+`/pg/data-demo` and `15432`. If either is in use, choose another and use it throughout.
 
 ```bash
 sudo install -d -m 700 -o postgres -g postgres /pg/data-demo  # owned by postgres
@@ -117,8 +116,8 @@ Stop the instance when you are done:
 sudo pig pg stop -v 18 -D /pg/data-demo
 ```
 
-The data stays in `/pg/data-demo`; the start command brings it back. To remove the test instance
-completely, delete the directory after stopping it:
+The start command reuses the data in `/pg/data-demo`. If you created this directory for the
+tutorial and have stopped the instance, you can remove it:
 
 ```bash
 sudo rm -rf /pg/data-demo

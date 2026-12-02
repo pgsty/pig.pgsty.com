@@ -12,7 +12,7 @@ tags: [build, ext]
 需要打补丁构建，或者你本来就在维护扩展包。如果 `pig ext avail NAME` 已经列出了当前平台的包，
 直接用 [`pig ext add`](/zh/ext/#ext-add) 安装即可。
 
-每个包的构建分三步：下载源码包、安装构建依赖、执行配方里的 `make` 目标。`pig build pkg`
+每个包的构建分三步：下载源码包、安装构建依赖、按配方构建 RPM 或 DEB。`pig build pkg`
 一次跑完三步；`get`、`dep`、`ext` 三个分步命令用于排除问题后单独重跑某一步。
 构建主机可以是 EL、Debian 或 Ubuntu；Rust、pgrx 与 Xray 客户端的安装命令也能在 macOS 上用。
 
@@ -92,7 +92,10 @@ pig build spec -m                # 优先从 pigsty.cc 镜像下载
 ```
 
 压缩包保存在 `~/ext/` 下，再用 `rsync` 同步进配方目录。再次运行时会复用已下载的压缩包，
-想拿到最新配方要加 `-f`。同步会覆盖压缩包里也有的配方文件，你自己新增的文件会保留。
+想拿到最新配方要加 `-f`。同步会覆盖压缩包里也有的配方文件，保留额外添加的配方文件。
+
+> [!WARNING]
+> 使用 `-f` 前，请检查构建树里的 `SOURCES` 和 `RPMS` 或 `DEBS`。如果它们是实际目录，`-f` 会连同内容一起删除，再创建指向 `~/ext` 的符号链接。普通模式会先迁移目录内容。
 
 ## build repo {#build-repo}
 
@@ -102,16 +105,16 @@ pig build spec -m                # 优先从 pigsty.cc 镜像下载
 ```bash
 pig build repo                   # node + infra + pgsql
 pig build repo -m                # 使用中国区镜像
-pig build repo --beta            # 同时添加 PostgreSQL 20 Beta 仓库
+pig build repo --beta            # 同时添加 PostgreSQL 20 测试仓库
 ```
 
 | 参数 | 说明 |
 |:---|:---|
-| `-b`, `--beta` | 添加 `beta` 模块，提供 PostgreSQL 20 测试包 |
+| `-b`, `--beta` | 添加面向 PostgreSQL 20 的测试仓库模块 `beta` |
 | `-m`, `--mirror` | 使用内置的 `china` 区域仓库定义 |
 {.full-width}
 
-在参数里写模块名会替换默认集合。`beta` 模块只在 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 上有；
+在参数里写模块名会替换默认集合。开发分支的 `--beta` 选用面向 PostgreSQL 20 的 PGDG 测试仓库。安装或构建 20 需要该平台已有相应的软件包。仓库定义覆盖 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04；
 `el8` 上 PGDG 既没有 PostgreSQL 19 也没有 20，那里只能构建 15–18。
 
 ## build tool {#build-tool}
@@ -121,7 +124,7 @@ pig build repo --beta            # 同时添加 PostgreSQL 20 Beta 仓库
 ```bash
 pig build tool                   # 完整工具集（等同 pig build tool full）
 pig build tool mini              # 不含 PostgreSQL 包的工具集
-pig build tool --beta            # 额外安装 PostgreSQL 20 Beta 开发包
+pig build tool --beta            # 在支持的平台上请求 PostgreSQL 20 测试包
 ```
 
 完整工具集包括 Make、CMake、Ninja、常用开发库、`rpmdevtools` 或 `debhelper`/`devscripts`，
@@ -189,7 +192,7 @@ pig install openhalo-19          # 或者直接安装已发布的包
 
 ## build dep {#build-dep}
 
-安装配方声明的构建依赖：EL 上读 `.spec` 文件，Debian/Ubuntu 上读 `debian/control`。
+安装配方声明的构建依赖：EL 上读 `.spec` 文件，Debian/Ubuntu 优先读取 `debian/control.in`，没有该文件时读取 `debian/control`。
 
 ```bash
 pig build dep citus              # 单个扩展
@@ -202,13 +205,11 @@ pig build dep citus --pg 19,18   # 为这几个 PostgreSQL 大版本安装依赖
 | `--pg` | 逗号分隔的 PostgreSQL 大版本，每个都必须是当前系统支持的版本 |
 {.full-width}
 
-不指定 `--pg` 时，PIG 根据扩展的目录元数据和本机安装情况选择大版本。EL 上取扩展声明过、
-且当前系统支持的最高大版本，例如在 `el8` 上会选 PostgreSQL 18 而不是 19。
+不指定 `--pg` 时，EL 按目录中的 `rpm_pg` 顺序，优先选择当前系统可安装的第一个大版本。目录未声明版本时，可从 spec 的 `pgmajorversion` 取值。Debian/Ubuntu 对含 `PGVERSION` 的依赖优先使用本机安装与声明版本的交集；没有交集时使用目录声明的兼容版本。
 
 ## build ext {#build-ext}
 
-在 `~/rpmbuild` 或 `~/debbuild` 中执行配方的 `make` 目标，用已下载的源码构建软件包。
-构建日志写到 `~/ext/log/`。
+对目录中的扩展，EL 按所选 PostgreSQL 大版本分别用 spec 运行 `rpmbuild -ba`，Debian/Ubuntu 在 `~/debbuild` 下相应软件包的配方目录中运行 `make`。独立的 Makefile 目标在 `~/rpmbuild` 或 `~/debbuild` 下执行。构建日志写到 `~/ext/log/`。
 
 ```bash
 pig build ext citus              # 单个扩展
@@ -224,7 +225,7 @@ pig build ext citus --nodbg      # 不生成调试包
 {.full-width}
 
 不指定 `--pg` 时，目标大版本取自扩展的目录元数据，并限定在当前系统支持的范围内；
-Debian/Ubuntu 上还会再与本机已安装的大版本取交集。一个都不剩时构建直接失败，不会「成功但什么也没构建」。
+Debian/Ubuntu 若探测到本机安装，还会与已安装的大版本取交集。一个都不剩时构建直接失败，不会「成功但什么也没构建」。
 在 Debian/Ubuntu 上，显式指定的 `--pg` 会以 `PG_VERSIONS` 传给配方。
 
 默认会构建调试包：有编译产物可拆分时，RPM 生成 `debuginfo` 与 `debugsource` 包，DEB 生成 `dbgsym` 包。
@@ -297,8 +298,9 @@ pig build pgrx --pg 19           # 仅 Rust/pgrx 扩展需要
 pig build pkg EXTENSION --pg 19
 ```
 
-请使用 EL 9/10、Debian 或 Ubuntu，`el8` 上没有 PostgreSQL 19 的包。构建 PostgreSQL 20 Beta 时，
-给 `build repo`、`build tool`、`build pgrx` 都加上 `--beta`，再传 `--pg 20`。
+构建 PostgreSQL 19 请使用 EL 9/10、Debian 或 Ubuntu。等 PGDG 为你的平台发布 PostgreSQL 20 软件包后，
+可在开发分支上给 `build repo` 和 `build tool` 加 `--beta`。pgrx 扩展还需用 `--beta` 初始化 pgrx，
+然后给 `build pkg` 传 `--pg 20`。
 
 ## 故障排查 {#troubleshooting}
 
@@ -347,7 +349,7 @@ URI 文件里只有一行 `vless://` 链接。`--pqv` 是 ML-DSA-65 验证密钥
 |:---|:---|:---|
 | Linux | root 或 `sudo`、systemd，以及提供 `xray` 包的仓库，例如先执行 `sudo pig repo add infra -u` | `/etc/xray.json`、`/etc/profile.d/proxy.sh` |
 | macOS | 普通用户，已装 Homebrew | `~/.config/xray/pig-proxy.json`、`~/.config/xray/proxy.sh`、LaunchAgent `com.pigsty.xray-proxy` |
-{.full-width}
+{.full-width .wide .expand}
 
 验证时会通过两种协议分别请求 `https://www.google.com/generate_204`。验证失败时，PIG 恢复原来的配置和服务状态，
 但已经装上的 Xray 包会保留。用相同参数重复执行不会改动任何东西；不写 `--listen` 时沿用现有监听地址。

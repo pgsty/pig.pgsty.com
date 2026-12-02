@@ -45,7 +45,7 @@ pig repo set                     # 备份全部定义，写入 node + infra + pg
 | `pigsty` | 仅 Pigsty Infra 与 PGSQL | 不需要 PGDG |
 {.full-width .wide .expand}
 
-可选模块用于添加第三方仓库：`extra`（PGDG non-free、TimescaleDB、Citus）、`beta`（PostgreSQL 20 Beta 软件包）、
+可选模块用于添加第三方仓库：`extra`（PGDG non-free、TimescaleDB、Citus）、`beta`（开发分支为 PostgreSQL 20 预留的 PGDG 测试仓库）、
 `percona`（带 pg_tde 的 Percona PostgreSQL）、`groonga`（PGroonga）、`llvm`、`nginx`、`docker`、`grafana`、`haproxy`、
 `redis`、`mongo`、`mysql`、`click`（ClickHouse）、`kube`、`gitlab`。
 
@@ -91,6 +91,8 @@ pig repo list all                # 完整目录，不过滤
 pig repo info pgsql
 pig repo info pgdg pigsty
 ```
+
+`repo info all` 展示的是目录中 `pigsty`、`pgdg` 和 `node` 的合集。写入仓库文件时，`repo add all` 和 `repo set all` 展开为 `node`、`infra` 和 `pgsql` 三个模块。
 
 ### repo status {#repo-status}
 
@@ -180,10 +182,9 @@ pig repo reload
 
 ## 签名密钥 {#repo-key}
 
-内置仓库定义默认不强制校验软件包签名：EL 定义使用 `gpgcheck=0`，Debian/Ubuntu 定义使用 `trusted=yes`。
-`repo add` 和 `repo set` 保持这一设置，所以主机在配好密钥之前也能安装软件包。
+EL 默认用 `gpgcheck=0` 关闭 RPM 包签名校验。Debian 和 Ubuntu 默认用 `trusted=yes` 信任 APT 仓库元数据。添加新源时，同一 URI 和 suite 已有相容的信任设置，`repo add` 会沿用它。
 
-PIG 会预先准备好 Pigsty 公钥。所选模块包含 Pigsty 仓库时，PIG 从程序内嵌的副本安装公钥（已有文件则直接复用），不需要联网：
+所选模块包含 `pigsty-infra` 或 `pigsty-pgsql` 时，PIG 可以在本地安装内嵌的 Pigsty 公钥，也可以复用已有密钥文件。
 
 | 平台 | 公钥文件 |
 |:---|:---|
@@ -191,18 +192,11 @@ PIG 会预先准备好 Pigsty 公钥。所选模块包含 Pigsty 仓库时，PIG
 | Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
 {.full-width}
 
-要强制校验签名：
+在线模式下，[`pig sty boot`](/zh/sty/#sty-boot) 会在公钥就位后为所选 Pigsty 仓库开启校验。EL 使用 `gpgcheck=1`，Debian 和 Ubuntu 使用 `signed-by` 并去掉 `trusted=yes`。
 
-- [`pig sty boot`](/zh/sty/#sty-boot) 会在公钥就位后为 Pigsty 仓库开启签名校验：EL 上设
-  `gpgcheck=1`，Debian/Ubuntu 上去掉 `trusted=yes`。目前只有它会这样做，`repo add` 和
-  `repo set` 本身从不开启校验。
-- 在 EL 上，也可以在 `~/.pig/repo.yml` 的仓库定义里同时写 `gpgcheck: 1` 和 `gpgkey`，你写的值
-  会覆盖默认值。在 Debian/Ubuntu 上，PIG 写出的定义总会带上 `trusted=yes`，只加 `signed-by`
-  并不能强制校验。
+使用自定义 `~/.pig/repo.yml` 时，可在 EL 仓库的 `meta` 下设置 `gpgcheck: 1` 和 `gpgkey`。Debian 和 Ubuntu 可设置 `trusted: "no"`，并用 `signed-by` 指向密钥文件。新源只设 `signed-by` 时，默认的 `trusted=yes` 仍然生效。
 
-定义中显式引用了公钥时，该公钥必须准备成功，否则命令直接停止，不改动任何仓库。
-
-默认公钥安装失败时，PIG 打印警告，并在关闭 Pigsty 仓库签名校验的情况下继续。完整规则见[设计记录](/zh/design/automatic-pigsty-repo-key/)。
+对 `pigsty-infra` 和 `pigsty-pgsql`，显式引用的密钥必须可用，PIG 才会写入定义。使用隐式公钥时，如果准备失败，PIG 会告警并对这些定义关闭校验。[仓库密钥策略](/zh/design/automatic-pigsty-repo-key/)
 
 ## 离线仓库 {#offline-repository}
 
@@ -211,7 +205,7 @@ PIG 会预先准备好 Pigsty 公钥。所选模块包含 Pigsty 仓库时，PIG
 ```bash
 # 在联网的构建主机上
 pig repo add pgsql -u
-pig ext import pg18 pgsql-common postgis vector   # 下载包及依赖到 /www/pigsty
+pig ext import -v 18 pg18 pgsql-common postgis vector   # 下载包及依赖到 /www/pigsty
 pig repo create                                   # 建索引并标记完整
 pig repo cache                                    # 打包为 /var/tmp/pkg.tgz
 ```
@@ -222,7 +216,7 @@ pig repo cache                                    # 打包为 /var/tmp/pkg.tgz
 pig repo rm                      # 可选：移走主机访问不到的在线仓库定义
 pig repo boot                    # 解包到 /www/pigsty，并添加为本地仓库
 pig repo update
-pig install pg18 postgis vector
+pig install -v 18 pg18 postgis vector
 ```
 
 如果要离线安装的是 Pigsty 本身，[`pig sty boot`](/zh/sty/#sty-boot) 会替你完成目标主机上的这些步骤。
@@ -236,12 +230,13 @@ pig repo create                  # /www/pigsty
 pig repo create /srv/repo        # 其他目录
 ```
 
-`PATH` 中有 [`sow`](https://sow.pgsty.com/zh/docs/reference/cli/create/) 时，PIG 使用它；否则在 EL 上使用 `createrepo_c`，
-在 Debian 和 Ubuntu 上使用 `dpkg-dev` 提供的 `dpkg-scanpackages`。macOS 上必须安装 `sow`。
+`PATH` 中有 [`sow`](https://sow.pgsty.com/zh/docs/reference/cli/create/) 时，PIG 调用
+`sow create --pigsty --timeout 10m`。这十分钟是等待目录锁的时限。SOW 报错时命令随即退出。
+SOW 处理目录顶层的 RPM 和 DEB，清理 i386 的 DEB 包和 Patroni 3.0.4 包，最后把剩余包的 SHA-256 写入 `repo_complete`。
 
-建索引之前，PIG 会删掉 Pigsty 用不到的包：i386 的 DEB 包和 Patroni 3.0.4。最后写入 `repo_complete`，
-其中列出剩余的软件包及其校验和。`repo cache` 和 `repo boot` 只在这个文件存在时才认为仓库是完整的，
-但不会核对其中的校验和；分发离线包之前，可以用这份清单检查软件包。
+未安装 SOW 时，EL 使用 `createrepo_c`，Debian 和 Ubuntu 使用 `dpkg-dev` 提供的 `dpkg-scanpackages`。
+这些后端各有自己的清理规则，清单使用 MD5。macOS 需要安装 SOW。`repo cache` 和 `repo boot` 只检查
+`repo_complete` 标记是否存在。分发离线包之前，请另行核对清单中的校验和。
 
 ### repo cache {#repo-cache}
 

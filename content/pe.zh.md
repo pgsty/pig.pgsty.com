@@ -18,7 +18,7 @@ pig pe stat                    # exporter 自身的统计信息
 pig pe reload                  # 重载 exporter 配置
 ```
 
-exporter 需要已经安装并在运行。可以用 `pig ext add pg-exporter` 安装。
+exporter 需要已经安装并在运行。可以用 `pig install pg-exporter` 安装。
 
 ## 选择 exporter {#select-an-exporter}
 

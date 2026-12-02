@@ -42,7 +42,8 @@ curl -fsSL https://repo.pigsty.io/pig | bash -s {{< param version >}}
 ## Package repository {#repository-installation}
 
 PIG is published in the [Pigsty Infra repository](https://pigsty.io/docs/repo/infra/). Add it once
-and the system package manager installs and upgrades PIG like any other package:
+and the system package manager installs and upgrades PIG like any other package. In mainland
+China, use `repo.pigsty.cc` as the mirror in the examples below.
 
 ```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
 sudo tee /etc/apt/sources.list.d/pigsty-infra.list > /dev/null <<EOF
@@ -67,8 +68,7 @@ sudo dnf makecache
 sudo dnf install -y pig
 ```
 
-These snippets trust the repository without checking package signatures (`trusted=yes`,
-`gpgcheck=0`), which is also PIG's default. To verify signatures, install the Pigsty key and
+The APT snippet trusts repository metadata with `trusted=yes`. The EL snippet disables RPM package signature checks with `gpgcheck=0`. To verify signatures, install the Pigsty key and
 enable checking as described in [repository keys](/repo/#repo-key).
 
 ## Release archive {#download-release-artifacts}
@@ -95,7 +95,7 @@ sudo install -m 0755 pig /usr/local/bin/pig
 pig version
 ```
 
-Each release publishes [SHA-256 checksums](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt).
+The current release publishes [SHA-256 checksums](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt).
 Compare them with `sha256sum` on Linux or `shasum -a 256` on macOS.
 
 On macOS, PIG queries the extension catalog, edits Pigsty inventories, and runs other commands that
@@ -105,7 +105,7 @@ do not install Linux packages. PostgreSQL packages are installed on a
 ## Update {#update}
 
 ```bash
-sudo pig update            # latest release via apt/dnf
+sudo pig update            # download and install latest release package
 sudo pig update -v {{< param version >}}  # a specific release
 sudo pig update -m         # download from the China mirror
 ```

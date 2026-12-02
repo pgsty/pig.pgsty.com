@@ -52,7 +52,7 @@ individual repositories.
 {.full-width .wide .expand}
 
 Optional modules add third-party repositories: `extra` (PGDG non-free, TimescaleDB, Citus),
-`beta` (PostgreSQL 20 beta packages), `percona` (Percona PostgreSQL with pg_tde), `groonga`
+`beta` (PGDG testing repository for the development branch's PostgreSQL 20 target), `percona` (Percona PostgreSQL with pg_tde), `groonga`
 (PGroonga), `llvm`, `nginx`, `docker`, `grafana`, `haproxy`, `redis`, `mongo`, `mysql`, `click`
 (ClickHouse), `kube`, and `gitlab`.
 
@@ -105,6 +105,8 @@ Show the definition of modules or repositories: URLs for each region, metadata, 
 pig repo info pgsql
 pig repo info pgdg pigsty
 ```
+
+For `repo info all`, the catalog groups `pigsty`, `pgdg`, and `node`. When writing files, `repo add all` and `repo set all` expand to the `node`, `infra`, and `pgsql` modules.
 
 ### repo status {#repo-status}
 
@@ -204,13 +206,9 @@ file to go back to the catalog built into your PIG version.
 
 ## Signing keys {#repo-key}
 
-The built-in definitions do not enforce package signatures: EL definitions use `gpgcheck=0` and
-Debian/Ubuntu definitions use `trusted=yes`. `repo add` and `repo set` keep it that way, so a host
-can install packages before any key is set up.
+By default, EL definitions use `gpgcheck=0` for RPM package signatures. Debian and Ubuntu definitions use `trusted=yes` for APT repository metadata. When adding a source, `repo add` inherits compatible trust settings already in place for the same URI and suite.
 
-What PIG does prepare is the Pigsty public key. When the selected modules include a Pigsty
-repository, PIG installs its embedded copy of the key (or reuses an existing file), without network
-access:
+When a selected module includes `pigsty-infra` or `pigsty-pgsql`, PIG can install the embedded Pigsty public key locally or reuse an existing key file.
 
 | Platform | Key file |
 |:---|:---|
@@ -218,22 +216,11 @@ access:
 | Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
 {.full-width}
 
-To enforce signatures:
+In online mode, [`pig sty boot`](/sty/#sty-boot) enables verification for the selected Pigsty repositories once the key is ready. On EL it sets `gpgcheck=1`. On Debian and Ubuntu it uses `signed-by` without the `trusted=yes` override.
 
-- [`pig sty boot`](/sty/#sty-boot) turns on signature checking for the Pigsty repositories once
-  the key is in place: `gpgcheck=1` on EL, and no `trusted=yes` on Debian/Ubuntu. It is the only
-  PIG command that does so; `repo add` and `repo set` never enable checking themselves.
-- On EL, you can also set `gpgcheck: 1` together with `gpgkey` on a definition in
-  `~/.pig/repo.yml`. Your values override the defaults. On Debian/Ubuntu, PIG always adds
-  `trusted=yes` to definitions it writes, so a `signed-by` reference alone does not enforce
-  verification there.
+To require verification with a custom `~/.pig/repo.yml`, set `gpgcheck: 1` and `gpgkey` under `meta` on EL. On Debian and Ubuntu, set `trusted: "no"` and point `signed-by` at the keyring. `signed-by` alone leaves the default `trusted=yes` in effect for a new source.
 
-When a definition names a key explicitly, PIG must be able to prepare that key, or it stops
-without changing any repository.
-
-If PIG cannot install the default key, it prints a warning and continues with checking disabled
-for the Pigsty repositories. The [design record](/design/automatic-pigsty-repo-key/) has the full
-rules.
+For `pigsty-infra` and `pigsty-pgsql`, an explicit key reference must be usable before PIG writes the definitions. If preparation of the implicit key fails, PIG warns and falls back to disabled checking for those definitions. [Repository key policy](/design/automatic-pigsty-repo-key/)
 
 ## Offline repository {#offline-repository}
 
@@ -243,7 +230,7 @@ and architecture, then carry it over as one archive:
 ```bash
 # On the connected build host
 pig repo add pgsql -u
-pig ext import pg18 pgsql-common postgis vector   # packages + deps into /www/pigsty
+pig ext import -v 18 pg18 pgsql-common postgis vector   # packages + deps into /www/pigsty
 pig repo create                                   # index it, mark it complete
 pig repo cache                                    # pack it into /var/tmp/pkg.tgz
 ```
@@ -254,7 +241,7 @@ Copy `/var/tmp/pkg.tgz` to the target host, then:
 pig repo rm                      # optional: drop unreachable online repos
 pig repo boot                    # unpack to /www/pigsty, add local repo
 pig repo update
-pig install pg18 postgis vector
+pig install -v 18 pg18 postgis vector
 ```
 
 To install Pigsty itself offline, [`pig sty boot`](/sty/#sty-boot) runs the target-host steps for
@@ -270,14 +257,15 @@ pig repo create                  # /www/pigsty
 pig repo create /srv/repo        # another directory
 ```
 
-PIG uses [`sow`](https://sow.pgsty.com/docs/reference/cli/create/) when it is on `PATH`. Otherwise
-it uses `createrepo_c` on EL or `dpkg-scanpackages` (from `dpkg-dev`) on Debian and Ubuntu. macOS
-requires `sow`.
+When [`sow`](https://sow.pgsty.com/docs/reference/cli/create/) is on `PATH`, PIG runs
+`sow create --pigsty --timeout 10m`. The ten minutes limit how long SOW waits for the directory
+lock. An error from SOW ends the command. SOW indexes top-level RPMs and DEBs, removes i386 DEBs
+and Patroni 3.0.4 packages, and writes the SHA-256 hashes of the remaining packages to `repo_complete`.
 
-Before indexing, PIG deletes packages Pigsty never uses: i386 DEBs and Patroni 3.0.4. Last, it
-writes `repo_complete`, a list of the remaining packages with their checksums. `repo cache` and
-`repo boot` treat a repository as complete only when this file exists. They do not verify the
-checksums; use the list to check the packages before you distribute a bundle.
+When SOW is absent, Linux uses `createrepo_c` on EL or `dpkg-scanpackages` (from `dpkg-dev`) on
+Debian and Ubuntu. These backends have their own cleanup rules and write MD5 hashes. macOS
+requires SOW. `repo cache` and `repo boot` check for the `repo_complete` marker. Verify the
+listed hashes separately before distributing an offline bundle.
 
 ### repo cache {#repo-cache}
 

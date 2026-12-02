@@ -20,7 +20,7 @@ pig pe stat                    # exporter's own statistics
 pig pe reload                  # reload the exporter configuration
 ```
 
-The exporter must already be installed and running. Install it with `pig ext add pg-exporter`.
+The exporter must already be installed and running. Install it with `pig install pg-exporter`.
 
 ## Select an exporter {#select-an-exporter}
 

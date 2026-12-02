@@ -14,7 +14,7 @@ a patched build, or a package you maintain yourself. If `pig ext avail NAME` alr
 for your platform, install it with [`pig ext add`](/ext/#ext-add) instead.
 
 Each package goes through three stages: download the source tarball, install its build
-dependencies, and run the recipe's `make` target. `pig build pkg` runs all three; the stage commands
+dependencies, and build the RPM or DEB from its recipe. `pig build pkg` runs all three; the stage commands
 `get`, `dep`, and `ext` let you rerun one stage after fixing a problem. Builds run on EL, Debian, and
 Ubuntu. The Rust, pgrx, and Xray client setup commands also work on macOS.
 
@@ -98,7 +98,10 @@ pig build spec -m  # download from the pigsty.cc mirror first
 
 The tarball is kept in `~/ext/` and synced into the recipe directory with `rsync`. A later run reuses
 the downloaded tarball; add `-f` to fetch the current recipes. Syncing overwrites recipe files that
-also exist in the tarball and keeps files you added.
+also exist in the tarball and keeps extra recipe files.
+
+> [!WARNING]
+> Before using `-f`, check `SOURCES` and `RPMS` or `DEBS` in the build tree. If these are real directories, `-f` removes them and their contents before creating links to `~/ext`. A normal run migrates their contents first.
 
 ## build repo {#build-repo}
 
@@ -109,7 +112,7 @@ definitions, add `node`, `infra`, and `pgsql`, then refresh the package cache.
 ```bash
 pig build repo         # node + infra + pgsql
 pig build repo -m      # use the China-region mirrors
-pig build repo --beta  # also add the PostgreSQL 20 beta repository
+pig build repo --beta  # also add the PostgreSQL 20 testing repository
 ```
 
 | Option | Description |
@@ -118,7 +121,7 @@ pig build repo --beta  # also add the PostgreSQL 20 beta repository
 | `-m`, `--mirror` | Use the bundled `china` repository definitions |
 {.full-width}
 
-Module names given as arguments replace the default set. The `beta` module exists on EL 9/10,
+Module names given as arguments replace the default set. On the development branch `--beta` selects the PGDG testing repository for PostgreSQL 20. Installing or building for 20 requires published packages for your platform. The repository definition exists on EL 9/10,
 Debian 12/13, and Ubuntu 22.04/24.04/26.04. On `el8`, PGDG publishes neither PostgreSQL 19 nor 20,
 so builds there cover PostgreSQL 15–18.
 
@@ -129,7 +132,7 @@ Install the compilers, libraries, and packaging tools used by the recipes.
 ```bash
 pig build tool         # full toolset (same as: pig build tool full)
 pig build tool mini    # toolset without PostgreSQL packages
-pig build tool --beta  # also install PostgreSQL 20 beta development packages
+pig build tool --beta  # request testing packages for PostgreSQL 20 on supported targets
 ```
 
 The full toolset includes Make, CMake, Ninja, common development libraries, `rpmdevtools` or
@@ -202,7 +205,7 @@ pig install openhalo-19    # or install the published package
 ## build dep {#build-dep}
 
 Install the build dependencies declared by a package's recipe: the `.spec` file on EL, or
-`debian/control` on Debian and Ubuntu.
+`debian/control.in` on Debian and Ubuntu, falling back to `debian/control`.
 
 ```bash
 pig build dep citus             # one extension
@@ -215,14 +218,11 @@ pig build dep citus --pg 19,18  # dependencies for these PostgreSQL majors
 | `--pg` | Comma-separated PostgreSQL majors; each must be supported on this OS |
 {.full-width}
 
-Without `--pg`, PIG selects majors from the extension's catalog metadata and the local
-installations. On EL it uses the highest major the extension declares and the OS supports, for
-example PostgreSQL 18 rather than 19 on `el8`.
+On EL, without `--pg`, PIG reads the catalog's ordered `rpm_pg` list and prefers the first installable major for the OS. Recipes without a catalog version can supply `pgmajorversion` in the spec. On Debian and Ubuntu, dependencies containing `PGVERSION` use installed, compatible majors when they overlap the declared targets, otherwise the declared compatible majors.
 
 ## build ext {#build-ext}
 
-Build packages from the downloaded sources by running the recipe's `make` target in `~/rpmbuild` or
-`~/debbuild`. The build log is written to `~/ext/log/`.
+For a catalog extension on EL, PIG runs `rpmbuild -ba` with its spec for each selected PostgreSQL major. On Debian and Ubuntu it runs `make` in the package's recipe directory under `~/debbuild`. Standalone Makefile targets run in `~/rpmbuild` or `~/debbuild`. Build logs go to `~/ext/log/`.
 
 ```bash
 pig build ext citus           # one extension
@@ -238,7 +238,7 @@ pig build ext citus --nodbg   # skip debug packages
 {.full-width}
 
 Without `--pg`, the target majors come from the extension's catalog metadata, limited to the majors
-the OS supports; on Debian and Ubuntu they are also limited to the locally installed majors. If no
+the OS supports. On Debian and Ubuntu, when PIG detects local majors, it intersects them with the catalog targets. If no
 major remains, the build fails instead of producing nothing. On Debian and Ubuntu, an explicit
 `--pg` is passed to the recipe as `PG_VERSIONS`.
 
@@ -315,8 +315,9 @@ pig build pgrx --pg 19  # only for Rust/pgrx extensions
 pig build pkg EXTENSION --pg 19
 ```
 
-Use EL 9/10, Debian, or Ubuntu; `el8` has no PostgreSQL 19 packages. For PostgreSQL 20 beta builds,
-add `--beta` to `build repo`, `build tool`, and `build pgrx`, then pass `--pg 20`.
+Use EL 9/10, Debian, or Ubuntu for PostgreSQL 19. Once PGDG publishes PostgreSQL 20 packages for
+your platform, the development branch can request them with `--beta` on `build repo` and
+`build tool`. For pgrx extensions, initialize pgrx with `--beta` as well, then pass `--pg 20` to `build pkg`.
 
 ## Troubleshooting {#troubleshooting}
 
@@ -369,7 +370,7 @@ ML-DSA-65 verification key, needed when the server enables it.
 |:---|:---|:---|
 | Linux | root or `sudo`, systemd, and a repository that provides the `xray` package, such as `sudo pig repo add infra -u` | `/etc/xray.json`, `/etc/profile.d/proxy.sh` |
 | macOS | Regular user with Homebrew | `~/.config/xray/pig-proxy.json`, `~/.config/xray/proxy.sh`, LaunchAgent `com.pigsty.xray-proxy` |
-{.full-width}
+{.full-width .wide .expand}
 
 The check requests `https://www.google.com/generate_204` through both protocols. If it fails, PIG
 restores the previous configuration and service state; an Xray package it installed stays.

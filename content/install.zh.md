@@ -42,11 +42,11 @@ curl -fsSL https://repo.pigsty.cc/pig | bash -s {{< param version >}}
 ## 软件仓库 {#repository-installation}
 
 PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添加一次之后，系统包管理器
-就会像对待其他软件包一样安装和升级 PIG：
+就会像对待其他软件包一样安装和升级 PIG。下例使用中国大陆镜像，其他地区可将域名换成 `repo.pigsty.io`。
 
 ```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
 sudo tee /etc/apt/sources.list.d/pigsty-infra.list > /dev/null <<EOF
-deb [trusted=yes] https://repo.pigsty.io/apt/infra generic main
+deb [trusted=yes] https://repo.pigsty.cc/apt/infra generic main
 EOF
 
 sudo apt update
@@ -57,7 +57,7 @@ sudo apt install -y pig
 sudo tee /etc/yum.repos.d/pigsty-infra.repo > /dev/null <<-'EOF'
 [pigsty-infra]
 name=Pigsty Infra for $basearch
-baseurl=https://repo.pigsty.io/yum/infra/$basearch
+baseurl=https://repo.pigsty.cc/yum/infra/$basearch
 enabled=1
 gpgcheck=0
 module_hotfixes=1
@@ -67,7 +67,7 @@ sudo dnf makecache
 sudo dnf install -y pig
 ```
 
-这两段配置不校验软件包签名（`trusted=yes`、`gpgcheck=0`），与 PIG 的默认做法一致。需要校验
+APT 示例以 `trusted=yes` 信任仓库元数据，EL 示例以 `gpgcheck=0` 关闭 RPM 软件包签名校验。需要校验
 签名时，按[仓库密钥](/zh/repo/#repo-key)一节安装 Pigsty 公钥并开启校验。
 
 ## 发布压缩包 {#download-release-artifacts}
@@ -93,7 +93,7 @@ sudo install -m 0755 pig /usr/local/bin/pig
 pig version
 ```
 
-每个版本都发布了 [SHA-256 校验和](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt)，
+当前版本提供 [SHA-256 校验和](https://github.com/pgsty/pig/releases/download/v{{< param version >}}/checksums.txt)，
 Linux 上用 `sha256sum`、macOS 上用 `shasum -a 256` 比对。
 
 在 macOS 上，PIG 可以查询扩展目录、编辑 Pigsty 配置清单，以及执行其他不需要安装 Linux 软件包
@@ -102,7 +102,7 @@ Linux 上用 `sha256sum`、macOS 上用 `shasum -a 256` 比对。
 ## 升级 {#update}
 
 ```bash
-sudo pig update            # 通过系统包管理器升级到最新版
+sudo pig update            # 下载并安装最新正式版软件包
 sudo pig update -v {{< param version >}}  # 指定版本
 sudo pig update -m         # 从国内镜像下载
 ```

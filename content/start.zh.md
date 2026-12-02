@@ -31,8 +31,7 @@ pig version
 pig status
 ```
 
-输出是 PIG 探测到的环境：操作系统代码（如 `el9`、`u24`）、CPU 架构、已安装的 PostgreSQL，
-以及软件仓库是否可达。后面选择包名时，PIG 依据的就是这些信息。
+输出是 PIG 探测到的环境：操作系统代码（如 `el9`、`u24`）、CPU 架构、探测到的 PostgreSQL 安装，以及到 Pigsty 下载镜像的连通情况。下一步刷新元数据时，包管理器会访问实际配置的软件源。
 
 ## 添加仓库 {#add-repositories}
 
@@ -42,8 +41,7 @@ PostgreSQL 本身来自 PGDG 仓库，许多扩展来自 Pigsty 仓库。把两�
 sudo pig repo add pgsql --update --mirror
 ```
 
-`--mirror` 使用国内镜像，中国大陆以外去掉即可。主机上原有的仓库文件不受影响；如果想整体替换，
-见 [`pig repo`](/zh/repo/)。
+`--mirror` 使用国内镜像，中国大陆以外去掉即可。`repo add pgsql` 写入 `pgsql` 模块文件；若该文件已存在，会覆盖原内容。其他仓库文件保留。见[仓库配置](/zh/repo/#trust-and-configuration-ownership)。
 
 ## 安装 PostgreSQL 与 pgvector {#install-pg}
 
@@ -69,8 +67,8 @@ pig ext status -v 18
 
 ## 启动测试实例 {#start-a-test-instance}
 
-装包不会创建数据库。我们把测试实例放在单独的目录 `/pg/data-demo`，跑在 `15432` 端口，这样
-不会和占用默认端口 `5432` 的现有 PostgreSQL 冲突。
+在 Debian 和 Ubuntu 上，`postgresql-common` 可能已经在 `5432` 端口创建了 `main` 集群。
+给测试实例选一个单独的空目录和未占用的端口。下文用 `/pg/data-demo` 和 `15432`；如果已有服务占用，请换一组，并在后续命令中使用相同的值。
 
 ```bash
 sudo install -d -m 700 -o postgres -g postgres /pg/data-demo  # 属主为 postgres
@@ -110,7 +108,7 @@ SELECT '[1,2,3]'::vector <-> '[4,5,6]'::vector AS distance;
 sudo pig pg stop -v 18 -D /pg/data-demo
 ```
 
-数据仍保留在 `/pg/data-demo`，再执行一次启动命令即可恢复。要彻底删除测试实例，停止后删掉该目录：
+再次执行启动命令即可复用 `/pg/data-demo` 中的数据。如果这个目录是专门为本教程创建的，停库后可以删除：
 
 ```bash
 sudo rm -rf /pg/data-demo
