@@ -2,7 +2,7 @@
 title: "自动安装 Pigsty 仓库公钥"
 linkTitle: "自动安装 Pigsty 公钥"
 date: 2026-10-04
-lastmod: 2026-11-11
+lastmod: 2026-11-29
 description: "配置 Pigsty 仓库时准备内嵌公钥，明确默认失败处理与显式密钥要求。"
 tags: [repo, sty]
 weight: 94
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-10-04<br>
-> **状态：** Released（已发布），随 [v1.9.0](/zh/release/pig-1.9.0/) 交付。2026-11-11 的 APT 信任策略协调修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，不声明已发布。<br>
+> **状态：** Released（已发布），随 [v1.9.0](/zh/release/pig-1.9.0/) 交付；2026-11-11 的 APT 信任策略协调修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。<br>
 > **当前参考：** [`pig repo`](/zh/repo/)<br>
 > **范围：** 配置仓库时安装已有的内嵌 Pigsty 公钥。
 
@@ -109,5 +109,5 @@ sudo 创建缺失的密钥目录、内嵌公钥字节与权限一致、重复执
 
 ## 当前状态 {#status}
 
-自动安装公钥已随 [v1.9.0](https://github.com/pgsty/pig/releases/tag/v1.9.0) 发布；APT Release 级信任策略协调已在源码提交 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，不声明已发布。
+自动安装公钥已随 [v1.9.0](https://github.com/pgsty/pig/releases/tag/v1.9.0) 发布；源码提交 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 的 APT Release 级信任策略协调已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。
 用法与平台要求见文首链接的当前参考文档。

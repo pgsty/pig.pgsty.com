@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-02-12<br>
-> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements are implemented in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20), without a release claim. The 2026-11-29 source also covers collection, output, and package operand validation.<br>
+> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The 2026-11-29 source also covers collection, output, and package operand validation (Implemented, not yet released).<br>
 > **Current reference:** [`pig` command overview](/cmd/)<br>
 > **Scope:** PIG-owned commands and their machine-consumption contract; opaque passthrough commands keep their native interface.
 
