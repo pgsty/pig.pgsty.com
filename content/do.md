@@ -13,8 +13,7 @@ instance and then refreshing services on the existing members. `pig do` gives th
 and builds the playbook commands for you, from the Pigsty directory and with the active
 [Inventory](/inventory/#source-selection).
 
-The workflow is always the same: declare the change in the Inventory, then run the matching
-command.
+For a new replica, declare it in the Inventory before running `pgsql-add`.
 
 ```bash
 pig inv edit pg-test                      # 1. declare the new replica 10.10.10.13
@@ -22,8 +21,7 @@ pig do pgsql-add pg-test 10.10.10.13      # 2. create it
 ```
 
 `pig do` runs Ansible directly. There is no `--plan` and no confirmation prompt, and what changes is
-decided by the playbook and your Inventory, so review the Inventory first. PIG logs the full
-`ansible-playbook` command line before running it. When one operation needs several playbook runs,
+decided by the playbook and your Inventory, so review the Inventory first. PIG logs the Ansible command line before running it. When one operation needs several playbook runs,
 they run in order and stop at the first failure.
 
 ## Command overview {#command-overview}
@@ -33,12 +31,12 @@ they run in order and stop at the first failure.
 | `pgsql-add CLS` | Initialize a declared PostgreSQL cluster | `pgsql.yml -l CLS` |
 | `pgsql-add CLS IP...` | Add declared instances, then refresh services on the other members | `pgsql.yml -l IP,&CLS`, then `pgsql.yml -l CLS,!IP -t pg_service` |
 | `pgsql-rm CLS [IP...]` | Remove a cluster, or only the given instances | `pgsql-rm.yml -l ... -e pg_rm_pkg=false` |
-| `pgsql-db CLS DB` | Create or update a database declared in `pg_databases` | `pgsql-db.yml -l CLS -e dbname=DB` |
-| `pgsql-user CLS USER` | Create or update a user declared in `pg_users` | `pgsql-user.yml -l CLS -e username=USER` |
+| `pgsql-db CLS DB` | Create or update a database declared in `pg_databases` | `pgsql-db.yml -l CLS -e '{"dbname":"DB"}'` |
+| `pgsql-user CLS USER` | Create or update a user declared in `pg_users` | `pgsql-user.yml -l CLS -e '{"username":"USER"}'` |
 | `pgsql-ext SEL [EXT...]` | Install extension packages; without names, those in `pg_extensions` | `pgsql.yml -l SEL -t pg_extension` |
 | `pgsql-hba SEL` | Re-render and reload HBA rules for PostgreSQL and Pgbouncer | `pgsql.yml -l SEL -t pg_hba,pg_reload,pgbouncer_hba,pgbouncer_reload` |
 | `pgsql-svc SEL` | Refresh the cluster's HAProxy services | `pgsql.yml -l SEL -t pg_service` |
-| `pgmon-add CLS` | Monitor a remote PostgreSQL that Pigsty did not deploy | `pgsql-monitor.yml -e clsname=CLS` |
+| `pgmon-add CLS` | Monitor a remote PostgreSQL that Pigsty did not deploy | `pgsql-monitor.yml -e '{"clsname":"CLS"}'` |
 | `pgmon-rm CLS` | Remove that monitoring target | deletes `/infra/targets/pgrds/CLS.yml` on the `infra` hosts |
 | `node-add SEL...` | Bring nodes under Pigsty management | `node.yml -l SEL` |
 | `node-rm SEL...` | Remove nodes from Pigsty | `node-rm.yml -l SEL` |
@@ -113,7 +111,7 @@ pig do redis-rm 10.10.10.11 6379           # remove one instance
 pig do redis-rm redis-test --uninstall     # remove a cluster and its packages
 ```
 
-To address single instances, give a node IP followed by ports. `redis-rm` deletes the instances'
+To address individual Redis instances, give a node IPv4 address followed by ports in the range 1024–65535. `redis-rm` deletes the instances'
 data directories by default (`redis_rm_data: true`). `-u, --uninstall` also removes the Redis
 packages; it applies only when removing a whole node or cluster, not single instances.
 

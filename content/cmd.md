@@ -31,7 +31,7 @@ and agents read results. Commands without a page of their own, such as `pig inst
 | Pigsty | [`pig sty`](/sty/) | Install Pigsty, generate its configuration, deploy, manage Grafana dashboards |
 | | [`pig inventory`](/inventory/) | View, edit, and validate the Pigsty inventory without breaking it |
 | | [`pig do`](/do/) | Run Pigsty administration playbooks: add clusters, databases, users |
-| Helpers | [`pig status`](#helper-commands) | Show the OS, PostgreSQL installations, and repository reachability |
+| Helpers | [`pig status`](#helper-commands) | Show the OS, PostgreSQL installations, and connectivity to Pigsty download mirrors |
 | | [`pig context`](#pig-context) | Print a one-shot snapshot of the host for troubleshooting or an agent |
 | | [`pig update`](#helper-commands), [`pig version`](#helper-commands) | Upgrade pig; print its version |
 {.full-width .wide .expand}
@@ -64,59 +64,53 @@ you, so you can run them from your own account or from root:
 
 ## Plans and confirmation {#plan-and-confirm}
 
-Commands that can lose data or interrupt service, such as `pig pitr`, `pig pb restore`,
-`pig pg init --force`, and `pig pg promote`, follow one pattern:
+`pig pitr`, `pig pb restore`, and `pig pg promote` support both `--plan` and explicit confirmation.
+For an in-place recovery into an existing data directory, pass the same pgBackRest options to
+the preview and to the restore:
 
 ```bash
-pig pitr -t "2026-11-27 09:30:00+08" --plan  # show the plan only
-pig pitr -t "2026-11-27 09:30:00+08"         # show it, then ask y/N
-pig pitr -t "2026-11-27 09:30:00+08" --yes   # no prompt (scripts)
+pig pitr -t "2026-11-27 09:30:00+08" --plan -- --delta  # preview
+pig pitr -t "2026-11-27 09:30:00+08" -- --delta         # confirm interactively
+pig pitr -t "2026-11-27 09:30:00+08" --yes -- --delta   # confirm in a script
 ```
 
-- `--plan` checks preconditions and prints the actions, affected resources, and risks without
-  executing anything. The plan describes the same command that would run.
-- In a terminal, PIG prints a warning and waits for `y` or `yes`. Anything else, or a closed
-  stdin as under cron, cancels the operation.
-- With `-o json` or `-o yaml`, PIG never prompts. Without `--yes`, the command stops before
-  changing anything and exits with status `7`; the result's `next_actions` holds the exact
-  command to rerun with `--yes`.
+- `--plan` shows the intended actions. Check the reported preconditions. Some checks run only
+  when the operation executes.
+- For these three commands, PIG waits for `y` or `yes` in text mode. Any other answer or a closed
+  stdin cancels the operation.
+- In JSON or YAML mode, these commands exit with status `7` when execution needs confirmation
+  and `--yes` is missing. Read `next_actions`. If sensitive arguments were withheld, rerun your original
+  invocation with `--yes`.
 
-Each command page marks which subcommands require confirmation.
+Preview flags are command-specific. [`pig pg init --force`](/pg/#pg-init) requires confirmation
+when overwriting an existing data directory and has no `--plan` flag.
+[`pig sty grafana clean`](/sty/#sty-grafana) previews dashboard removal with `--dry-run`.
 
 ## Scripts and agents {#automation}
 
 ### Structured output {#structured-output}
 
-With `-o json` or `-o yaml`, a command prints exactly one result object on stdout. Progress,
-warnings, and output from wrapped tools go to stderr, so stdout can go straight into `jq`:
+PIG writes a single JSON or YAML value to stdout. Diagnostics go to stderr. Some command results include captured output from an underlying tool in `data`. For example, this query selects four fields from an extension result.
 
 ```bash
-pig ext info vector -o json | jq '.data'
+pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 ```
 
 ```json
-{
-  "api": 1,
-  "success": true,
-  "code": 0,
-  "message": "...",
-  "data": {},
-  "next_actions": [{"command": "...", "reason": "...", "required": false}]
-}
+{"api": 1, "success": true, "code": 0, "extension": "vector"}
 ```
 
-`data` is specific to each command. `detail` explains a failure. `next_actions` lists follow-up
-commands, such as verification steps after a restore.
+Ordinary results include `success`, `code`, and `message`. `data` is specific to the command. Failures may include `detail`, and `next_actions` may list follow-up commands. A successful `pig pitr -d --plan -o json` returns a plan with `command` and `actions` at the top level.
 
 Structured mode is also non-interactive: PIG asks no questions and calls `sudo -n`, which fails
 instead of waiting for a password. Set `PIG_NON_INTERACTIVE=1` to get the same sudo behavior in
 text mode.
 
-A few commands keep their native output, because PIG does not own it:
+Check the output mode when scripting these commands:
 
-- patronictl commands forwarded by `pig pt` (use their own `--format json`);
-- `pig inventory show`, which prints the inventory YAML verbatim, secrets included;
-- following logs (`log tail`, `log -f`). Log snapshots such as `pig pg log -o json` print JSON Lines.
+- Forwarded `pig pt` commands accept patronictl's own output options, such as `pig pt list --format json`. PIG structured modes are rejected.
+- `pig inventory show` prints raw YAML, including secrets, in text mode. A structured request returns an error before reading the file.
+- Log following (`log tail`, `log -f`) requires text mode. A supported snapshot such as `pig pg log -o json` prints JSON Lines.
 
 ### Exit status {#exit-status}
 
@@ -134,15 +128,17 @@ A few commands keep their native output, because PIG does not own it:
 | `9` | Wrong state | For example, the instance is running when it must be stopped |
 {.full-width}
 
-The result's `code` is a six-digit status code. Its middle two digits are the category above.
+On success, `code` is `0`. A PIG error uses six digits (`MMCCNN`). The middle pair identifies
+the error category. For example, `100101` denotes an argument error (category `01`) and maps to
+process exit status `2`. Forwarded patronictl commands return patronictl's exit status.
 
 ### Discover commands {#discover-commands}
 
-`pig -o json --help` prints the whole command tree, and `pig COMMAND -o json --help` one command,
+`pig -o json --help` prints the visible PIG command tree, and `pig COMMAND -o json --help` one command,
 with its flags, examples, and a schema of its side effects:
 
 ```bash
-pig pitr -o json --help | jq '.schema'
+pig pitr -o json --help | jq '.schema | {name, type, risk, confirm, os_user, idempotent}'
 ```
 
 ```json
@@ -153,13 +149,12 @@ pig pitr -o json --help | jq '.schema'
 |:---|:---|
 | `type` | `query` reads state; `action` changes it |
 | `risk` | `safe`, `low`, `medium`, `high`, or `critical` (may lose data) |
-| `confirm` | `none`, `recommended`, or `required` (needs `--yes` in structured mode) |
+| `confirm` | `none`, `recommended`, or `required`. Check the command's flags for how to confirm execution. |
 | `os_user` | `current`, `root`, or `dbsu` |
-| `idempotent` | Whether running the command twice is safe |
+| `idempotent` | Whether repeating the operation has the same effect on state |
 {.full-width}
 
-An agent can read the tree once, use `query` commands freely, and run `--plan` before supported
-mutating commands whose `confirm` is not `none`.
+Use the schema to select commands, then check the command's flags for the available preview.
 
 ## pig install {#pig-install}
 
@@ -169,7 +164,7 @@ Install packages with the system package manager, translating PostgreSQL aliases
 command can mix PostgreSQL and ordinary packages:
 
 ```bash
-pig install pg18 vector nginx  # PostgreSQL 18, pgvector for PG 18, and nginx
+pig install -v 18 pg18 vector nginx  # PostgreSQL 18, pgvector for PG 18, and nginx
 pig install pg_duckdb -v 17    # translate for PostgreSQL 17
 pig install pg18 --plan        # print the translated package names, install nothing
 pig install vector=VERSION -y  # a version available in the repository; no prompt
@@ -227,9 +222,9 @@ pig license verify ./license.jwt
 ## Helper commands {#helper-commands}
 
 ```bash
-pig status            # OS, arch, PostgreSQL installs, repo reachability
+pig status            # OS, arch, PostgreSQL installs, Pigsty mirror connectivity
 pig version           # pig version and build information
-pig update            # upgrade via the system package manager
+pig update            # download, verify, and install the latest PIG package
 pig update -v {{< param version >}}  # install a specific version
 pig update -m         # download from the pigsty.cc mirror
 ```

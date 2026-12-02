@@ -11,7 +11,7 @@ tags: [sty, cli]
 比如添加一个从库，要先把 `pgsql.yml` 限定到新实例上执行，再到集群其他成员上刷新服务。`pig do` 给这些
 操作起了名字，替你拼好剧本命令，在 Pigsty 目录下用当前的[配置清单](/zh/inventory/#source-selection)执行。
 
-用法始终是两步：先在配置清单里声明变更，再执行对应的命令。
+添加从库时，先在配置清单中声明新实例，再运行 `pgsql-add`。
 
 ```bash
 pig inv edit pg-test                      # 1. 声明新从库 10.10.10.13
@@ -19,7 +19,7 @@ pig do pgsql-add pg-test 10.10.10.13      # 2. 创建它
 ```
 
 `pig do` 直接调用 Ansible：没有 `--plan`，也没有确认提示，改动什么由剧本和配置清单决定，所以执行前先检查配置清单。
-PIG 在执行前会把完整的 `ansible-playbook` 命令行打进日志。一个操作需要执行多个剧本时，按顺序执行，遇到失败即停止。
+PIG 在执行前会把Ansible 命令行打进日志。一个操作需要执行多个剧本时，按顺序执行，遇到失败即停止。
 
 ## 命令一览 {#command-overview}
 
@@ -28,12 +28,12 @@ PIG 在执行前会把完整的 `ansible-playbook` 命令行打进日志。一�
 | `pgsql-add CLS` | 初始化配置清单中声明的 PostgreSQL 集群 | `pgsql.yml -l CLS` |
 | `pgsql-add CLS IP...` | 添加声明的实例，再刷新其他成员上的服务 | `pgsql.yml -l IP,&CLS`，然后 `pgsql.yml -l CLS,!IP -t pg_service` |
 | `pgsql-rm CLS [IP...]` | 移除整个集群，或只移除指定实例 | `pgsql-rm.yml -l ... -e pg_rm_pkg=false` |
-| `pgsql-db CLS DB` | 创建或更新 `pg_databases` 中声明的数据库 | `pgsql-db.yml -l CLS -e dbname=DB` |
-| `pgsql-user CLS USER` | 创建或更新 `pg_users` 中声明的用户 | `pgsql-user.yml -l CLS -e username=USER` |
+| `pgsql-db CLS DB` | 创建或更新 `pg_databases` 中声明的数据库 | `pgsql-db.yml -l CLS -e '{"dbname":"DB"}'` |
+| `pgsql-user CLS USER` | 创建或更新 `pg_users` 中声明的用户 | `pgsql-user.yml -l CLS -e '{"username":"USER"}'` |
 | `pgsql-ext SEL [EXT...]` | 安装扩展软件包；不写扩展名时安装 `pg_extensions` 中的扩展 | `pgsql.yml -l SEL -t pg_extension` |
 | `pgsql-hba SEL` | 重新生成并加载 PostgreSQL 与 Pgbouncer 的 HBA 规则 | `pgsql.yml -l SEL -t pg_hba,pg_reload,pgbouncer_hba,pgbouncer_reload` |
 | `pgsql-svc SEL` | 刷新集群的 HAProxy 服务 | `pgsql.yml -l SEL -t pg_service` |
-| `pgmon-add CLS` | 监控一个不是由 Pigsty 部署的远程 PostgreSQL | `pgsql-monitor.yml -e clsname=CLS` |
+| `pgmon-add CLS` | 监控一个不是由 Pigsty 部署的远程 PostgreSQL | `pgsql-monitor.yml -e '{"clsname":"CLS"}'` |
 | `pgmon-rm CLS` | 移除该监控目标 | 删除 `infra` 主机上的 `/infra/targets/pgrds/CLS.yml` |
 | `node-add SEL...` | 将节点纳入 Pigsty 管理 | `node.yml -l SEL` |
 | `node-rm SEL...` | 将节点移出 Pigsty | `node-rm.yml -l SEL` |
@@ -105,7 +105,7 @@ pig do redis-rm 10.10.10.11 6379           # 移除一个实例
 pig do redis-rm redis-test --uninstall     # 移除集群并卸载软件包
 ```
 
-要操作单个实例，写节点 IP 再跟端口号。`redis-rm` 默认会删除实例的数据目录（`redis_rm_data: true`）。
+要操作指定的 Redis 实例，写节点 IPv4 地址，再跟 1024–65535 范围内的端口号。`redis-rm` 默认会删除实例的数据目录（`redis_rm_data: true`）。
 `-u, --uninstall` 额外卸载 Redis 软件包，只在移除整个节点或集群时可用，不适用于单个实例。
 
 ## 配置与输出 {#configuration-and-output}

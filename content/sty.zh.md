@@ -67,7 +67,7 @@ Grafana 之间同步 Pigsty 自带的监控仪表盘。
 
 ## sty init {#sty-init}
 
-下载 Pigsty 发行版并解压到 `~/pigsty`，默认使用最新版本。
+下载 Pigsty 发行版并解压到 `~/pigsty`。省略版本时优先选取联网发现的最新稳定版，无法取得清单时回退到 PIG 内嵌的 Pigsty 版本。
 
 ```bash
 pig sty init                 # 最新版本，解压到 ~/pigsty
@@ -191,7 +191,8 @@ pig sty conf full -g -O ha.yml         # 写到另一个文件
 
 ### 选择模板 {#template-and-output-paths}
 
-不指定模板时使用 `meta`。只写模板名时按下面的顺序查找，先找到的生效：
+不指定模板时使用 `meta`。从 v1.11.0 起，只写模板名时按下列顺序查找，先找到的生效。
+v1.10.x 及更早版本需为子目录中的模板写出相对路径，例如 `ha/full`。
 
 ```text
 conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
@@ -310,8 +311,7 @@ pig sty grafana style dark       # dark、light 或 auto
 {.full-width}
 
 > [!WARNING]
-> `clean` 会删除 Grafana 里的仪表盘。默认只删除所选本地文件中出现的 UID；`clean --all` 会删除组织内的
-> 全部仪表盘和目录，包括你手工创建的。先用 `--dry-run` 看清范围；执行时会要求确认，脚本中用 `--yes`。
+> `clean` 按所选文件中的 UID 删除远端仪表盘，随后删除选区内已清空的文件夹。`--all` 与路径互斥，范围扩大到整个组织，包括手工创建的仪表盘。先用 `--dry-run` 预览。确认范围后再次执行，交互确认或在脚本中传 `--yes`。
 
 ### 连接与凭据 {#grafana-credentials}
 

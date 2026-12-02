@@ -36,7 +36,7 @@ pig inv validate                         # 部署前先校验
 pig inv check -p ssh --sudo              # 控制节点能否登录各主机并使用 sudo？
 ```
 
-除 `show` 外，所有子命令都支持 `-o json` 和 `-o yaml`，见[脚本与 Agent](/zh/cmd/#automation)。
+`show` 和交互式 `edit` 只接受文本输出。需要结构化编辑结果时，用 `--from FILE` 或 `--from -` 提供 YAML。见[脚本与 Agent](/zh/cmd/#automation)。
 
 ## 来源选择 {#source-selection}
 
@@ -52,7 +52,7 @@ pig inv check -p ssh --sudo              # 控制节点能否登录各主机并�
 | 5 | `pigsty.yml` | Pigsty 目录 |
 {.full-width}
 
-Pigsty 目录依次取全局参数 `-H, --home`、`~/.pig/config.yml` 中的 `home`、`~/pigsty`。各来源中的 `~/`
+Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME`、`~/.pig/config.yml` 中的 `home`、`~/pigsty`。各来源中的 `~/`
 都会展开。选中的来源不存在或无效时，PIG 直接报错，不会顺延到下一项，避免在你不知情时改错文件。
 
 本页的命令只处理静态 YAML 文件。Ansible 还接受目录或可执行脚本形式的配置清单：[`pig do`](/zh/do/)
@@ -68,10 +68,9 @@ pig inv show pg-meta                    # 该集群的原始 YAML
 ```
 
 `status` 报告选中的路径以及它是怎么被选中的，不会执行动态配置清单。`list` 展示结构，即分组、主机、
-键，以及每个值是字符串、数字还是列表等类型。它不含取值，可以放心贴进工单，或交给 Agent 分析。
+键，以及每个值是字符串、数字还是列表等类型。输出中仍含组名、主机名和 IP 地址。
 
-`show` 原样打印 YAML，密码也在其中。对待它的输出要像对待文件本身一样，不要贴进日志。加 `-o json`
-也不会改变这一输出。
+`show` 原样打印 YAML，密码也在其中。对待它的输出要像对待文件本身一样，避免写入日志。指定 `-o json` 或 `-o yaml` 时，命令在读取文件前便返回参数错误。
 
 ## 选择器 {#selectors}
 

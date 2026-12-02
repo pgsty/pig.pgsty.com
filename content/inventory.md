@@ -39,8 +39,7 @@ pig inv validate             # check it before deploying
 pig inv check -p ssh --sudo  # can the controller reach the hosts and use sudo?
 ```
 
-All commands except `show` support `-o json` and `-o yaml`; see [scripts and
-agents](/cmd/#automation).
+`show` and interactive `edit` require text output. For a structured edit result, supply the YAML with `--from FILE` or `--from -`. See [scripts and agents](/cmd/#automation).
 
 ## Source selection {#source-selection}
 
@@ -56,7 +55,7 @@ Every PIG command that reads the Inventory, including [`pig sty deploy`](/sty/#s
 | 5 | `pigsty.yml` | Pigsty directory |
 {.full-width}
 
-The Pigsty directory comes from the global `-H, --home`, then `home` in `~/.pig/config.yml`, then
+The Pigsty directory comes from the global `-H, --home`, then `PIGSTY_HOME`, then `home` in `~/.pig/config.yml`, then
 `~/pigsty`. `~/` is expanded in every source. If the selected source is missing or invalid, PIG reports the
 error instead of trying the next entry, so you never act on a different file by accident.
 
@@ -75,10 +74,10 @@ pig inv show pg-meta            # the cluster's YAML, as written
 
 `status` reports the selected path and how it was chosen. It never executes a dynamic inventory.
 `list` shows the structure (groups, hosts, keys, and whether each value is a string, number, list,
-and so on) and is safe to paste into a ticket or a chat with an agent.
+and so on). Its output includes group names, host names, and IP addresses.
 
 `show` prints the YAML exactly as written, including passwords. Treat its output like the file
-itself, and do not paste it into logs. `-o json` does not change this output.
+itself. `show -o json` and `show -o yaml` return an argument error before reading the file.
 
 ## Selectors {#selectors}
 

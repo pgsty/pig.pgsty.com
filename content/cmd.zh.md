@@ -29,7 +29,7 @@ Agent 如何读取结果。`pig install`、`pig context` 这类没有独立页�
 | Pigsty | [`pig sty`](/zh/sty/) | 安装 Pigsty、生成配置、执行部署、管理 Grafana 仪表盘 |
 | | [`pig inventory`](/zh/inventory/) | 查看、编辑、校验 Pigsty 配置清单，不破坏原有格式 |
 | | [`pig do`](/zh/do/) | 执行 Pigsty 管理剧本：创建集群、数据库、用户 |
-| 辅助 | [`pig status`](#helper-commands) | 查看操作系统、已装的 PostgreSQL 和仓库连通性 |
+| 辅助 | [`pig status`](#helper-commands) | 查看操作系统、已装的 PostgreSQL 和到 Pigsty 下载镜像的连通性 |
 | | [`pig context`](#pig-context) | 一次输出本机全貌，用于排障或交给 Agent |
 | | [`pig update`](#helper-commands)、[`pig version`](#helper-commands) | 升级 pig；查看版本 |
 {.full-width .wide .expand}
@@ -60,56 +60,47 @@ PostgreSQL 工具必须以数据目录属主的身份运行，也就是数据库
 
 ## 预览与确认 {#plan-and-confirm}
 
-可能丢数据或中断服务的命令，比如 `pig pitr`、`pig pb restore`、`pig pg init --force`、
-`pig pg promote`，都遵循同一套用法：
+`pig pitr`、`pig pb restore` 和 `pig pg promote` 都支持用 `--plan` 预览，并在执行前要求确认。
+原地恢复到已有数据目录时，预览和执行要传相同的 pgBackRest 参数。
 
 ```bash
-pig pitr -t "2026-11-27 09:30:00+08" --plan   # 只看计划，不改动
-pig pitr -t "2026-11-27 09:30:00+08"          # 说明操作后询问 y/N
-pig pitr -t "2026-11-27 09:30:00+08" --yes    # 不询问（脚本用）
+pig pitr -t "2026-11-27 09:30:00+08" --plan -- --delta  # 预览
+pig pitr -t "2026-11-27 09:30:00+08" -- --delta         # 交互确认
+pig pitr -t "2026-11-27 09:30:00+08" --yes -- --delta   # 在脚本中确认
 ```
 
-- `--plan` 检查前置条件，列出动作、受影响的资源和风险，但不执行。计划描述的就是实际会执行的命令。
-- 在终端里，PIG 打印警告并等待输入 `y` 或 `yes`。输入其他内容，或者 stdin 已关闭（比如在 cron
-  中运行），操作都会取消。
-- 使用 `-o json` 或 `-o yaml` 时从不询问。没有 `--yes` 的命令会在改动任何东西之前停下，以退出码
-  `7` 返回，结果中的 `next_actions` 给出加上 `--yes` 后应重跑的完整命令。
+- `--plan` 列出准备执行的动作。请查看计划中各项前置条件的状态，部分检查要到执行时才会进行。
+- 在文本模式下，这三个命令等待输入 `y` 或 `yes`。输入其他内容或标准输入已关闭时，操作会取消。
+- 在 JSON 或 YAML 模式下，这三个命令执行时若需要确认，缺少 `--yes` 会返回退出码 `7`。
+  查看结果中的 `next_actions`。如果敏感参数已隐去，请在原命令上加 `--yes` 再执行。
 
-各命令页会标出哪些子命令需要确认。
+预览选项取决于命令。[`pig pg init --force`](/zh/pg/#pg-init) 覆盖已有数据目录前要求确认，但没有 `--plan` 选项。
+[`pig sty grafana clean`](/zh/sty/#sty-grafana) 用 `--dry-run` 预览将要删除的仪表盘。
 
 ## 脚本与 Agent {#automation}
 
 ### 结构化输出 {#structured-output}
 
-使用 `-o json` 或 `-o yaml` 时，命令在 stdout 上只输出一个结果对象。进度、警告和被调用工具的
-输出都走 stderr，所以 stdout 可以直接交给 `jq`：
+PIG 将单个 JSON 或 YAML 值写到 stdout，诊断信息写到 stderr。有些命令会在 `data` 中返回捕获的底层工具输出。下面从扩展查询结果中提取四个字段。
 
 ```bash
-pig ext info vector -o json | jq '.data'
+pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 ```
 
 ```json
-{
-  "api": 1,
-  "success": true,
-  "code": 0,
-  "message": "...",
-  "data": {},
-  "next_actions": [{"command": "...", "reason": "...", "required": false}]
-}
+{"api": 1, "success": true, "code": 0, "extension": "vector"}
 ```
 
-`data` 的内容因命令而异；`detail` 说明失败原因；`next_actions` 给出后续命令，例如恢复之后的
-验证步骤。
+普通结果包含 `success`、`code` 和 `message`，`data` 的内容因命令而异。失败时可能带有 `detail`，有后续操作时可能带有 `next_actions`。`pig pitr -d --plan -o json` 成功时直接返回计划，`command` 和 `actions` 位于顶层。
 
 结构化模式同时是非交互模式：PIG 不提任何问题，调用 `sudo -n`，需要密码时直接失败而不是等待
 输入。文本模式下设置 `PIG_NON_INTERACTIVE=1` 可以得到同样的 sudo 行为。
 
-以下命令保留原生输出，因为输出内容不归 PIG 所有：
+在脚本里使用以下命令时，请按命令选择输出格式。
 
-- `pig pt` 转发给 patronictl 的原生命令（用它们自己的 `--format json`）；
-- `pig inventory show`，原样打印配置清单 YAML，包括其中的密码；
-- 持续跟踪日志（`log tail`、`log -f`）。日志快照（如 `pig pg log -o json`）输出 JSON Lines。
+- `pig pt` 转发的命令使用 patronictl 自身的输出选项，例如 `pig pt list --format json`。指定 PIG 的结构化模式会报错。
+- `pig inventory show` 只在文本模式下打印原始 YAML，其中可能含有密码。请求结构化输出时，PIG 会在读取文件前报错。
+- 持续跟踪日志（`log tail`、`log -f`）需要文本模式。支持快照的命令（如 `pig pg log -o json`）输出 JSON Lines。
 
 ### 退出码 {#exit-status}
 
@@ -127,15 +118,16 @@ pig ext info vector -o json | jq '.data'
 | `9` | 状态不对 | 例如要求实例停止时它还在运行 |
 {.full-width}
 
-结果中的 `code` 是六位状态码，中间两位就是上表对应的类别。
+成功时 `code` 为 `0`。PIG 错误码有六位（`MMCCNN`），中间两位标识错误类别。
+例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。转发给 patronictl 的命令使用其原生退出码。
 
 ### 发现命令 {#discover-commands}
 
-`pig -o json --help` 输出完整的命令树，`pig COMMAND -o json --help` 输出单个命令，包括选项、
+`pig -o json --help` 输出 PIG 的可见命令树，`pig COMMAND -o json --help` 输出单个命令，包括选项、
 示例，以及描述其副作用的 schema：
 
 ```bash
-pig pitr -o json --help | jq '.schema'
+pig pitr -o json --help | jq '.schema | {name, type, risk, confirm, os_user, idempotent}'
 ```
 
 ```json
@@ -146,12 +138,12 @@ pig pitr -o json --help | jq '.schema'
 |:---|:---|
 | `type` | `query` 只读；`action` 会改变状态 |
 | `risk` | `safe`、`low`、`medium`、`high` 或 `critical`（可能丢数据） |
-| `confirm` | `none`、`recommended` 或 `required`（结构化模式下需要 `--yes`） |
+| `confirm` | `none`、`recommended` 或 `required`，确认执行所用的选项见各命令说明 |
 | `os_user` | `current`、`root` 或 `dbsu` |
-| `idempotent` | 重复执行是否安全 |
+| `idempotent` | 重复执行对状态的影响是否与执行一次相同 |
 {.full-width}
 
-Agent 可以先读一遍命令树：`query` 类命令放心用，对支持 `--plan` 且 `confirm` 不是 `none` 的命令先跑 `--plan`。
+先根据 schema 选择命令，再从该命令的选项中查看可用的预览方式。
 
 ## pig install {#pig-install}
 
@@ -160,7 +152,7 @@ Agent 可以先读一遍命令树：`query` 类命令放心用，对支持 `--pl
 `apt-get`，因此一条命令里可以混装 PostgreSQL 和普通软件包：
 
 ```bash
-pig install pg18 vector nginx    # PostgreSQL 18、对应 PG 18 的 pgvector，以及 nginx
+pig install -v 18 pg18 vector nginx  # PostgreSQL 18、对应 PG 18 的 pgvector，以及 nginx
 pig install pg_duckdb -v 17      # 按 PostgreSQL 17 翻译包名
 pig install pg18 --plan          # 只打印翻译后的包名，不安装
 pig install vector=VERSION -y    # 安装仓库中的指定版本，不询问
@@ -212,9 +204,9 @@ pig license verify ./license.jwt
 ## 辅助命令 {#helper-commands}
 
 ```bash
-pig status            # 操作系统、架构、已装的 PostgreSQL、仓库连通性
+pig status            # 操作系统、架构、已装的 PostgreSQL、到 Pigsty 下载镜像的连通性
 pig version           # pig 版本与构建信息
-pig update            # 通过系统包管理器升级 pig
+pig update            # 下载、校验并安装最新的 PIG 软件包
 pig update -v {{< param version >}}  # 安装指定版本
 pig update -m         # 从 pigsty.cc 镜像下载
 ```

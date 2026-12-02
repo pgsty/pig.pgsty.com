@@ -68,7 +68,7 @@ itself, including hardware, network, and template choices.
 
 ## sty init {#sty-init}
 
-Download a Pigsty release and extract it into `~/pigsty`. The default is the latest release.
+Download a Pigsty release and extract it into `~/pigsty`. Without a version, PIG selects the latest stable release discovered online and falls back to its embedded Pigsty version when discovery fails.
 
 ```bash
 pig sty init                 # latest release into ~/pigsty
@@ -207,8 +207,8 @@ text, JSON, or YAML command output.
 
 ### Choose a template {#template-and-output-paths}
 
-Without a template name, conf uses `meta`. A bare name is looked up in this order, and the first
-match wins:
+Without a template name, conf uses `meta`. Since v1.11.0 it searches for bare names in the
+following order. On v1.10.x and earlier, use the relative path for a nested template, such as `ha/full`.
 
 ```text
 conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
@@ -345,10 +345,7 @@ default is `<PIGSTY_HOME>/files/grafana`.
 {.full-width}
 
 > [!WARNING]
-> `clean` deletes dashboards in Grafana. By default it deletes only the dashboards whose UIDs appear
-> in the selected local files. `clean --all` deletes every dashboard and folder in the organization,
-> including ones you created by hand. Run it with `--dry-run` first; it then asks for confirmation,
-> or takes `--yes` in scripts.
+> `clean` deletes remote dashboards whose UIDs appear in the selected files, then deletes selected folders that are empty. `--all` selects the entire organization, including manually created dashboards, and is mutually exclusive with a path. Preview with `--dry-run`. Run the command again to confirm interactively, or pass `--yes` in a script.
 
 ### Connection and credentials {#grafana-credentials}
 
