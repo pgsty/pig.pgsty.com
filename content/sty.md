@@ -141,9 +141,8 @@ exist. If `/www/pigsty` already holds a complete local repository, boot reuses i
 package untouched. Boot prepares the offline repository even when Ansible already works, so you
 can also use it to stage packages on a ready controller.
 
-Offline mode enables only the local `pigsty-local` repository. Online mode configures the `node`
-and `pigsty` repository modules for the selected region and enables Pigsty package signature
-checks when the signing key can be prepared (see [repository keys](/repo/#repo-key)).
+Offline mode enables the local `pigsty-local` repository. Online mode configures the `node` and
+`pigsty` modules for the selected region using their catalog signing keys. [Repository keys](/repo/#repo-key)
 
 The result reports which mode was used:
 

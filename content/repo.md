@@ -79,11 +79,9 @@ There are two ways to change repositories, and the choice decides who owns the f
 If Ansible or another tool manages these files, change the definitions in that tool instead; its
 next run overwrites what PIG wrote.
 
-On Debian and Ubuntu, every source for the same URI and suite must use the same trust options
-(`trusted`, `signed-by`), or APT refuses the whole source list. `repo add` therefore inherits the
-policy already in place, for example signature checking enabled by `pig sty boot`. If existing
-definitions already conflict, PIG stops before writing anything; reconcile them, or replace
-everything with `repo set`.
+APT combines sources by URI and suite. All definitions for the same release must agree on
+release-level trust options. A module being rewritten adopts the requested policy. A conflicting
+retained source stops the operation before PIG writes keys or definitions. See [signing keys](#repo-key).
 
 ## Inspect repositories {#inspect-repositories}
 
@@ -204,36 +202,41 @@ file to go back to the catalog built into your PIG version.
 
 ## Signing keys {#repo-key}
 
-The built-in definitions do not enforce package signatures: EL definitions use `gpgcheck=0` and
-Debian/Ubuntu definitions use `trusted=yes`. `repo add` and `repo set` keep it that way, so a host
-can install packages before any key is set up.
+`pig repo add pgsql -u` prepares the Pigsty and PGDG keys before writing the sources and
+refreshing the indexes. This policy applies to the development version. The original Pigsty-only
+policy shipped in [v1.9.0](/release/pig-1.9.0/) and its APT reconciliation in [v1.11.0](/release/pig-1.11.0/).
 
-What PIG does prepare is the Pigsty public key. When the selected modules include a Pigsty
-repository, PIG installs its embedded copy of the key (or reuses an existing file), without network
-access:
-
-| Platform | Key file |
+| Source | Verification |
 |:---|:---|
-| EL | `/etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty` |
-| Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
+| Debian and Ubuntu archives | APT uses the archive keyring installed by the distribution under `/usr/share/keyrings/`. |
+| Other online APT sources | `signed-by` names the publisher’s key under `/etc/apt/keyrings/pig/`. APT authenticates the Release file and follows its checksums to packages. |
+| Online RPM sources | `gpgcheck=1` checks package signatures. `gpgkey` points DNF or Yum to local keys under `/etc/pki/rpm-gpg/pig/`. |
+| TimescaleDB and ClickHouse on EL | Their published configurations use `repo_gpgcheck=1` and `gpgcheck=0`. DNF authenticates the metadata and checks package digests against it. GitLab enables both checks and supplies both signing keys. |
+| `pigsty-local` and `repo boot` | The offline workflow builds unsigned indexes. Selecting this source explicitly trusts the local bundle or intranet serving it. |
 {.full-width}
 
-To enforce signatures:
+PIG installs only the selected keys. The same publisher signs a repository across regions.
+Key preparation, APT policy conflicts, and failed index downloads surface as errors. On
+replacement, a failed refresh restores the previous repository files. Installed public keys
+remain on the host.
 
-- [`pig sty boot`](/sty/#sty-boot) turns on signature checking for the Pigsty repositories once
-  the key is in place: `gpgcheck=1` on EL, and no `trusted=yes` on Debian/Ubuntu. It is the only
-  PIG command that does so; `repo add` and `repo set` never enable checking themselves.
-- On EL, you can also set `gpgcheck: 1` together with `gpgkey` on a definition in
-  `~/.pig/repo.yml`. Your values override the defaults. On Debian/Ubuntu, PIG always adds
-  `trusted=yes` to definitions it writes, so a `signed-by` reference alone does not enforce
-  verification there.
+**Upgrading an existing installation.** Run `pig repo add pgsql -u` again after upgrading PIG.
+If another Pig-managed module contains the same APT release with the old trust settings, select
+the overlapping modules together, for example `pig repo add infra pigsty pgsql -u`. For a
+conflict in an administrator-managed file, PIG reports its path. Align that source’s signing
+policy, or use `repo set` when you intend to replace all sources.
 
-When a definition names a key explicitly, PIG must be able to prepare that key, or it stops
-without changing any repository.
+**Custom catalogs.** Use `key: pgdg-apt`, for example, to use a bundled signer. A repository
+with its own key can specify `meta.signed-by` on APT or `meta.gpgkey` on EL. Choose one
+mechanism per entry. PIG validates explicit APT key file paths and passes explicit RPM references
+to `rpm --import`. A keyless row in an older catalog inherits the bundled policy when its name
+and canonical upstream URL match. Other keyless rows use the package manager’s native trust
+settings. A private mirror that re-signs packages or metadata needs its own signing policy.
 
-If PIG cannot install the default key, it prints a warning and continues with checking disabled
-for the Pigsty repositories. The [design record](/design/automatic-pigsty-repo-key/) has the full
-rules.
+**Updating keys.** Publishers’ public certificates ship in the PIG binary. Upgrade PIG and
+re-add the affected modules to install renewed bytes. `repo reload` updates repository
+definitions. Distribution archive keys follow the distribution’s own keyring package. The
+[design record](/design/repository-signing-keys/) covers fingerprint review and RPM key rotation.
 
 ## Offline repository {#offline-repository}
 

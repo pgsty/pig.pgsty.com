@@ -2,7 +2,7 @@
 title: "Install the Pigsty Repository Key Automatically"
 linkTitle: "Automatic Pigsty Key"
 date: 2026-10-04
-lastmod: 2026-11-11
+lastmod: 2026-12-03
 description: "Prepare the Pigsty key best-effort, reuse existing files, and fall back with a warning unless repository metadata explicitly names a key."
 tags: [repo, sty]
 weight: 94
@@ -11,9 +11,11 @@ draft: false
 ---
 
 > **Decision date:** 2026-10-04<br>
-> **Status:** Released in [v1.9.0](/release/pig-1.9.0/). The 2026-11-11 APT trust-reconciliation refinement is implemented in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20), without a release claim.<br>
+> **Status:** Released in [v1.9.0](/release/pig-1.9.0/); the 2026-11-11 APT trust-reconciliation refinement from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [v1.11.0](/release/pig-1.11.0/).<br>
 > **Current reference:** [`pig repo`](/repo/)<br>
 > **Scope:** Installing the existing embedded Pigsty public key during repository configuration.
+
+The [catalog signing design](/design/repository-signing-keys/) extends this released policy in the development version.
 
 ## Decision {#decision}
 
@@ -138,5 +140,5 @@ source and state directories, since fixture tests alone do not establish native 
 
 ## Current status {#status}
 
-Automatic key installation shipped in [v1.9.0](https://github.com/pgsty/pig/releases/tag/v1.9.0); APT release-level trust reconciliation is implemented in source commit [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20), without a release claim.
+Automatic key installation shipped in [v1.9.0](https://github.com/pgsty/pig/releases/tag/v1.9.0); APT release-level trust reconciliation from source commit [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0).
 See the current reference linked above for usage and platform requirements.

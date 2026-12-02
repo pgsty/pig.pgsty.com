@@ -68,9 +68,8 @@ pig repo set                     # 备份全部定义，写入 node + infra + pg
 
 如果这些文件由 Ansible 等工具管理，请在那个工具里修改定义，否则它下次运行时会覆盖 PIG 写入的内容。
 
-在 Debian 和 Ubuntu 上，同一 URI 和 suite 的所有源必须使用相同的信任选项（`trusted`、`signed-by`），否则 APT
-会拒绝整个源列表。因此 `repo add` 会沿用已有的策略，比如 `pig sty boot` 开启的签名校验。已有定义彼此冲突时，
-PIG 在写入任何文件之前停止；请先理顺这些定义，或者用 `repo set` 整体替换。
+APT 按 URI 和 suite 合并软件源。同一个 Release 的信任选项必须一致。重新添加的模块采用新策略。
+保留的源若与它冲突，PIG 会在写入公钥和仓库定义前报错。迁移方法见[签名密钥](#repo-key)。
 
 ## 查看仓库 {#inspect-repositories}
 
@@ -180,29 +179,32 @@ pig repo reload
 
 ## 签名密钥 {#repo-key}
 
-内置仓库定义默认不强制校验软件包签名：EL 定义使用 `gpgcheck=0`，Debian/Ubuntu 定义使用 `trusted=yes`。
-`repo add` 和 `repo set` 保持这一设置，所以主机在配好密钥之前也能安装软件包。
+开发版执行 `pig repo add pgsql -u` 时，会先准备 Pigsty 和 PGDG 各自的公钥，再写入源文件并刷新索引。
+此前只处理 Pigsty 公钥的策略随 [v1.9.0](/zh/release/pig-1.9.0/) 发布，APT 信任选项协调随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。
 
-PIG 会预先准备好 Pigsty 公钥。所选模块包含 Pigsty 仓库时，PIG 从程序内嵌的副本安装公钥（已有文件则直接复用），不需要联网：
-
-| 平台 | 公钥文件 |
+| 来源 | 校验方式 |
 |:---|:---|
-| EL | `/etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty` |
-| Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
+| Debian、Ubuntu 系统仓库 | APT 使用发行版在 `/usr/share/keyrings/` 下安装的归档密钥环。 |
+| 其他在线 APT 源 | `signed-by` 指向 `/etc/apt/keyrings/pig/` 下对应发布方的公钥。APT 验证 Release 签名，再依据校验和验证索引和软件包。 |
+| 在线 RPM 源 | `gpgcheck=1` 校验 RPM 包签名，`gpgkey` 指向 `/etc/pki/rpm-gpg/pig/` 下的公钥，由 DNF 或 Yum 使用。 |
+| EL 上的 TimescaleDB、ClickHouse | 两家上游采用 `repo_gpgcheck=1` 和 `gpgcheck=0`。DNF 验证元数据签名，再按元数据校验包摘要。GitLab 同时开启两项校验，分别提供元数据与软件包签名公钥。 |
+| `pigsty-local` 与 `repo boot` | 离线流程生成无签名索引。选择这个源意味着信任本地软件包或提供它的内网服务。 |
 {.full-width}
 
-要强制校验签名：
+PIG 只安装所选仓库需要的公钥。切换区域镜像时沿用原发布方的签名。密钥准备失败、APT 信任策略冲突或索引刷新失败都会报错。
+执行替换时，如果刷新失败，PIG 恢复之前的仓库文件，已经安装的公钥保留。
 
-- [`pig sty boot`](/zh/sty/#sty-boot) 会在公钥就位后为 Pigsty 仓库开启签名校验：EL 上设
-  `gpgcheck=1`，Debian/Ubuntu 上去掉 `trusted=yes`。目前只有它会这样做，`repo add` 和
-  `repo set` 本身从不开启校验。
-- 在 EL 上，也可以在 `~/.pig/repo.yml` 的仓库定义里同时写 `gpgcheck: 1` 和 `gpgkey`，你写的值
-  会覆盖默认值。在 Debian/Ubuntu 上，PIG 写出的定义总会带上 `trusted=yes`，只加 `signed-by`
-  并不能强制校验。
+**升级已有主机。** 升级 PIG 后重新运行 `pig repo add pgsql -u`。如果多个 PIG 模块为同一个 APT Release 留下了旧的信任选项，
+一次选中涉及的模块，例如 `pig repo add infra pigsty pgsql -u`。若冲突来自管理员维护的源，PIG 会指出文件路径。
+可以调整该源的签名配置。需要接管整台主机的仓库时，可用 `repo set` 统一替换。
 
-定义中显式引用了公钥时，该公钥必须准备成功，否则命令直接停止，不改动任何仓库。
+**自定义目录。** 例如 `key: pgdg-apt` 会引用内置的 PGDG APT 公钥。自有密钥可通过 APT 的 `meta.signed-by` 或 EL 的
+`meta.gpgkey` 指定，每条定义任选一种方式。PIG 检查显式指定的 APT 密钥文件，并将显式 RPM 引用交给 `rpm --import`。
+旧目录中没有声明公钥的条目，如果仓库名和默认上游 URL 与内置定义匹配，会继承对应的签名策略。其余未声明公钥的条目使用包管理器的原生信任设置。
+内网镜像若自行重新签名，应配置自己的公钥。
 
-默认公钥安装失败时，PIG 打印警告，并在关闭 Pigsty 仓库签名校验的情况下继续。完整规则见[设计记录](/zh/design/automatic-pigsty-repo-key/)。
+**更新公钥。** 上游公钥随 PIG 二进制发布。升级 PIG 后重新添加相应模块，即可安装续期后的公钥。`repo reload` 更新仓库定义。
+发行版的归档公钥由系统密钥环包更新。指纹复核与 RPM 密钥轮换见[设计记录](/zh/design/repository-signing-keys/)。
 
 ## 离线仓库 {#offline-repository}
 

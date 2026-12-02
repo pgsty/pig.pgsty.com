@@ -45,31 +45,45 @@ PIG is published in the [Pigsty Infra repository](https://pigsty.io/docs/repo/in
 and the system package manager installs and upgrades PIG like any other package:
 
 ```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
-sudo tee /etc/apt/sources.list.d/pigsty-infra.list > /dev/null <<EOF
-deb [trusted=yes] https://repo.pigsty.io/apt/infra generic main
+(
+  set -e
+  key=$(mktemp)
+  trap 'rm -f "$key"' EXIT
+  curl -fsSL https://repo.pigsty.io/key -o "$key"
+  printf '%s  %s\n' {{< param pigsty_key_sha256 >}} "$key" | sha256sum -c -
+  sudo install -D -m 0644 "$key" /etc/apt/keyrings/pig/pigsty.asc
+  sudo tee /etc/apt/sources.list.d/infra.list >/dev/null <<'EOF'
+deb [signed-by=/etc/apt/keyrings/pig/pigsty.asc] https://repo.pigsty.io/apt/infra generic main
 EOF
-
-sudo apt update
-sudo apt install -y pig
+  sudo apt-get -o APT::Update::Error-Mode=any update
+  sudo apt-get install pig
+)
 ```
 
 ```bash {tab="DNF (EL)" value="dnf" copy="all"}
-sudo tee /etc/yum.repos.d/pigsty-infra.repo > /dev/null <<-'EOF'
+(
+  set -e
+  key=$(mktemp)
+  trap 'rm -f "$key"' EXIT
+  curl -fsSL https://repo.pigsty.io/key -o "$key"
+  printf '%s  %s\n' {{< param pigsty_key_sha256 >}} "$key" | sha256sum -c -
+  sudo install -D -m 0644 "$key" /etc/pki/rpm-gpg/pig/pigsty.asc
+  sudo tee /etc/yum.repos.d/infra.repo >/dev/null <<'EOF'
 [pigsty-infra]
 name=Pigsty Infra for $basearch
 baseurl=https://repo.pigsty.io/yum/infra/$basearch
 enabled=1
-gpgcheck=0
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/pig/pigsty.asc
 module_hotfixes=1
 EOF
-
-sudo dnf makecache
-sudo dnf install -y pig
+  sudo dnf install pig
+)
 ```
 
-These snippets trust the repository without checking package signatures (`trusted=yes`,
-`gpgcheck=0`), which is also PIG's default. To verify signatures, install the Pigsty key and
-enable checking as described in [repository keys](/repo/#repo-key).
+These commands check the public key file before installing it. Its primary fingerprint is
+`9592 A7BC 7A68 2E73 3337 6E09 E793 5D8D B9BD 8B20`. Once PIG is installed it can
+prepare repository keys itself. [Repository signing keys](/repo/#repo-key)
 
 ## Release archive {#download-release-artifacts}
 
