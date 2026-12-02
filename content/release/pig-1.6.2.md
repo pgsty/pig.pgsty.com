@@ -30,7 +30,7 @@ Pig `v1.6.2` is a feature and catalog release on top of [v1.6.1](/release/pig-1.
 - No commands or global flags are removed in this release.
 - When SOW is installed, `pig repo create` now prefers it over the legacy Linux generators and checks that the completion marker exists before reporting success.
 - The catalog count is not a promise that every package is available on every PostgreSQL / OS / architecture combination; use `pig ext avail NAME` on the target host.
-- Package-manager and install-script upgrades use the newest version published by the configured Pigsty repository, which may lag GitHub. Use the GitHub assets when you need this exact release.
+- Package managers use the versions available from the host's configured repositories. On Linux, pass `1.6.2` to the installation script to select this version, or download an asset from the [v1.6.2 release](https://github.com/pgsty/pig/releases/tag/v1.6.2).
 
 ## Checksums {#checksums}
 

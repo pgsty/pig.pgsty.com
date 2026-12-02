@@ -49,9 +49,7 @@ refreshes the embedded extension catalog and moves the build toolchain to Go `1.
   golangci-lint to `2.13.2`.
 - `pig build pgrx` now installs `cargo-pgrx 0.19.2` by default. Use `-v` when an extension requires
   an older pgrx line recorded in its catalog metadata.
-- The embedded catalog is refreshed from the maintained pgext view. It adds `acdat 0.1.0`, marks
-  the superseded `pgcontext_pgvector` entry removed, and updates package versions, repository
-  ownership, PostgreSQL coverage, and availability matrices.
+- The embedded catalog is refreshed from the maintained pgext view. It adds `acdat 0.1.1` and `pgs3 0.1.1` and marks `pgcontext_pgvector` as removed. Of the 578 entries, 577 are marked `available` and one `removed`. The refresh also updates package versions, repository ownership, PostgreSQL coverage, and availability matrices.
 
 ## Verification {#verification}
 

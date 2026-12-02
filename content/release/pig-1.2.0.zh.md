@@ -15,7 +15,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.2.0
   - 新增 `node/infra`、`babelfish/cloudberry` 等别名并更新扩展元数据，减少包解析歧义。
 - 高风险操作计划预览：
   - 新增 `pig install --plan`，支持结构化执行计划输出。
-  - 统一 `pig pitr` 与 pgBackRest `repack/expire` 的计划预览语义。
+  - 统一 `pig pitr`、`pig pg repack` 和 `pig pb expire` 的计划预览语义。
   - 新增 plan flag 一致性测试，确保子命令行为对齐。
 - `sty` 原生配置能力：
   - 新增 `pig sty configure` 命令及完整执行流（preflight、参数处理、执行编排）。
@@ -28,7 +28,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.2.0
   - 修复 `sty init` 与 build 相关符号链接保留、跨设备迁移与目标目录处理问题。
   - 改进文本输出与矩阵配色渲染，修复 ext 命令空参数与空目标校验问题。
 
-- 35 Commit，66 文件变更，代码行：`+5006 / -379`
+- 从 `v1.1.0` 到 `v1.2.0` 共 35 个提交，涉及 66 个文件（`+5006 / -379`）。
 
 - **PG 扩展与内核包更新**
 

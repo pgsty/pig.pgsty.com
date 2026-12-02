@@ -9,7 +9,7 @@ authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.4.1
 ---
 
-- 510 extensions, 3 new extensions, 20 updated.
+- The catalog grew from 507 to 510 entries with `pg_accumulator`, `pg_bikram_sambat`, and `pg_pathcheck`. The `version` field changed for 19 existing entries.
 - Ubuntu 26.04 `resolute` support, drop support for Ubuntu 20.04 `focal`.
 - Bump `el9.aarch64` ad hoc `patroni` to `4.1.2`.
 - Bump pgEdge to PostgreSQL 18.

@@ -22,7 +22,7 @@ Pig `v1.7.0` is a repository compatibility and catalog release on top of [v1.6.2
 ## Extension Catalog {#extension-catalog}
 
 - Packaged extensions: **572 -> 575**, with no removals.
-- 3 new extensions: `pg_local_cache 1.2.0`, `pg_statviz 0.1.0`, and `pg_policy 0.1.0`.
+- 3 new extensions: `pg_local_cache 1.3.0`, `pg_statviz 1.1` (DEB 1.1, RPM 0.9), and `pg_policy 0.1.0`.
 - Version refreshes include `biscuit 3.0.0`, `pg_clickhouse 0.10.0`, `pg_search 0.25.2`, `pg_turbovec` packages `1.29.0`, `pg_uuid_v8 1.1.0`, and the Debian `q3c 2.0.5` package.
 - Package metadata and availability matrices are refreshed. Run `pig ext reload` when you need a catalog newer than this release snapshot.
 

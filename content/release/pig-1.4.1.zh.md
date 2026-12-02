@@ -9,7 +9,7 @@ authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.4.1
 ---
 
-- 扩展目录更新到 **510** 个扩展，新增 3 个扩展，更新 17 个扩展。
+- 新增 `pg_accumulator`、`pg_bikram_sambat`、`pg_pathcheck`，目录由 507 条增至 510 条，另有 19 条已有记录更新了 `version` 字段。
 - 新增 Ubuntu 26.04 `resolute` 支持，移除 Ubuntu 20.04 `focal` 支持。
 - 将 `el9.aarch64` 特例中的 `patroni` / `patroni-etcd` 提升到 `4.1.2`。
 - 校准上游软件仓库定义。

@@ -2,14 +2,14 @@
 title: "pig v1.4.0"
 linkTitle: "v1.4.0"
 date: 2026-04-19
-description: "510 extensions, pgrx 0.18.0, more building specs"
+description: "507 catalog entries, pgrx 0.18.0, more building specs"
 tags: [build, catalog, patroni, repo]
 weight: 17
 authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.4.0
 ---
 
-- Refresh the extension catalog and increase the total available extensions to **510**, with version bumps such as `timescaledb 2.26.3`, `decoderbufs 3.5.0`, `pgclone 4.0.0`, and `nominatim_fdw 1.3`.
+- Add `re2`, `storage_engine`, and `ulak`, bringing the bundled catalog to **507** entries. Updated versions include `timescaledb 2.26.3`, `decoderbufs 3.5.0`, `pgclone 4.0.0`, and `nominatim_fdw 1.3`.
 - Bump the default `pgrx` version from `0.17.0` to `0.18.0` and align related Rust extension builds.
 - Refresh authoritative source bundles for `pig build get`, covering Cloudberry / OrioleDB build inputs and bundled artifacts for RDKit and OneSparse-related packages.
 - Fix `repo set` flag isolation and correct schema maintenance SQL.

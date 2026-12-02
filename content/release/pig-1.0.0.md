@@ -2,20 +2,20 @@
 title: "pig v1.0.0"
 linkTitle: "v1.0.0"
 date: 2026-01-26
-description: "New pg/pt/pb/pitr commands, availability matrix"
+description: "PostgreSQL and pgBackRest commands, expanded Patroni management, PITR, and 444 catalog entries."
 tags: [patroni, pgbackrest, postgres, pitr]
 weight: 26
 authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.0.0
 ---
 
-This release introduces three major new subcommand groups (`pig pg`, `pig pt`, `pig pb`) for managing PostgreSQL, Patroni, and pgBackRest, along with an orchestrated PITR command and enhanced extension availability display.
+This release adds `pig pg` for PostgreSQL, `pig pb` for pgBackRest, and `pig pitr` for orchestrated recovery. It expands the `pig pt` wrapper introduced in [v0.4.0](/release/pig-0.4.0/) into a Patroni command tree and adds detail to the extension availability display.
 
 ## New Commands {#new-commands}
 
 - `pig pg` - PostgreSQL instance management
   - `pg init/start/stop/restart/reload/status` - Control and manage PostgreSQL instances
-  - `pg role/promote` - Detect and switch instance role (primary/replica)
+  - `pg role/promote` - Show the instance role or promote a standby to primary
   - `pg psql/ps/kill` - Connection and session management
   - `pg vacuum/analyze/freeze/repack` - Database maintenance operations
   - `pg log` - Log viewing (`list/tail/cat/less`)
@@ -36,7 +36,7 @@ This release introduces three major new subcommand groups (`pig pg`, `pig pt`, `
 - `pig pitr` - Orchestrated Point-In-Time Recovery
   - Automatic Patroni/PostgreSQL coordination
   - Multiple recovery targets: time, LSN, XID, restore point
-  - Dry-run mode and post-recovery guidance
+  - Preview with `--dry-run` and print follow-up commands after recovery
 
 ## New Features {#new-features}
 

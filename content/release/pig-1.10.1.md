@@ -1,7 +1,7 @@
 ---
 title: "pig v1.10.1"
 linkTitle: "v1.10.1"
-date: 2026-10-24
+date: 2026-10-24T07:54:55+08:00
 description: "Go 1.27.3 security update, refreshed dependencies, and 615 extension catalog entries."
 tags: [build, catalog, cli]
 weight: 4

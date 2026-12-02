@@ -11,8 +11,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.3.1
 
 This is a small maintenance release from `v1.3.0` to `v1.3.1`.
 
-- PG13 install/build support is removed because PGDG upstream has dropped PG13 archive/distribution.
-- Active supported PostgreSQL major versions are now **14-18**.
+- PIG retired PostgreSQL 13 from its supported installation and build targets after upstream support ended on November 13, 2025. The active major versions in this release are **14–18**. [PostgreSQL versioning policy](https://www.postgresql.org/support/versioning/)
 - Refresh extension catalog (`461 -> 464`), including `pg_pinyin`, `pg_eviltransform`, and `qos`.
 - Percona PPG upstream repo is bumped to `18.3`.
 - Fix `pig build` dependency/build sync issues; rsync now uses `--keep-dirlinks`.

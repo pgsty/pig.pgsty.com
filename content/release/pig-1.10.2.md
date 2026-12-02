@@ -1,7 +1,7 @@
 ---
 title: "pig v1.10.2"
 linkTitle: "v1.10.2"
-date: 2026-10-24
+date: 2026-10-24T23:46:59+08:00
 description: "Extension catalog refresh: pg_nanotime, updated packages, and 616 entries."
 tags: [ext, catalog]
 weight: 3

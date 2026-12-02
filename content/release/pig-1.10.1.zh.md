@@ -1,7 +1,7 @@
 ---
 title: "pig v1.10.1"
 linkTitle: "v1.10.1"
-date: 2026-10-24
+date: 2026-10-24T07:54:55+08:00
 description: "升级 Go 1.27.3 修复安全问题，更新工具依赖，扩展目录增至 615 个条目。"
 tags: [build, catalog, cli]
 weight: 4

@@ -15,7 +15,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.2.0
   - Add aliases such as `node/infra` and `babelfish/cloudberry`, and refresh extension metadata to reduce package resolution ambiguity.
 - Plan preview for high-risk operations:
   - Add `pig install --plan` with structured execution plan output.
-  - Align preview semantics for `pig pitr` and pgBackRest `repack/expire` under `--plan` / `--dry-run`.
+  - Align preview semantics for `pig pitr`, `pig pg repack`, and `pig pb expire` under `--plan` / `--dry-run`.
   - Add plan-flag consistency tests to keep subcommand behavior aligned.
 - Native `sty` configuration capability:
   - Add `pig sty configure` with full execution flow (preflight, argument handling, execution orchestration).
@@ -28,7 +28,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.2.0
   - Fix symlink preservation, cross-device migration, and target-directory handling in `sty init` and build flows.
   - Improve text output and matrix color rendering, and fix ext command validation for empty args/targets.
 
-- 35 commits, 66 files changed, LOC: `+5006 / -379`
+- From `v1.1.0` to `v1.2.0`, 35 commits changed 66 files (`+5006 / -379`).
 
 - **PG extension and kernel package updates**
 

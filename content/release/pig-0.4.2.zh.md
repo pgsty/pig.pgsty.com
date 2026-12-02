@@ -17,7 +17,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v0.4.2
 - pg_tokenizer.rs [0.1.0](https://github.com/tensorchord/pg_tokenizer.rs) (pgrx 0.13.1)
 - pg_render [0.1.2](https://github.com/mkaski/pg_render) (pgrx 0.12.8)
 - pgx_ulid [0.2.0](https://github.com/pksunkara/pgx_ulid) (pgrx 0.12.7)
-- pg_ivm [1.11.0](https://github.com/sraoss/pg_ivm) 适用于 debian/ubuntu
+- pg_ivm [1.11](https://github.com/sraoss/pg_ivm) 适用于 Debian/Ubuntu
 - orioledb [1.4.0 beta11](https://github.com/orioledb/orioledb)
 - 重新添加 el7 仓库
 

@@ -14,27 +14,26 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.6.1
 
 ## 变更内容 {#what-changed}
 
-- **扩展目录刷新**：内置的 `extension.csv` 依据 Pigsty 软件仓库重新生成，`pig ext list`
-  与 `pig install` 无需先跑一次 `pig ext reload`，即可对齐当前的软件包版本。
-- **Pigsty 版本对齐到 4.5.0**：`pig sty` 与 `pig status` 报告的内嵌 Pigsty 版本随之更新。
+- **扩展目录刷新**：内置的 `extension.csv` 记录了发布时的软件包版本。
+  如果本机已有有效的 `~/.pig/extension.csv`，PIG 优先读取本地目录。
+- **Pigsty 版本对齐到 4.5.0**：PIG 内嵌 Pigsty 4.5.0。`pig status` 联网查询最新 Pigsty 版本，查询失败时才使用这个内嵌值。
 - **版本号同步**：构建元数据与 `pig update` 的版本字符串一并更新。
 
-v1.6.1 发布包内置的目录覆盖 PostgreSQL 14–18 上的 562 个已打包扩展，
-适用于 EL 8/9/10、Debian 12/13、Ubuntu 22/24/26，`x86_64` 与 `aarch64` 双架构。
+v1.6.1 发布包内置目录含 562 条记录，稳定支持的 PostgreSQL 主版本为 14–18。
+具体软件包的可用性取决于 PostgreSQL 主版本、发行版和处理器架构。
 运行 `pig ext reload` 后，这份发布快照可能会被更新的在线目录替换。
 
 ## 升级方式 {#upgrading}
 
 ```bash
-pig update                 # 通过系统包管理器就地升级
-pig update -v 1.6.1        # 或者指定精确版本
+pig update -v 1.6.1        # 从旧版本升级到此版本
 ```
 
-全新安装会直接拿到 v1.6.1：
+在 Linux 上全新安装此版本时，将版本号传给安装脚本。
 
 ```bash
-curl -fsSL https://repo.pigsty.cc/pig | bash   # 中国大陆镜像
-curl -fsSL https://repo.pigsty.io/pig | bash   # 全球站点（Cloudflare CDN）
+curl -fsSL https://repo.pigsty.cc/pig | bash -s 1.6.1   # 中国大陆镜像
+curl -fsSL https://repo.pigsty.io/pig | bash -s 1.6.1   # 全球站点（Cloudflare CDN）
 ```
 
 如果只想刷新目录、不升级二进制，也可以：

@@ -42,8 +42,7 @@ Pig `v1.8.1` 是 [v1.8.0](/zh/release/pig-1.8.0/) 之上的安全、正确性与
   golangci-lint 升级到 `2.13.2`。
 - `pig build pgrx` 默认安装 `cargo-pgrx 0.19.2`；如果某个扩展的目录元数据要求旧版 pgrx，
   仍可通过 `-v` 显式选择。
-- 内置目录从维护中的 pgext 视图刷新：新增 `acdat 0.1.0`，将已被取代的
-  `pgcontext_pgvector` 标记为 removed，并更新软件包版本、仓库归属、PostgreSQL 覆盖与可用性矩阵。
+- 内置目录从维护中的 pgext 视图刷新：新增 `acdat 0.1.1` 和 `pgs3 0.1.1`，将 `pgcontext_pgvector` 标记为 `removed`。578 条记录中，577 条为 `available`，1 条为 `removed`。本次还更新了软件包版本、仓库归属、PostgreSQL 覆盖与可用性矩阵。
 
 ## 验证 {#verification}
 

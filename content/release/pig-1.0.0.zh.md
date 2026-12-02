@@ -2,20 +2,20 @@
 title: "pig v1.0.0"
 linkTitle: "v1.0.0"
 date: 2026-01-26
-description: "444, 新增 pg/pt/pb/pitr 子命令，可用性矩阵"
+description: "新增 PostgreSQL、pgBackRest 与 PITR 命令，扩展 Patroni 管理能力，内置目录共 444 条。"
 tags: [patroni, pgbackrest, postgres, pitr]
 weight: 26
 authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.0.0
 ---
 
-本版本引入三组主要的新子命令（`pig pg`、`pig pt`、`pig pb`），用于管理 PostgreSQL、Patroni 和 pgBackRest，同时新增编排式 PITR 命令，并增强扩展可用性显示。
+本版新增 PostgreSQL 管理命令 `pig pg`、pgBackRest 管理命令 `pig pb` 和恢复编排命令 `pig pitr`，将 [v0.4.0](/zh/release/pig-0.4.0/) 已有的 `pig pt` 包装器扩展为 Patroni 子命令树，并细化了扩展可用性的显示。
 
 ## 新增命令 {#new-commands}
 
 - `pig pg` - PostgreSQL 实例管理
   - `pg init/start/stop/restart/reload/status` - 控制与管理 PostgreSQL 实例
-  - `pg role/promote` - 检测和切换实例角色（主库/从库）
+  - `pg role/promote` - 查看实例角色，或将备库提升为主库
   - `pg psql/ps/kill` - 连接与会话管理
   - `pg vacuum/analyze/freeze/repack` - 数据库维护操作
   - `pg log` - 日志查看（list/tail/cat/less）
@@ -36,7 +36,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.0.0
 - `pig pitr` - 编排式时间点恢复
   - 自动协调 Patroni/PostgreSQL
   - 多种恢复目标：时间、LSN、XID、还原点
-  - 支持计划预览模式与恢复后指引
+  - 用 `--dry-run` 预览，恢复完成后给出后续操作指引
 
 ## 新功能 {#new-features}
 

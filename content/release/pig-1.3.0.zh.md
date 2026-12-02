@@ -9,7 +9,7 @@ authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.3.0
 ---
 
-这是从 `v1.2.0` 到 `v1.3.0` 的一次工程强化与目录扩展版本：15 commits、74 files changed、代码行 `+1184 / -236`。
+这是从 `v1.2.0` 到 `v1.3.0` 的一次工程强化与目录扩展版本：15 commits、74 files changed、代码行 `+1185 / -237`。
 
 该版本重点围绕 `pig build` 构建链路和 `ext` 目录/别名能力增强，并将可用扩展数量从 **451** 增加到 **461**。
 

@@ -2,14 +2,14 @@
 title: "pig v1.4.0"
 linkTitle: "v1.4.0"
 date: 2026-04-19
-description: "510 个扩展，pgrx 0.18.0，更多构建规格"
+description: "507 条扩展记录，pgrx 0.18.0，更多构建规格"
 tags: [build, catalog, patroni, repo]
 weight: 17
 authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.4.0
 ---
 
-- 刷新扩展目录，可用扩展总数增加到 **510**，并更新 `timescaledb 2.26.3`、`decoderbufs 3.5.0`、`pgclone 4.0.0`、`nominatim_fdw 1.3` 等版本。
+- 新增 `re2`、`storage_engine` 和 `ulak`，内置目录增至 **507** 条。本版还更新了 `timescaledb 2.26.3`、`decoderbufs 3.5.0`、`pgclone 4.0.0`、`nominatim_fdw 1.3` 等版本。
 - 默认 `pgrx` 从 `0.17.0` 升级到 `0.18.0`，同步对齐相关 Rust 扩展构建版本。
 - 为 `pig build get` 刷新权威源码包映射，覆盖 Cloudberry / OrioleDB 构建输入，以及 RDKit / OneSparse 相关附加源码。
 - 修复 `repo set` 标志位隔离问题，并修正 PostgreSQL schema 级维护 SQL。

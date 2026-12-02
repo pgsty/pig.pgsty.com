@@ -31,7 +31,6 @@ cascade:
 
 最新稳定版本是 [v{{< param version >}}](/zh/release/pig-{{< param version >}}/)。
 
-`pig` 每个已发布版本的发布注记，从新到旧。安装包与校验和见各版本的
-[GitHub 发布页](https://github.com/pgsty/pig/releases)。
+`pig` 每个已发布版本的发布注记，从新到旧。各版的安装包见 [GitHub 发布页](https://github.com/pgsty/pig/releases)，提供校验文件的版本也会在该页列出。
 
 升级方法与各平台安装说明见 [安装文档](/zh/install/)。

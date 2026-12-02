@@ -15,29 +15,26 @@ binary.
 
 ## What changed {#what-changed}
 
-- **Extension catalog refreshed.** The embedded `extension.csv` is regenerated from the
-  Pigsty package repositories, so `pig ext list` and `pig install` resolve against current
-  package versions without a `pig ext reload` round trip.
-- **Pigsty version aligned to 4.5.0.** The embedded Pigsty version that `pig sty` and
-  `pig status` report now points at Pigsty 4.5.0.
+- **Extension catalog refreshed.** The embedded `extension.csv` records the package versions
+  known at release. PIG gives a valid local `~/.pig/extension.csv` precedence over the embedded catalog.
+- **Pigsty version aligned to 4.5.0.** PIG embeds Pigsty 4.5.0. `pig status` looks up the latest Pigsty version online and uses 4.5.0 as its fallback.
 - **Version strings bumped** across the build metadata and `pig update`.
 
-The catalog embedded in the v1.6.1 release covers 562 packaged extensions across PostgreSQL
-14–18 on EL 8/9/10, Debian 12/13, and Ubuntu 22/24/26, for both `x86_64` and `aarch64`.
+The v1.6.1 release contains 562 catalog entries. Its stable PostgreSQL targets were 14–18.
+Package availability varied by major version, distribution, and architecture.
 Running `pig ext reload` can replace that release snapshot with a newer online catalog.
 
 ## Upgrading {#upgrading}
 
 ```bash
-pig update                 # upgrade in place through the native package manager
-pig update -v 1.6.1        # or pin the exact version
+pig update -v 1.6.1        # upgrade an older installation to this release
 ```
 
-A fresh install picks up v1.6.1 automatically:
+To install this specific release on Linux, pass the version to the installer.
 
 ```bash
-curl -fsSL https://repo.pigsty.io/pig | bash   # global (Cloudflare CDN)
-curl -fsSL https://repo.pigsty.cc/pig | bash   # mainland China mirror
+curl -fsSL https://repo.pigsty.io/pig | bash -s 1.6.1   # global (Cloudflare CDN)
+curl -fsSL https://repo.pigsty.cc/pig | bash -s 1.6.1   # mainland China mirror
 ```
 
 You can also refresh only the catalog on an existing install, without upgrading the binary:

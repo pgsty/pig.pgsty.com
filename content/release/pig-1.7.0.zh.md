@@ -22,7 +22,7 @@ Pig `v1.7.0` 是 [v1.6.2](/zh/release/pig-1.6.2/) 之上的仓库兼容性与目
 ## 扩展目录 {#extension-catalog}
 
 - 已打包扩展数量从 **572** 增加到 **575**，没有移除项。
-- 新增 3 个扩展：`pg_local_cache 1.2.0`、`pg_statviz 0.1.0`、`pg_policy 0.1.0`。
+- 新增 3 个扩展：`pg_local_cache 1.3.0`、`pg_statviz 1.1`（DEB 为 1.1，RPM 为 0.9）、`pg_policy 0.1.0`。
 - 版本更新包括 `biscuit 3.0.0`、`pg_clickhouse 0.10.0`、`pg_search 0.25.2`、`pg_turbovec` 软件包 `1.29.0`、`pg_uuid_v8 1.1.0`，以及 Debian `q3c 2.0.5` 软件包。
 - 刷新软件包元数据与可用性矩阵；需要比本版本内置快照更新的目录时，请运行 `pig ext reload`。
 

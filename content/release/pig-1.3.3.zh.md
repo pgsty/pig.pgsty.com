@@ -14,6 +14,10 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.3.3
 
 ## 扩展更新 {#extension-updates}
 
+下表对应 4 月 10 日的软件仓库更新，其中 TimescaleDB 软件包已到 `2.26.2`。
+PIG v1.3.3 内置目录里的 TimescaleDB 仍为 `2.26.0`，表中的 `postgresbson` 项目则以扩展名 `pgbson` 收录。
+[软件仓库变更日志](https://pigsty.cc/docs/repo/pgsql/deb/#2026-04-10) · [v1.3.3 内置目录](https://github.com/pgsty/pig/blob/v1.3.3/cli/ext/assets/extension.csv)
+
 | 扩展名              | 旧版本    | 新版本    | 备注            |
 |:-----------------|:-------|:-------|:--------------|
 | `timescaledb`    | 2.25.2 | 2.26.2 | 正常，PG15-18    |

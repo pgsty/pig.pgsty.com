@@ -9,7 +9,7 @@ authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.3.0
 ---
 
-This release is a focused engineering update from `v1.2.0` to `v1.3.0`: 15 commits, 74 files changed, `+1184 / -236` LOC.
+This release is a focused engineering update from `v1.2.0` to `v1.3.0`: 15 commits, 74 files changed, `+1185 / -237` LOC.
 
 It hardens the `pig build` pipeline and extends catalog/alias coverage, increasing total extensions from **451** to **461**.
 

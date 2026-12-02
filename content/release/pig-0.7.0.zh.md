@@ -25,11 +25,13 @@ release_url: https://github.com/pgsty/pig/releases/tag/v0.7.0
 
 ## 校验和 {#checksums}
 
+下表的 MD5 对应本版 GitHub Release 提供的文件。[官方 SHA-256 清单](https://github.com/pgsty/pig/releases/download/v0.7.0/checksums.txt)
+
 ```checksums
 ad60f9abcde954769e46eb23de61965e  pig_0.7.0-1_amd64.deb
 aa15d7088d561528e38b2778fe8f7cf9  pig_0.7.0-1_arm64.deb
-05549fe01008e04f8d5a59d4f2a5f0b8  pig-0.7.0-1.aarch64.rpm
-0cc9e46c7c72d43c127a6ad115873b67  pig-0.7.0-1.x86_64.rpm
+857105776475ff6741cad10f3510ab80  pig-0.7.0-1.aarch64.rpm
+871c9c6b5125c6e338bba274c3b2e292  pig-0.7.0-1.x86_64.rpm
 ddacfb052f3f3e5567a02e92fdb31cdd  pig-v0.7.0.darwin-amd64.tar.gz
 17d25b565308d3d35513e4b0d824946b  pig-v0.7.0.darwin-arm64.tar.gz
 ee7e055ceff638039956765fb747f80b  pig-v0.7.0.linux-amd64.tar.gz

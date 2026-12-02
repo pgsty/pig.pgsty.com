@@ -30,7 +30,7 @@ Pig `v1.6.2` 是 [v1.6.1](/zh/release/pig-1.6.1/) 之上的功能与目录更新
 - 本版本没有移除命令或全局参数。
 - 安装 SOW 后，`pig repo create` 会优先使用 SOW 而非传统 Linux 生成器，并在报告成功前检查完成标记是否存在。
 - 目录总数不代表每个包都适用于所有 PostgreSQL / 操作系统 / 架构组合；请在目标主机上使用 `pig ext avail NAME` 查看实际可用矩阵。
-- 包管理器与安装脚本会使用配置的软件仓库中已经发布的最新版本，可能晚于 GitHub；需要精确获取本版本时请使用 GitHub 制品。
+- 包管理器使用本机配置的软件仓库所提供的版本。在 Linux 上，可向安装脚本传入 `1.6.2` 选定此版本，也可以下载 [v1.6.2 的 GitHub 发布制品](https://github.com/pgsty/pig/releases/tag/v1.6.2)。
 
 ## 校验和 {#checksums}
 

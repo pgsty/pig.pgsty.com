@@ -11,8 +11,7 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.3.1
 
 这是从 `v1.3.0` 到 `v1.3.1` 的一次小型维护版本。
 
-- 由于 PGDG 上游已移除 PG13 归档与分发，pig 同步移除 PG13 安装/构建支持。
-- 活跃支持的 PostgreSQL 主版本现在为 **14-18**。
+- PostgreSQL 13 于 2025 年 11 月 13 日结束上游支持。PIG 在此版本将它移出安装和构建的支持范围，活跃主版本调整为 **14–18**。[PostgreSQL 版本支持政策](https://www.postgresql.org/support/versioning/)
 - 扩展目录刷新（`461 -> 464`），新增 `pg_pinyin`、`pg_eviltransform`、`qos`。
 - Percona PPG 上游仓库更新到 `18.3`。
 - 修复 `pig build` 依赖/构建同步问题，rsync 增加 `--keep-dirlinks` 参数。

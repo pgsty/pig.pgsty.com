@@ -88,8 +88,7 @@ Pig `v1.8.0` 将 Pigsty 控制节点的准备过程原生化。两条核心安�
 
 - EL8 及以上软件包操作统一优先使用 DNF；本地 RPM 依赖按提供能力解析；新建软件仓库时恢复
   预期的 `/www` 布局；自更新可容忍 latest 标记中的空白字符。
-- 例行刷新扩展目录、软件包版本、元数据与可用性矩阵，发布的 PostgreSQL 扩展数量保持
-  **575**。
+- 刷新扩展目录、软件包版本、元数据与可用性矩阵。发布公告计入 575 个 PostgreSQL 扩展；[内置 CSV](https://github.com/pgsty/pig/blob/v1.8.0/cli/ext/assets/extension.csv) 另收录 SQL 工具 `pg_relation_sql`，共 576 条。
 - CI 与发布构建使用 Go `1.26.6`、固定版本的分析工具与 GoReleaser，并执行依赖校验、
   工作流检查、漏洞扫描与完整发布快照构建。
 

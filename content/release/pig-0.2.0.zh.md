@@ -2,39 +2,22 @@
 title: "pig v0.2.0"
 linkTitle: "v0.2.0"
 date: 2025-02-14
-description: "新增 DocumentDB、VectorChord-bm25 等扩展，更新 Citus、TimescaleDB、PGroonga 等版本。"
-tags: [catalog]
+description: "调整 PGDG YUM 仓库和扩展构建依赖，修正 DocumentDB 的预加载标记。"
+tags: [catalog, repo, build]
 weight: 49
 authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v0.2.0
 ---
 
-## 新增扩展 {#new-extensions}
+## 扩展目录 {#new-extensions}
 
-- [pg_documentdb_core](https://github.com/microsoft/documentdb/tree/main/pg_documentdb_core)，以及 FerretDB
-- [VectorChord-bm25](https://github.com/tensorchord/VectorChord-bm25) (vchord_bm25) 0.1.0
-- [pg_tracing](https://github.com/DataDog/pg_tracing) 0.1.2
-- [pg_curl](https://github.com/RekGRpth/pg_curl) 2.4
-- [pgxicor](https://github.com/Florents-Tselai/pgxicor) 0.1.0
-- [pgsparql](https://github.com/lacanoid/pgsparql) 1.0
-- [pgjq](https://github.com/Florents-Tselai/pgJQ) 0.1.0
-- [hashtypes](https://github.com/adjust/hashtypes/) 0.1.5
-- [db_migrator](https://github.com/cybertec-postgresql/db_migrator) 1.0.0
-- [pg_cooldown](https://github.com/rbergm/pg_cooldown) 0.1
+内置目录沿用 v0.1.4 的 400 条记录。此版将 `documentdb_core` 标记为需要预加载，并调整了六条已有记录的目录 ID。
 
-## 扩展更新 {#extension-updates}
+## 仓库与构建 {#extension-updates}
 
-- citus 13.0.0 -> 13.0.1
-- pg_mooncake 0.1.0 -> 0.1.1
-- timescaledb 2.17.2 -> 2.18.1
-- supautils 2.5.0 -> 2.6.0
-- VectorChord 0.1.0 -> 0.2.0
-- pg_bulkload 3.1.22 (+pg17)
-- pg_store_plan 1.8 (+pg17)
-- pg_search 0.14 -> 0.15.1
-- pg_analytics 0.3.0 -> 0.3.2
-- pgroonga 3.2.5 -> 4.0.0
-- zhparser 2.2 -> 2.3
-- pg_vectorize 0.20.0 -> 0.21.1
+- PGDG YUM 定义移除 `pgdg12` 和 `pgdg12-nonfree`，PostgreSQL 13–16 的 non-free 仓库限定为 x86_64。
+- `pig ext build` 调整了 EL、Debian、Ubuntu 的构建依赖，在日志中列出要安装的软件包，并移除 `-y` / `--yes` 选项。
+
+[v0.1.4 到 v0.2.0 的源码差异](https://github.com/pgsty/pig/compare/v0.1.4...v0.2.0)
 
 {{< release-card >}}

@@ -14,6 +14,11 @@ release_url: https://github.com/pgsty/pig/releases/tag/v1.3.3
 
 ## Extension Updates {#extension-updates}
 
+The table follows the April 10 package repository update. Its TimescaleDB package was
+`2.26.2`. The catalog embedded in PIG v1.3.3 still recorded `2.26.0` for TimescaleDB and
+listed the `postgresbson` project under its extension name, `pgbson`.
+[Package changelog](https://pigsty.io/docs/repo/pgsql/deb/#2026-04-10) · [v1.3.3 catalog](https://github.com/pgsty/pig/blob/v1.3.3/cli/ext/assets/extension.csv)
+
 | Extension        | Old    | New    | Notes                    |
 |:-----------------|:-------|:-------|:-------------------------|
 | `timescaledb`    | 2.25.2 | 2.26.2 | available, PG15-18       |

@@ -107,7 +107,7 @@ validates the full candidate, and only then commits the output.
   by provider capability, fresh repository bootstraps restore the expected `/www` layout, and
   self-update tolerates whitespace in the latest marker.
 - The extension catalog, package versions, metadata, and availability matrices receive their
-  routine refresh while the published PostgreSQL-extension count remains **575**.
+  routine refresh. The release announced 575 PostgreSQL extensions. The [bundled CSV](https://github.com/pgsty/pig/blob/v1.8.0/cli/ext/assets/extension.csv) has 576 entries including the SQL utility `pg_relation_sql`.
 - CI and release builds use Go `1.26.6`, pinned analysis tools and GoReleaser, dependency
   verification, workflow linting, vulnerability scanning, and a full release snapshot.
 

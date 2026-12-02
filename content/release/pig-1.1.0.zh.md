@@ -9,7 +9,7 @@ authors: [Vonng]
 release_url: https://github.com/pgsty/pig/releases/tag/v1.1.0
 ---
 
-该版本是从 `v1.0.0` 到 `v1.1.0` 的一次规划中架构级升级（79 commits，193 files 变更），
+该版本是从 `v1.0.0` 到 `v1.1.0` 的一次规划中架构级升级（87 个提交，197 个文件有变更），
 核心目标是把 pig 从“人类可用 CLI”推进到“Agent-native 可编排 CLI”。
 
 新增七个扩展，总可用扩展数量达到 451 个。
