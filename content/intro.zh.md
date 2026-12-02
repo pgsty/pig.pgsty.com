@@ -26,8 +26,8 @@ PIG 是 PostgreSQL 扩展的包管理器，也是在 Linux 上运维 PostgreSQL 
 - 装上不等于能用。有些扩展必须写进 `shared_preload_libraries` 并重启，`CREATE EXTENSION`
   才能成功。
 
-PIG 用一份收录 [{{< param pgext_count >}} 个扩展](https://pigsty.cc/ext/list/)的目录解决这些
-问题：每个扩展在每个支持平台上的包名、为哪些 PostgreSQL 版本构建、运行时需要什么，都记在里面。
+开发分支的目录收录 [{{< param pgext_count >}} 条记录](/zh/ext/#catalog-count)。每个扩展在各平台上的包名、
+为哪些 PostgreSQL 版本构建、运行时需要什么，都记在里面。
 软件包本身来自 PGDG 和 Pigsty 仓库，后者为同一批平台补齐了 PGDG 没有的扩展。
 
 ## 软件包如何安装 {#how-package-installation-works}
@@ -57,8 +57,7 @@ PIG 不是运行时依赖。它装的是普通的 RPM 和 DEB 包，卸掉 PIG�
 PostgreSQL 装好之后，日常运维也可以交给同一个工具。这些命令封装了 `pg_ctl`、`psql`、
 pgBackRest、patronictl 等标准工具，并且熟悉 Pigsty 的约定：数据在 `/pg/data`，操作系统用户是
 `postgres`，配置文件在惯常的位置。于是你只需敲 `pig pg restart`，不必先切到 `postgres` 用户、
-再找对应版本的 `pg_ctl`。可能丢数据的命令会先给出计划并征求确认；所有命令都能以 JSON 返回结果，
-方便脚本和 Agent 使用。
+再找对应版本的 `pg_ctl`。把命令写进脚本前，可以先查看它支持的[输出格式、预览和确认选项](/zh/cmd/#automation)。
 
 | 任务 | 命令 | 参考 |
 |:---|:---|:---|
@@ -74,8 +73,8 @@ pgBackRest、patronictl 等标准工具，并且熟悉 Pigsty 的约定：数据
 
 ## Linux 兼容性 {#linux-compatibility}
 
-PIG 在下列发行版上支持 PostgreSQL 15 至 19，x86_64 与 aarch64 两种架构都有。不指定 `-v` 时，
-PIG 以主机上已安装的 PostgreSQL 为准，没有安装则默认 18。
+开发分支面向 PostgreSQL 15 至 19。[PIG v1.11.0](/zh/release/pig-1.11.0/) 面向 14 至 18，19 当时处于 Beta 测试。
+下表列出开发分支覆盖的发行版，x86_64 与 aarch64 两种架构都有。软件包操作通常选用当前活动的 PostgreSQL 安装，找不到时回退到 18。
 
 | OS 代码 | 发行版 | 版本 |
 |:---|:---|:---|
@@ -96,7 +95,7 @@ pig ext avail vector
 ```
 
 PostgreSQL 14 等更早的版本，只要已配置的仓库里有包，仍可以用 `-v 14` 或 `pg14` 别名选择。
-EL 7 和 Debian 11 已不再支持。
+EL 7 和 Debian 11 已不在当前构建矩阵内，目录仍保留了适用于它们的部分旧仓库定义。
 
 PIG 也能在 macOS 上运行，用于查询扩展目录、编辑配置清单等不需要安装 Linux 软件包的操作。
 下载方式见[安装](/zh/install/)。

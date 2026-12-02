@@ -75,8 +75,9 @@ metadata was corrected.
   entries are deduplicated by rendered package name.
 - On a known operating system, a missing matrix cell for an active major (`15–19`) remains
   unavailable. Retired legacy majors (`10–14`) use their matrix cells when present and fall back to
-  non-fork `rpm_pg`/`deb_pg` declarations when no matrix rows exist for that major. Existing
-  unknown-OS metadata fallback behavior is unchanged.
+  non-fork `rpm_pg`/`deb_pg` declarations when a cached or custom catalog retains them (the embedded
+  PG 15–19 catalog carries no PG 10–14 declarations). Existing unknown-OS metadata fallback behavior
+  is unchanged.
 - When a Beta target is active, it borrows the latest stable matrix and keeps only PGDG-origin
   entries. This is the sole stable-template borrowing exception.
 - The configured OS repository must provide the package named by the catalog; the resolver does

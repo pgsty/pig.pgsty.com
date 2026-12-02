@@ -3,7 +3,7 @@
 
 # Extension catalog entries bundled with PIG, including SQL utilities and retained lifecycle records.
 # Keep in sync with params.pgext_count in hugo.yaml.
-packaged_extensions: 627
+packaged_extensions: 632
 
 # PostgreSQL major versions in the active support window: 15, 16, 17, 18, 19.
 pg_majors: 5

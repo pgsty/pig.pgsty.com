@@ -30,7 +30,7 @@
 
           <p class="td-landing-hero__note">
             <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-            <span>{{ if $zh }}PostgreSQL 15–19 · EL / Debian / Ubuntu{{ else }}PostgreSQL 15–19 · EL / Debian / Ubuntu{{ end }}</span>
+            <span>{{ if $zh }}开发分支 · PostgreSQL 15–19{{ else }}Development branch · PostgreSQL 15–19{{ end }} · EL / Debian / Ubuntu</span>
           </p>
 
           <div class="td-landing-hero__actions">
@@ -56,7 +56,7 @@
         <div class="stats-grid" data-reveal>
           <a href="{{ $ext }}/list/" class="stat-item" target="_blank" rel="noopener">
             <span class="stat-value" data-count="{{ $metrics.packaged_extensions }}">{{ lang.FormatNumber 0 $metrics.packaged_extensions }}</span>
-            <span class="stat-label">{{ if $zh }}收录扩展{{ else }}Extensions indexed{{ end }}</span>
+            <span class="stat-label">{{ if $zh }}开发分支目录条目{{ else }}Development catalog entries{{ end }}</span>
           </a>
           <a href="{{ relLangURL "intro/" }}" class="stat-item">
             <span class="stat-value" data-count="{{ $metrics.pg_majors }}">{{ lang.FormatNumber 0 $metrics.pg_majors }}</span>

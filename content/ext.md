@@ -56,9 +56,25 @@ step inside PostgreSQL, and PIG does not do it for you.
 extension must be preloaded, `d` means it needs `CREATE EXTENSION`, and `b` means it ships
 executables.
 
+### When an installed extension cannot be enabled {#troubleshoot-extension-loading}
+
+For pgvector, the SQL name is `vector`, the package alias is `pgvector`, and the PostgreSQL 18
+packages are `pgvector_18` on EL and `postgresql-18-pgvector` on Debian and Ubuntu. In the
+database where `CREATE EXTENSION vector` failed, check what that server can see:
+
+```sql
+SELECT version, installed FROM pg_available_extension_versions WHERE name = 'vector';
+```
+
+- **No rows.** Check the server major with `SHOW server_version` and compare it with `pig ext info vector` and the version used for `pig ext add`. Install the matching package on the host running that server.
+- **A prerequisite is missing.** Enable it in the same database first. For example, run `CREATE EXTENSION postgis` before `CREATE EXTENSION postgis_topology`.
+- **PostgreSQL fails to start after a preload change.** Check the server log for the library that failed to load. Correct the new entry in `shared_preload_libraries` or install its matching library before restarting.
+
+For a Pigsty-managed cluster, declare packages and preload settings for all its nodes in the [cluster extension guide](https://pigsty.io/docs/pgsql/admin/ext/).
+
 ## Select a PostgreSQL installation {#select-a-postgresql-installation}
 
-Package names depend on the PostgreSQL major version, so every subcommand works against one target:
+Package operations use the PostgreSQL major to resolve package names. You can select it explicitly.
 
 | Option | Target |
 |:---|:---|
@@ -66,9 +82,7 @@ Package names depend on the PostgreSQL major version, so every subcommand works 
 | `-p, --path /usr/pgsql-18/bin/pg_config` | The installation that owns this `pg_config` |
 {.full-width}
 
-Use one or the other. Without either, PIG uses the installation whose `pg_config` is on `PATH`
-(see [`ext link`](#ext-link)), and falls back to PostgreSQL 18. Pass `-v` in scripts so the result
-does not depend on the host's `PATH`.
+Use one or the other. `ext status` and `ext scan` need an installed PostgreSQL. `ext avail` can show the catalog matrix across majors. Package operations use the active `pg_config` when available and normally fall back to 18. Pass `-v` in scripts to fix the target.
 
 PGDG installs `pg_config` at `/usr/pgsql-18/bin/pg_config` on EL and
 `/usr/lib/postgresql/18/bin/pg_config` on Debian and Ubuntu.
@@ -83,7 +97,7 @@ Search the catalog by name, package, or description, or list one category:
 pig ext list                     # the whole catalog
 pig ext list duck                # fuzzy search: pg_duckdb, duckdb_fdw, ...
 pig ext list gis -v 16           # GIS category, availability for PG 16
-pig ext list --pkg               # one row per package instead of per extension
+pig ext list --pkg               # show only catalog entries marked as package leads
 ```
 
 The status column says whether each extension is installed, available, or unavailable for the
@@ -105,6 +119,10 @@ count the same way; the [design record](/design/catalog-entry-count/) explains w
 
 The catalog source is [`cli/ext/assets/extension.csv`](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv),
 also published at [repo.pigsty.io/ext/data/extension.csv](https://repo.pigsty.io/ext/data/extension.csv).
+
+In `pig ext list -o json`, `data.count` counts the rows returned. A search counts its matches,
+and `--pkg` counts only rows marked as package leads. `pig ext reload -o json` reports
+the number of records in the downloaded catalog as `data.extension_count`.
 
 ### ext info {#ext-info}
 
@@ -157,8 +175,7 @@ pig ext add postgis=3.5 -v 18    # pin a version the repository provides
 | `--plan` | Show the native install command and the PostgreSQL services that may need a restart |
 {.full-width}
 
-Names must be catalog extensions or the aliases below; unknown names are skipped and reported as
-not found in `--plan`, and fail when executing. `pig install` accepts the same names and also
+`--plan` reports unknown names. When a request mixes known and unknown names, `ext add` can install the resolved packages and still return failure for the unknown names. `pig install` accepts the same names and also
 passes unknown names through as ordinary OS packages.
 
 The plan's `command` keeps an explicit `-p` or `-v` and includes `-y` if you supplied it.
@@ -211,10 +228,12 @@ Without a number or `-v`, `pgsql-<category>` uses the installation chosen as des
 [Select a PostgreSQL installation](#select-a-postgresql-installation). Check the list with `--plan`
 first: a category can hold dozens of packages.
 
-Two kinds of target resolve differently. Retired majors (`pg10`–`pg14`) use the package names the
-catalog still records for them, and some of those packages may no longer be in the repositories.
-The beta major (`pg20`) includes only PGDG packages, because Pigsty does not build extensions for
-PostgreSQL betas. The [design record](/design/category-alias-target-version/) explains this choice.
+Two kinds of target resolve differently. Retired majors (`pg10`–`pg14`) resolve category aliases
+only when a cached or custom catalog still records declarations for them (the embedded PG 15–19
+catalog drops PG 10–14 declarations), and some of those packages may no longer be in the
+repositories. The beta major (`pg20`) includes only PGDG packages, because Pigsty does not build
+extensions for PostgreSQL betas. The [design record](/design/category-alias-target-version/)
+explains this choice.
 
 ### ext rm {#ext-rm}
 
@@ -267,8 +286,7 @@ pig ext update postgis timescaledb -y
 pig ext update pg_duckdb -m      # refresh catalog from pigsty.cc first
 ```
 
-Name the extensions explicitly: `pig ext update` without arguments does nothing, so it never
-upgrades everything by accident. Only packages are updated; run `ALTER EXTENSION ... UPDATE` in
+Supply names without `=VERSION`. Version pins are rejected, and calling `pig ext update` with no names performs no update. Only packages are updated; run `ALTER EXTENSION ... UPDATE` in
 each database afterwards, following the extension's release notes.
 
 | Option | Description |

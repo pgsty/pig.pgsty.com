@@ -13,12 +13,12 @@ toc_root: true
 
 PIG is a package manager for PostgreSQL extensions. Name an extension, such as `vector`,
 `postgis`, or `pg_duckdb`, and PIG installs the right package for your Linux distribution, CPU
-architecture, and PostgreSQL version through `apt` or `dnf`. Its catalog indexes
-{{< param pgext_count >}} extensions. The same CLI also runs PostgreSQL on the host: start and
+architecture, and PostgreSQL version through `apt` or `dnf`. The same CLI also runs PostgreSQL on the host: start and
 stop instances, back up and restore with pgBackRest, operate Patroni, and deploy Pigsty.
 
-This documentation describes pig **v{{< param version >}}**
-([release notes](/release/pig-{{< param version >}}/)).
+This manual follows PIG development. The current source includes {{< param pgext_count >}} catalog
+entries and targets PostgreSQL 15–19. The [v1.11.0 release](/release/pig-1.11.0/) shipped with
+625 entries and targeted PostgreSQL 14–18, with PostgreSQL 19 available for beta testing.
 
 ## Try it {#install-postgresql-and-extensions}
 
@@ -59,9 +59,9 @@ continues from here: start an instance and run a vector query.
 | Snapshot the host for troubleshooting or an agent | [`pig context`](/cmd/#pig-context) |
 {.wide .expand}
 
-Scripts and AI agents should start with [scripts and agents](/cmd/#automation): every command
-can return one JSON result, `pig -o json --help` describes each command's risk and required
-privileges, and dangerous operations offer `--plan`.
+For automation, inspect a command with `pig -o json <command> --help` to see its flags, risk,
+and required privileges. The [automation reference](/cmd/#automation) also covers
+JSONL log snapshots, raw Inventory YAML, and native patronictl output.
 
 ## Find more information {#find-more-information}
 

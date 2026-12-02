@@ -50,9 +50,24 @@ CREATE EXTENSION vector;
 `pig ext info NAME` 会告诉你需要哪些数据库步骤。属性串里的 `l` 表示必须预加载，`d` 表示需要执行
 `CREATE EXTENSION`，`b` 表示带有可执行程序。
 
+### 装包后无法启用扩展 {#troubleshoot-extension-loading}
+
+以 pgvector 为例，SQL 扩展名是 `vector`，软件包别名是 `pgvector`。PG 18 对应的包在 EL 上叫
+`pgvector_18`，在 Debian 和 Ubuntu 上叫 `postgresql-18-pgvector`。在执行 `CREATE EXTENSION vector` 报错的数据库中检查：
+
+```sql
+SELECT version, installed FROM pg_available_extension_versions WHERE name = 'vector';
+```
+
+- **查不到记录。** 用 `SHOW server_version` 确认服务端大版本，再对照 `pig ext info vector` 和 `pig ext add` 选择的版本，把匹配的软件包装到运行该实例的主机。
+- **缺少依赖。** 在同一个数据库先启用依赖。例如，先执行 `CREATE EXTENSION postgis`，再执行 `CREATE EXTENSION postgis_topology`。
+- **修改预加载配置后无法启动。** 查看服务端日志，找出加载失败的库。修正 `shared_preload_libraries` 中新增的条目，或补装对应版本的库，再启动实例。
+
+由 Pigsty 管理的集群需要在所有节点统一声明扩展包与预加载参数，见[集群扩展管理](https://pigsty.cc/docs/pgsql/admin/ext/)。
+
 ## 选择 PostgreSQL 安装 {#select-a-postgresql-installation}
 
-包名取决于 PostgreSQL 大版本，所以每个子命令都要有一个目标：
+软件包操作根据 PostgreSQL 大版本解析包名。可以显式选择目标版本。
 
 | 参数 | 目标 |
 |:---|:---|
@@ -60,8 +75,7 @@ CREATE EXTENSION vector;
 | `-p, --path /usr/pgsql-18/bin/pg_config` | 这个 `pg_config` 所属的那套安装 |
 {.full-width}
 
-两者只能选一个。都不给时，PIG 使用 `PATH` 中 `pg_config` 所属的安装（见 [`ext link`](#ext-link)），
-找不到就按 PostgreSQL 18 处理。脚本里请显式传 `-v`，免得结果随主机的 `PATH` 变化。
+两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。软件包操作优先使用当前的 `pg_config`，通常回退到 18。脚本可用 `-v` 固定目标。
 
 PGDG 的 `pg_config` 在 EL 上位于 `/usr/pgsql-18/bin/pg_config`，在 Debian / Ubuntu 上位于
 `/usr/lib/postgresql/18/bin/pg_config`。
@@ -76,7 +90,7 @@ PGDG 的 `pg_config` 在 EL 上位于 `/usr/pgsql-18/bin/pg_config`，在 Debian
 pig ext list                     # 整个目录
 pig ext list duck                # 模糊搜索：pg_duckdb、duckdb_fdw……
 pig ext list gis -v 16           # GIS 分类，按 PostgreSQL 16 判断可用性
-pig ext list --pkg               # 按软件包而不是按扩展逐行列出
+pig ext list --pkg               # 只列目录中标为软件包主条目的记录
 ```
 
 状态列表示该扩展在本机操作系统、架构和目标 PostgreSQL 下是已安装、可安装还是不可用；不可用的条目也会列出。
@@ -94,6 +108,9 @@ pig ext list --pkg               # 按软件包而不是按扩展逐行列出
 
 目录源文件是 [`cli/ext/assets/extension.csv`](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv)，
 同时发布在 [repo.pigsty.cc/ext/data/extension.csv](https://repo.pigsty.cc/ext/data/extension.csv)。
+
+`pig ext list -o json` 的 `data.count` 是实际返回的行数。搜索时只计匹配行，`--pkg` 只计标为软件包主条目的记录。
+`pig ext reload -o json` 则用 `data.extension_count` 报告下载到的目录记录数。
 
 ### ext info {#ext-info}
 
@@ -142,7 +159,7 @@ pig ext add postgis=3.5 -v 18    # 锁定仓库中存在的某个版本
 | `--plan` | 预览包管理器的安装命令和可能需要重启的 PostgreSQL 服务 |
 {.full-width}
 
-参数必须是目录中的扩展名或下面的别名；未知名称在 `--plan` 中会跳过并标记为未找到，实际执行时会报错。
+`--plan` 会列出未识别的名称。已知和未知名称混用时，`ext add` 可能已经安装了能解析的软件包，最终仍会因未知名称返回失败。
 `pig install` 接受同样的名称，并且会把不认识的名称原样当作系统软件包传给包管理器。
 
 计划的 `command` 字段保留显式指定的 `-p` 或 `-v`。如果指定了 `-y`，该字段也会带上它。
@@ -191,7 +208,7 @@ pig install pg18-rag --plan      # pig install 同样接受分类别名
 不带数字也不带 `-v` 时，`pgsql-<分类>` 按[选择 PostgreSQL 安装](#select-a-postgresql-installation)中的规则确定目标。
 先用 `--plan` 看一眼清单：一个分类可能有几十个包。
 
-有两类目标的解析方式不同。已退役的大版本（`pg10`–`pg14`）使用目录中仍为它们记录的包名，其中一些包可能已经不在仓库里了。
+有两类目标的解析方式不同。已退役的大版本（`pg10`–`pg14`）只有在缓存或自定义目录仍保留其声明时才能展开分类别名（内嵌的 PG 15–19 目录已移除 PG 10–14 声明），且其中一些包可能已经不在仓库里了。
 Beta 大版本（`pg20`）只包含 PGDG 的包，因为 Pigsty 不为 PostgreSQL Beta 构建扩展。
 这样设计的原因见[设计记录](/zh/design/category-alias-target-version/)。
 
@@ -240,7 +257,7 @@ pig ext update postgis timescaledb -y
 pig ext update pg_duckdb -m      # 先从 pigsty.cc 镜像刷新扩展目录
 ```
 
-必须写出扩展名：不带参数的 `pig ext update` 什么也不做，避免误把所有东西都升级了。
+请直接传扩展名。`ext update` 拒绝 `=VERSION` 版本限定，省略所有名称时跳过更新。
 这个命令只升级软件包，之后请按扩展的发布说明，在每个数据库里执行 `ALTER EXTENSION ... UPDATE`。
 
 | 参数 | 说明 |

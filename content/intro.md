@@ -29,8 +29,8 @@ them onto a server is harder than it should be:
 - **Installing is not enabling.** Some extensions must be preloaded through
   `shared_preload_libraries` and need a restart before `CREATE EXTENSION` works.
 
-PIG answers these with a catalog of [{{< param pgext_count >}} extensions](https://pigsty.io/ext/list/)
-that records, for each one, the package name on every supported platform, the PostgreSQL versions
+The development catalog has [{{< param pgext_count >}} entries](/ext/#catalog-count). It
+records, for each extension, the package name on every supported platform, the PostgreSQL versions
 it is built for, and what it needs at runtime. The packages themselves come from PGDG and from the
 Pigsty repositories, which build the extensions PGDG lacks for the same set of platforms.
 
@@ -63,8 +63,8 @@ extensions keep working if you remove PIG, and you can use the
 Once PostgreSQL is installed, the same tool covers routine work on the host. These commands wrap
 the standard tools (`pg_ctl`, `psql`, pgBackRest, patronictl) and know Pigsty's conventions: data
 in `/pg/data`, the `postgres` OS user, the usual config paths. You type `pig pg restart` instead of
-switching to the `postgres` user and finding the right `pg_ctl`. Commands that can lose data show
-a plan and ask before acting, and every command can report results as JSON for scripts and agents.
+switching to the `postgres` user and finding the right `pg_ctl`. Before automating a command,
+check its [output, preview, and confirmation options](/cmd/#automation).
 
 | Task | Command | Reference |
 |:---|:---|:---|
@@ -80,8 +80,9 @@ a plan and ask before acting, and every command can report results as JSON for s
 
 ## Linux compatibility {#linux-compatibility}
 
-PIG supports PostgreSQL **15 to 19** on the distributions below, on both **x86_64** and
-**aarch64**. Without `-v`, PIG targets the PostgreSQL it finds on the host, or 18 if there is none.
+The development branch targets PostgreSQL **15 to 19**. [PIG v1.11.0](/release/pig-1.11.0/)
+targeted **14 to 18**, with 19 in beta. The table covers the development branch on **x86_64** and
+**aarch64**. Package operations normally use the active PostgreSQL installation and fall back to 18.
 
 | OS code | Distribution | Version |
 |:---|:---|:---|
@@ -102,7 +103,7 @@ pig ext avail vector
 ```
 
 Older PostgreSQL versions such as 14 can still be selected with `-v 14` or a `pg14` alias, as
-long as a configured repository provides the packages. EL 7 and Debian 11 are no longer supported.
+long as a configured repository provides the packages. EL 7 and Debian 11 fall outside the current build matrix. Some legacy repository definitions remain available for these systems.
 
 PIG also runs on macOS, for catalog queries, inventory editing, and other commands that do not
 install Linux packages. See [Installation](/install/) for the downloads.
