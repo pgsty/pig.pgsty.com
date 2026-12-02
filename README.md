@@ -32,15 +32,15 @@ content/
   blog/                # /blog/ — all posts, newest first
     article/           # /article/ — topical bilingual articles and their bundled media
     design/            # /design/ and dated bilingual decision records
-    release/           # /release/ and /release/pig-X.Y.Z/
+  release/             # /release/ and /release/pig-X.Y.Z/
   authors/vonng/       # /authors/vonng/ — an author profile (the `authors` taxonomy term)
 data/home/metrics.yaml # landing page counters
 ```
 
 Blog URLs drop the `blog` prefix: `permalinks.page` and
 `permalinks.section` in `hugo.yaml` use `:sections[1:]`, so
-`content/release/pig-1.6.0.md` publishes at
-`/release/pig-1.6.0/`. A new blog subsection is a new top-level prefix with
+`content/blog/design/agent-native-cli.md` publishes at
+`/design/agent-native-cli/`. A new blog subsection is a new top-level prefix with
 no config change. Only `content/blog/_index.md` pins its own
 `url: /blog/`, because slicing its single section would resolve to `/`.
 

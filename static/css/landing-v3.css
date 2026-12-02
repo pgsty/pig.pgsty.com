@@ -615,9 +615,10 @@ body.landing-page .td-default main > .pig-home-hero:first-of-type {
   font-family: var(--td-display-font-family);
   font-size: clamp(3rem, 4vw, 3.65rem);
   font-weight: 800;
-  line-height: 0.98;
+  line-height: 1.04;
   letter-spacing: -0.055em;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .pig-home-hero .td-landing-hero__lead {

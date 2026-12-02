@@ -5,7 +5,7 @@ pig.pgsty.com —— PIG 官网（Hugo + Docsy，与 pigsty.cc / silo.pgsty.com 
 
 ## OINK build baseline
 
-OINK v1.7.0 requires Hugo 0.169.0 or newer. Use the Go version in `go.mod`.
+The site pins OINK v1.8.0. Build with the installed Hugo and the Go toolchain declared in `go.mod`.
 CI installs the latest standard Hugo release. Keep build warnings visible and
 review them with `make check`. Leave `--panicOnWarning` and `HUGO_PANICONWARNING` off.
 
@@ -31,8 +31,8 @@ front matter `url: /docs/xxx/`，那是回归。
 内容按栏目放在 `content/blog/` 下，但 URL 里没有 `blog` 这一段 ——
 `hugo.yaml` 的 `permalinks.page/section` 用 `:sections[1:]` 砍掉了第一段：
 
-    content/release/pig-1.6.0.md → /release/pig-1.6.0/
-    content/release/_index.md    → /release/
+    content/blog/design/agent-native-cli.md → /design/agent-native-cli/
+    content/blog/design/_index.md           → /design/
 
 新开一个博客栏目（比如 `content/blog/news/`）自动就是 `/news/`，不用改配置。
 只有 `content/blog/_index.md` 自己算出来是 `/`，所以它 front matter 里写死了
@@ -197,11 +197,10 @@ giscus 评论在 `params.comments`，讨论区开在**站点仓库** `pgsty/pig.
 页尾分享栏是 `params.ui.share`，每一项都是普通 `<a href>` 意图链接或本地复制按钮，
 不引第三方脚本，也没有计数。
 
-### 上游文档在 pigsty.cc / pigsty.io
+### PIG 手册的维护位置
 
-英文正文来自 `pigsty.io/content/docs/pig/`，中文来自 `pigsty.cc/content/docs/pig/`。
-从上游同步时记得改写链接：`/docs/pig/xxx/` → `/xxx/`（中文加 `/zh/` 前缀），其余
-`/docs/...`、`/ext/...` 改成 `https://pigsty.io` / `https://pigsty.cc` 绝对链接。
+在本仓库的 `content/` 同时维护 PIG 英文和中文手册。英文命令页位于站点根路径，中文位于 `/zh/`。
+Pigsty 两个站点保留旧网址的跳转。引用 Pigsty 的集群操作或扩展目录时，英文链接指向 `pigsty.io`，中文链接指向 `pigsty.cc`。
 
 ## 文档怎么写
 
