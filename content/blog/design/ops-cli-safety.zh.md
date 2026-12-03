@@ -202,6 +202,8 @@ Linux PostgreSQL 18.6 验收还检查私有 PGDATA、进程身份、跨用户写
 
 2026-11-27 的修订已在本地提交 `4fe582c6d49064b4fcb686bbcd0b63fe55e79111` 与 `9e99b4d9980ea271c2296a8b8adbdf5465bc178d` 实现（合入 `8b191e3cd3bb57d14d612cd0b56ffc6779f1d46e`），覆盖 `initdb` 可运行预检与私密参数重试提示、fork/pgBackRest/PITR 调用者相对路径解析、pgBackRest 分类诊断及 PITR 恢复前失败时的 Patroni 停止状态报告。
 
+2026-12-03 用本地修订 `c566ce921107` 在 PostgreSQL 18.7 和 pgBackRest 2.60.0 上执行了命名还原点演练。全量备份后，源库在还原点前后各提交一行。用 `--no-restart` 旁路恢复，再单独启动恢复实例，回放在还原点暂停，只读到第一行，此时源库仍有两行。随后用 `--delta` 原地恢复，回放在同一处暂停，也只读到第一行。[恢复演练](/zh/pitr/#verify-a-restore-point)
+
 ## 当前状态 {#status}
 
 明确需要 pgBackRest 原语时使用 `pig pb restore`；需要受控恢复流程时使用 [`pig pitr`](/zh/pitr/)。

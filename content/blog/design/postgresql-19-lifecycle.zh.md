@@ -152,7 +152,9 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 后续当 PostgreSQL 20 正式发布时，将 `pgver.ActiveMajors` 推进至 `[20, 19, 18, 17, 16]`，并将
 `pgver.BetaMajor` 与 `beta` 仓库顺移至 PostgreSQL 21 testing。
 
-2026-12-03 在 Debian 12 arm64 容器中，用本地修订 `efbac0531a5d` 的包选择逻辑分别安装了 PGTDE 18.7 与 19.0 的内核和 contrib。两个独立实例都成功执行 `CREATE EXTENSION pg_tde`。Percona Server 18.7.1 报告扩展版本 2.2，19.0.1 报告 2.3。构建修订 `167ca4da0d85` 的测试执行了 18、19 两个 Make 目标。RPM 配方 `268341b7` 与 DEB 配方 `0d776c31` 的 `make -n pgtde-18` 和 `make -n pgtde-19` 均选中了对应大版本，两版源码清单的 12、14 项 SHA-256 全部匹配。[构建参考](/zh/build/#versioned-kernels)
+2026-12-03 用 PIG 本地修订 `c566ce921107` 的快照包，在 Debian 12 和 Rocky Linux 9（均为 arm64）上从源码构建了 PGTDE 18 和 19。先用 `pig build spec -f` 获取配方，再分别以 18、19 为 `N` 执行 `pig build get pgtde-N` 和 `pig build pkg pgtde --pg N`。DEB 配方与修订 `0d776c31` 一致，RPM 配方与 `268341b7` 一致。两个平台都逐项核对了源码的 SHA-256，PG 18 的 12 项和 PG 19 的 14 项全部匹配。[构建参考](/zh/build/#versioned-kernels)
+
+在 arm64 上，将每次构建出的包放入本地仓库。在同样两个发行版的 x86_64 环境中，直接从 Pigsty 公开仓库安装成品包。八组验收中，`pig install -v N pgtde` 的预览和实际安装都选中了内核和 contrib，`CREATE EXTENSION pg_tde` 均成功。Percona Server 18.7.1 的扩展版本为 2.2，19.0.1 为 2.3。写入一行数据、执行检查点并重启后，八个实例都读回了原值，`pg_tde_is_encrypted` 对表和主键索引均返回真。
 
 在断网的 Debian 12 arm64 容器里，用本地修订 `91aafbff3888` 逐一读取 PIG v0.7.0、v1.0.0、v1.4.0、v1.6.0、v1.11.0 原版目录。每份目录下，`pig ext add pg_tde --plan` 都能选中指定的 18 或 19 内核，`pig install pgtde --plan` 会加上对应的 contrib，`pig ext rm pg_tde --plan` 会报告受保护的内核。`pig build get pgtde-18` 与 `pig build get pgtde-19` 分别选中了各自的缓存清单与源码文件。
 

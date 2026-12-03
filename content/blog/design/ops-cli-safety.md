@@ -239,6 +239,8 @@ The 2026-11-10 through 2026-11-12 refinements are included in [v1.11.0](https://
 
 The 2026-11-27 refinement is implemented in local revisions `4fe582c6d49064b4fcb686bbcd0b63fe55e79111` and `9e99b4d9980ea271c2296a8b8adbdf5465bc178d` (merged in `8b191e3cd3bb57d14d612cd0b56ffc6779f1d46e`), covering `initdb` preflight and private-argument retry hints, caller-relative fork/pgBackRest/PITR paths, classified pgBackRest failures, and PITR stopped-Patroni reporting.
 
+On 2026-12-03, the named restore-point drill ran on local revision `c566ce921107` with PostgreSQL 18.7 and pgBackRest 2.60.0. After a full backup, the source committed one row before the restore point and one after it. The drill restored a side instance with `--no-restart` and started it separately. Replay paused with only the first row, while the source still contained both. An in-place restore with `--delta` then paused at the same point with only the first row. [Recovery drill](/pitr/#verify-a-restore-point)
+
 ## Current status {#status}
 
 Use `pig pb restore` when you intentionally want the pgBackRest primitive and [`pig pitr`](/pitr/)
