@@ -140,8 +140,6 @@ pig repo set all docker -m       # 加上 Docker，使用中国镜像
 
 `repo set` 与 `repo add` 一样支持 `--admin-ip`、`--region` 和 `-m`。在 Debian 和 Ubuntu 上，备份也包括 `/etc/apt/sources.list`。
 
-使用内置目录执行 `repo set local` 时，即使已有缓存，包管理器也会访问指定的软件源。源不可达时，PIG 恢复原有仓库配置。EL 7 的 Yum 会在这一步重建 `pigsty-local` 的元数据缓存。
-
 ### repo rm {#repo-rm}
 
 移除仓库定义。
