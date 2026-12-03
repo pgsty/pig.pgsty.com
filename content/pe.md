@@ -28,7 +28,7 @@ By default PIG connects to `http://127.0.0.1:9630`. Point it at another instance
 
 | Option | Default | Description |
 |:---|:---|:---|
-| `--host` | `127.0.0.1` | Host name or IPv4 address |
+| `--host` | `127.0.0.1` | Host name, IPv4, or an IPv6 address such as `::1` or `[::1]` |
 | `-p, --port` | `9630` | HTTP port |
 {.full-width}
 
