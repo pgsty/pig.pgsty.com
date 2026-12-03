@@ -49,6 +49,7 @@ individual repositories.
 | `all` | `node` + `infra` + `pgsql` | The default when `repo add` or `repo set` gets no module |
 | `pgdg` | PGDG only | You do not want the Pigsty extension repository |
 | `pigsty` | Pigsty Infra and PGSQL only | You do not want PGDG |
+| `local` | Pigsty intranet repository | An admin node serves packages over HTTP at `/pigsty/` |
 {.full-width .wide .expand}
 
 Optional modules add third-party repositories: `extra` (PGDG non-free, TimescaleDB, Citus),
@@ -79,11 +80,9 @@ There are two ways to change repositories, and the choice decides who owns the f
 If Ansible or another tool manages these files, change the definitions in that tool instead; its
 next run overwrites what PIG wrote.
 
-On Debian and Ubuntu, every source for the same URI and suite must use the same trust options
-(`trusted`, `signed-by`), or APT refuses the whole source list. `repo add` therefore inherits the
-policy already in place, for example signature checking enabled by `pig sty boot`. If existing
-definitions already conflict, PIG stops before writing anything; reconcile them, or replace
-everything with `repo set`.
+APT combines sources by URI and suite. All definitions for the same release must agree on
+release-level trust options. A module being rewritten adopts the requested policy. A conflicting
+retained source stops the operation before PIG writes keys or definitions. See [signing keys](#repo-key).
 
 ## Inspect repositories {#inspect-repositories}
 
@@ -128,6 +127,7 @@ pig repo add pgdg pigsty         # several modules (comma-separated also works)
 pig repo add all extra -u        # core set + third-party extension repos
 pig repo add all -ru             # back up everything first, then add and refresh
 pig repo add pgsql --region europe
+pig repo add local -I 192.0.2.10 -u  # use the HTTP repository on the admin node
 ```
 
 | Option | Description |
@@ -136,7 +136,13 @@ pig repo add pgsql --region europe
 | `-r, --remove` | Back up and remove all existing definitions first |
 | `-m, --mirror` | Use the China mirrors; same as `--region china` |
 | `--region` | `default`, `china`, or `europe`; detected from the network when omitted |
+| `-I, --admin-ip` | IPv4 address substituted for `${admin_ip}` in repository URLs. Defaults to `127.0.0.1` |
 {.full-width}
+
+In the development version, `--admin-ip` selects the built-in `local` module’s HTTP server
+on port 80 on EL, Debian and Ubuntu.
+The default address refers to the machine running PIG. For an offline bundle on disk, use
+[`repo boot`](#repo-boot). Both commands write the same `local.repo` or `local.list` file.
 
 ### repo set {#repo-set}
 
@@ -149,7 +155,7 @@ pig repo set node,pgsql          # OS, PGDG, and Pigsty extension repositories o
 pig repo set all docker -m       # add Docker, using China mirrors
 ```
 
-`repo set` accepts `--region` and `-m` like `repo add`. On Debian and Ubuntu, the backup includes
+`repo set` accepts `--admin-ip`, `--region` and `-m` like `repo add`. On Debian and Ubuntu, the backup includes
 `/etc/apt/sources.list`.
 
 ### repo rm {#repo-rm}
@@ -185,6 +191,10 @@ selects a regional URL and falls back to `default` when a repository has none fo
 To change a definition, put your own catalog in `~/.pig/repo.yml`, using the file above as the
 format reference. PIG uses it instead of the built-in one.
 
+Use `${admin_ip}` in an intranet URL to make it configurable with `-I`. A fixed HTTP or
+`file:` URL uses the address in the catalog. This also applies to older EL catalogs that
+specify `file:///www/pigsty`.
+
 On EL, two settings affect which packages you get:
 
 - PGDG, Pigsty, and the `nginx`, `percona`, `mysql`, and `redis` repositories set
@@ -206,21 +216,42 @@ file to go back to the catalog built into your PIG version.
 
 ## Signing keys {#repo-key}
 
-By default, EL definitions use `gpgcheck=0` for RPM package signatures. Debian and Ubuntu definitions use `trusted=yes` for APT repository metadata. When adding a source, `repo add` inherits compatible trust settings already in place for the same URI and suite.
+`pig repo add pgsql -u` prepares the Pigsty and PGDG keys before writing the sources and
+refreshing the indexes. This policy applies to the development version. The original Pigsty-only
+policy shipped in [v1.9.0](/release/pig-1.9.0/) and its APT reconciliation in [v1.11.0](/release/pig-1.11.0/).
 
-When a selected module includes `pigsty-infra` or `pigsty-pgsql`, PIG can install the embedded Pigsty public key locally or reuse an existing key file.
-
-| Platform | Key file |
+| Source | Verification |
 |:---|:---|
-| EL | `/etc/pki/rpm-gpg/RPM-GPG-KEY-pigsty` |
-| Debian / Ubuntu | `/etc/apt/keyrings/pigsty.asc` |
+| Debian and Ubuntu archives | APT uses the archive keyring installed by the distribution under `/usr/share/keyrings/`. |
+| Other online APT sources | `signed-by` names the publisher’s key under `/etc/apt/keyrings/pig/`. APT authenticates the Release file and follows its checksums to packages. |
+| Online RPM sources | `gpgcheck=1` checks package signatures. `gpgkey` points DNF or Yum to local keys under `/etc/pki/rpm-gpg/pig/`. |
+| TimescaleDB and ClickHouse on EL | Their published configurations use `repo_gpgcheck=1` and `gpgcheck=0`. DNF authenticates the metadata and checks package digests against it. GitLab enables both checks and supplies both signing keys. |
+| `pigsty-local` and `repo boot` | The offline workflow builds unsigned indexes. Selecting this source explicitly trusts the local bundle or intranet serving it. |
 {.full-width}
 
-In online mode, [`pig sty boot`](/sty/#sty-boot) enables verification for the selected Pigsty repositories once the key is ready. On EL it sets `gpgcheck=1`. On Debian and Ubuntu it uses `signed-by` without the `trusted=yes` override.
+PIG installs keys only for the repositories you select. If a selected repository names an
+unknown key, PIG stops before changing any source files. The same publisher signs a repository across regions.
+On APT, PIG checks active sources for trust conflicts and skips disabled Deb822 entries.
+Refresh follows the package manager’s exit status. If it reports failure during `repo set`,
+PIG restores the previous repository files. Installed public keys remain on the host.
 
-To require verification with a custom `~/.pig/repo.yml`, set `gpgcheck: 1` and `gpgkey` under `meta` on EL. On Debian and Ubuntu, set `trusted: "no"` and point `signed-by` at the keyring. `signed-by` alone leaves the default `trusted=yes` in effect for a new source.
+**Upgrading an existing installation.** Run `pig repo add pgsql -u` again after upgrading PIG.
+If another Pig-managed module contains the same APT release with the old trust settings, select
+the overlapping modules together, for example `pig repo add infra pigsty pgsql -u`. For a
+conflict in an administrator-managed file, PIG reports its path. Align that source’s signing
+policy, or use `repo set` when you intend to replace all sources.
 
-For `pigsty-infra` and `pigsty-pgsql`, an explicit key reference must be usable before PIG writes the definitions. If preparation of the implicit key fails, PIG warns and falls back to disabled checking for those definitions. [Repository key policy](/design/automatic-pigsty-repo-key/)
+**Custom catalogs.** Use `key: pgdg-apt`, for example, to use a bundled signer. A repository
+with its own key can specify `meta.signed-by` on APT or `meta.gpgkey` on EL. Choose one
+mechanism per entry. PIG validates explicit APT key file paths and passes explicit RPM references
+to `rpm --import`. A keyless row in an older catalog inherits the bundled policy when its name
+and canonical upstream URL match. Other keyless rows use the package manager’s native trust
+settings. A private mirror that re-signs packages or metadata needs its own signing policy.
+
+**Updating keys.** Publishers’ public certificates ship in the PIG binary. Upgrade PIG and
+re-add the affected modules to install renewed bytes. `repo reload` updates repository
+definitions. Distribution archive keys follow the distribution’s own keyring package. The
+[design record](/design/repository-signing-keys/) covers fingerprint review and RPM key rotation.
 
 ## Offline repository {#offline-repository}
 

@@ -44,31 +44,47 @@ curl -fsSL https://repo.pigsty.cc/pig | bash -s {{< param version >}}
 PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添加一次之后，系统包管理器
 就会像对待其他软件包一样安装和升级 PIG。下例使用中国大陆镜像，其他地区可将域名换成 `repo.pigsty.io`。
 
-```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
-sudo tee /etc/apt/sources.list.d/pigsty-infra.list > /dev/null <<EOF
-deb [trusted=yes] https://repo.pigsty.cc/apt/infra generic main
-EOF
+如果之前使用了 `pigsty-infra.list` 或 `pigsty-infra.repo`，启用下面的签名配置时一并停用旧的 Pigsty Infra 条目，只保留一份活动定义。
 
-sudo apt update
-sudo apt install -y pig
+```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
+(
+  set -e
+  key=$(mktemp)
+  trap 'rm -f "$key"' EXIT
+  curl -fsSL https://repo.pigsty.cc/key -o "$key"
+  printf '%s  %s\n' {{< param pigsty_key_sha256 >}} "$key" | sha256sum -c -
+  sudo install -D -m 0644 "$key" /etc/apt/keyrings/pig/pigsty.asc
+  sudo tee /etc/apt/sources.list.d/infra.list >/dev/null <<'EOF'
+deb [signed-by=/etc/apt/keyrings/pig/pigsty.asc] https://repo.pigsty.cc/apt/infra generic main
+EOF
+  sudo apt-get update
+  sudo apt-get install pig
+)
 ```
 
 ```bash {tab="DNF (EL)" value="dnf" copy="all"}
-sudo tee /etc/yum.repos.d/pigsty-infra.repo > /dev/null <<-'EOF'
+(
+  set -e
+  key=$(mktemp)
+  trap 'rm -f "$key"' EXIT
+  curl -fsSL https://repo.pigsty.cc/key -o "$key"
+  printf '%s  %s\n' {{< param pigsty_key_sha256 >}} "$key" | sha256sum -c -
+  sudo install -D -m 0644 "$key" /etc/pki/rpm-gpg/pig/pigsty.asc
+  sudo tee /etc/yum.repos.d/infra.repo >/dev/null <<'EOF'
 [pigsty-infra]
 name=Pigsty Infra for $basearch
 baseurl=https://repo.pigsty.cc/yum/infra/$basearch
 enabled=1
-gpgcheck=0
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/pig/pigsty.asc
 module_hotfixes=1
 EOF
-
-sudo dnf makecache
-sudo dnf install -y pig
+  sudo dnf install pig
+)
 ```
 
-APT 示例以 `trusted=yes` 信任仓库元数据，EL 示例以 `gpgcheck=0` 关闭 RPM 软件包签名校验。需要校验
-签名时，按[仓库密钥](/zh/repo/#repo-key)一节安装 Pigsty 公钥并开启校验。
+上述命令先核对公钥文件的 SHA-256 摘要，再安装公钥。主密钥指纹为
+`9592 A7BC 7A68 2E73 3337 6E09 E793 5D8D B9BD 8B20`。装好 PIG 后，添加仓库时会自动准备相应的公钥。[仓库签名密钥](/zh/repo/#repo-key)
 
 ## 发布压缩包 {#download-release-artifacts}
 
