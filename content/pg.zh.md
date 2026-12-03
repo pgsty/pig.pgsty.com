@@ -264,6 +264,8 @@ PIG 先检查所选实例正在运行的 postmaster，再用 `pg_is_in_recovery(
 
 ## 连接与查询 {#connection-and-query-commands}
 
+`pg psql` 接受数据库名，`pg ps` 和 `pg kill` 按数据库名或角色名筛选。使用连接串时请直接调用原生 `psql`。
+
 ### pg psql {#pg-psql}
 
 以数据库超级用户打开 `psql`，或者非交互地执行 SQL。
@@ -284,6 +286,7 @@ pig pg psql -D /pg/data-dev       # 连接该目录对应的实例
 
 `-f` 会设置 `ON_ERROR_STOP=1`：出错即停止，命令返回失败。脚本不会被包进一个事务，出错前已经
 提交的语句不会回滚。结构化输出（`-o json` 或 `-o yaml`）需要配合 `-c` 或 `-f`。
+PIG 在命令提示和结果元数据中省略 `-c` 的 SQL 正文。捕获的 psql 输出包含查询结果和原生诊断信息。
 
 ### pg ps {#pg-ps}
 

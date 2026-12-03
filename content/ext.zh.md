@@ -34,6 +34,7 @@ CREATE EXTENSION vector;
 ```
 
 修改软件包的命令在非 root 用户下会通过 `sudo` 调用包管理器。不加 `-y` 时，包管理器会先列出事务内容并请你确认。
+预览安装或卸载请用 `ext add --plan` 或 `ext rm --plan`。`add`、`rm`、`update` 遇到以 `-` 开头的扩展名会在改包前拒绝整批请求，即使该名称放在 `--` 之后。
 
 ## 软件包与数据库 {#package-layer-vs-database-layer}
 

@@ -282,6 +282,8 @@ PIG checks the selected instance's running postmaster first, then asks the serve
 
 ## Connect and query {#connection-and-query-commands}
 
+Pass a database name to `pg psql` and plain database or role names to the filters on `pg ps` and `pg kill`. Use native `psql` for a connection string.
+
 ### pg psql {#pg-psql}
 
 Open `psql` as the database superuser, or run SQL non-interactively.
@@ -302,7 +304,8 @@ pig pg psql -D /pg/data-dev      # connect to the instance in that directory
 
 `-f` sets `ON_ERROR_STOP=1`, so an error stops the script and the command fails. The script is not
 wrapped in a transaction: statements that already committed stay committed. Structured output
-(`-o json` or `-o yaml`) requires `-c` or `-f`.
+(`-o json` or `-o yaml`) requires `-c` or `-f`. PIG omits the `-c` SQL text from command hints
+and result metadata. The captured psql output includes query results and native diagnostics.
 
 ### pg ps {#pg-ps}
 

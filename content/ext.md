@@ -38,6 +38,8 @@ CREATE EXTENSION vector;
 
 Commands that change packages run the package manager through `sudo` when you are not root.
 Without `-y`, the package manager shows its transaction and asks you to confirm.
+Use `ext add --plan` or `ext rm --plan` to preview a change. For `add`, `rm`, and `update`,
+an extension name starting with `-` stops the whole request before any package changes, even after `--`.
 
 ## Packages and databases {#package-layer-vs-database-layer}
 
