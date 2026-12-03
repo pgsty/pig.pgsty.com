@@ -170,6 +170,7 @@ PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig
 某个仓库没有该地区的 URL 时退回 `default`。
 
 要修改仓库定义，把自己的目录放到 `~/.pig/repo.yml`，格式参照上面的文件。该文件存在时，PIG 用它代替内置目录。
+在同一操作系统版本、同一架构上可用的仓库必须各用一个名称。
 
 内网仓库 URL 里写 `${admin_ip}` 就能用 `-I` 指定地址。写明的 HTTP 地址或 `file:` 路径按目录原值使用，
 包括旧 EL 目录里的 `file:///www/pigsty`。
@@ -196,7 +197,7 @@ pig repo reload
 
 | 来源 | 校验方式 |
 |:---|:---|
-| Debian、Ubuntu 系统仓库 | APT 使用发行版在 `/usr/share/keyrings/` 下安装的归档密钥环。 |
+| Debian、Ubuntu 系统仓库 | PIG 通常写入 `/usr/share/keyrings/` 下的发行版归档密钥环。追加内置系统源时，若保留的源具有相同 URI 和 suite，PIG 沿用其指向同一密钥环的路径。旧源使用 APT 默认信任库时，两条定义都省略 `signed-by`。 |
 | 其他在线 APT 源 | `signed-by` 指向 `/etc/apt/keyrings/pig/` 下对应发布方的公钥。APT 验证 Release 签名，再依据校验和验证索引和软件包。 |
 | 在线 RPM 源 | `gpgcheck=1` 校验 RPM 包签名，`gpgkey` 指向 `/etc/pki/rpm-gpg/pig/` 下的公钥，由 DNF 或 Yum 使用。 |
 | EL 上的 TimescaleDB、ClickHouse | 两家上游采用 `repo_gpgcheck=1` 和 `gpgcheck=0`。DNF 验证元数据签名，再按元数据校验包摘要。GitLab 同时开启两项校验，分别提供元数据与软件包签名公钥。 |
@@ -206,14 +207,17 @@ pig repo reload
 PIG 只安装所选仓库的公钥。所选仓库引用未知公钥时，PIG 在改动源文件前报错。切换区域镜像时沿用原发布方的签名。
 PIG 检查启用的 APT 源是否有信任冲突，跳过已禁用的 Deb822 条目。
 刷新结果以包管理器的退出状态为准。`repo set` 刷新失败时，PIG 恢复原有仓库文件，保留已安装的公钥。
+仓库设置了 `skip_if_unavailable=1` 时，DNF 可以跳过不可用仓库并返回成功，即使本次替换只选了这一个仓库。
 
 **升级已有主机。** 升级 PIG 后重新运行 `pig repo add pgsql -u`。如果多个 PIG 模块为同一个 APT Release 留下了旧的信任选项，
 一次选中涉及的模块，例如 `pig repo add infra pigsty pgsql -u`。若冲突来自管理员维护的源，PIG 会指出文件路径。
 可以调整该源的签名配置。需要接管整台主机的仓库时，可用 `repo set` 统一替换。
 
 **自定义目录。** 例如 `key: pgdg-apt` 会引用内置的 PGDG APT 公钥。自有密钥可通过 APT 的 `meta.signed-by` 或 EL 的
-`meta.gpgkey` 指定，每条定义任选一种方式。PIG 检查显式指定的 APT 密钥文件，并将显式 RPM 引用交给 `rpm --import`。
-旧目录中没有声明公钥的条目，如果仓库名和默认上游 URL 与内置定义匹配，会继承对应的签名策略。其余未声明公钥的条目使用包管理器的原生信任设置。
+`meta.gpgkey` 指定，每条定义任选一种方式。APT 沙箱用户（默认为 `_apt`）需要能读取公钥，并能遍历各级父目录。
+EL 上的多把公钥可用空格或逗号分隔。DNF 或 Yum 在校验元数据或软件包时，将公钥导入相应的密钥库。
+旧目录中没有声明公钥的条目，如果仓库名和默认上游 URL 与内置定义匹配，会继承对应的签名策略，显式关闭校验的条目除外。
+如需免签，省略 `key` 并配置原生信任选项。
 内网镜像若自行重新签名，应配置自己的公钥。
 
 **更新公钥。** 上游公钥随 PIG 二进制发布。升级 PIG 后重新添加相应模块，即可安装续期后的公钥。`repo reload` 更新仓库定义。
@@ -304,3 +308,5 @@ Debian 和 Ubuntu 上是 `/etc/apt/sources.list.d/local.list`。之后请执行 
 ## 设计记录 {#design-records}
 
 - [自动安装 Pigsty 仓库公钥](/zh/design/automatic-pigsty-repo-key/)
+- [仓库签名公钥](/zh/design/repository-signing-keys/)
+- [内网仓库地址](/zh/design/intranet-repository-address/)

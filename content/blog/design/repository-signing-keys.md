@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-02<br>
-> **Status:** Implemented in the development version at `77eadd0`.<br>
+> **Status:** Implemented in development revision `e268d57`.<br>
 > **Current reference:** [Repository signing keys](/repo/#repo-key)<br>
 > **Scope:** Online catalog repositories, their keys, and migration of existing definitions.
 
@@ -51,6 +51,7 @@ maintained by the distribution. [APT source options](https://manpages.debian.org
   `/etc/apt/keyrings/pig/`. EL uses local `gpgkey` references under
   `/etc/pki/rpm-gpg/pig/` and package verification by default. RPM’s package trust database
   is shared. Metadata verification uses a separate native keyring for each repository.
+  For explicit `gpgkey` references, the package manager decides when and where to import the key.
   [DNF configuration](https://dnf.readthedocs.io/en/latest/conf_ref.html)
 - TimescaleDB and ClickHouse on EL authenticate metadata and the package digests it carries.
   GitLab publishes separate metadata and package keys, and PIG enables both checks. An initial
@@ -59,11 +60,14 @@ maintained by the distribution. [APT source options](https://manpages.debian.org
   [TimescaleDB configuration](https://packagecloud.io/install/repositories/timescale/timescaledb/config_file.repo?os=el&dist=9), [ClickHouse configuration](https://packages.clickhouse.com/rpm/clickhouse.repo), [GitLab signing keys](https://docs.gitlab.com/omnibus/update/package_signatures/)
 - Re-adding a module replaces its old trust options. On APT, active definitions for a shared URI and
   suite must agree across selected modules and retained files. Disabled Deb822 stanzas are skipped.
+  For the same built-in distribution archive, additive setup follows a retained source’s
+  equivalent system keyring spelling or its legacy default keyring. Other publishers keep their scoped keys.
   A conflict reports the retained file. Replacement backs up the active definitions and restores
   them if the package manager exits with an error. PIG runs `apt-get update` using the host’s
   configured error mode.
 - The local bundle stays an explicit unsigned source. Older catalogs inherit published bindings
-  by repository name and canonical upstream. A private publisher can supply native key references.
+  by repository name and canonical upstream unless they explicitly disable verification. A selected
+  entry that combines a bundled signer with a verification bypass is rejected. A private publisher can supply native key references.
   Selecting a repository with an unrecognized key on the current platform raises an error before
   key installation or repository file changes. Other modules remain usable.
 
@@ -77,7 +81,9 @@ Run `python3 bin/repo-keys.py` to check the release inputs offline. Maintainers 
 `python3 bin/repo-keys.py --refresh pgdg-apt` to refresh a single certificate from its
 registered source. A changed primary fingerprint set requires independent publisher verification
 and a reviewed registry edit. A same-key renewal can change the bytes while preserving the
-fingerprint. The checker reports upcoming expirations 45 days in advance. Re-adding the repository installs the new file atomically. When the Pigsty certificate itself changes, update the installation guide’s shared `pigsty_key_sha256` parameter for first-time installations.
+fingerprint. The checker reports upcoming primary and signing subkey expirations 45 days in advance.
+It reports retired signing subkeys and requires a usable signer on each certificate.
+Re-adding the repository installs the new file atomically. When the Pigsty certificate itself changes, update the installation guide’s shared `pigsty_key_sha256` parameter for first-time installations.
 
 `repo reload` distributes repository definitions. New trust anchors ship in a PIG release.
 During a rotation, a group may carry both authorized keys for the overlap period. Removing a
@@ -117,6 +123,14 @@ repository. With `APT::Update::Error-Mode` set to `any` on the host, the same co
 With an unknown key in a second module, adding `local` succeeded and selecting that module
 failed before key installation or backup. An overlapping Deb822 source caused a conflict
 with `Enabled: yes` and was skipped with `no`, `false`, `0`, or `off`.
+
+Build revision `e268d573123af62d4f3d8661505c0e925b5d3765` with
+`CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=readonly -trimpath`.
+With the vendor sources present, `pig repo add --region default` followed by
+`apt-get indextargets` succeeded on Debian 11–13 and Ubuntu 22.04, 24.04 and 26.04.
+The Debian 12 check covered both one-line and Deb822 sources. On AlmaLinux 9, a custom
+metadata-only key authenticated ClickHouse repodata without entering the RPM package key database.
+An unavailable replacement restored the old definitions and left the package key database intact.
 
 ## Status {#status}
 

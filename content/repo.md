@@ -190,6 +190,7 @@ selects a regional URL and falls back to `default` when a repository has none fo
 
 To change a definition, put your own catalog in `~/.pig/repo.yml`, using the file above as the
 format reference. PIG uses it instead of the built-in one.
+Give each repository a unique name on each supported OS and architecture combination.
 
 Use `${admin_ip}` in an intranet URL to make it configurable with `-I`. A fixed HTTP or
 `file:` URL uses the address in the catalog. This also applies to older EL catalogs that
@@ -222,7 +223,7 @@ policy shipped in [v1.9.0](/release/pig-1.9.0/) and its APT reconciliation in [v
 
 | Source | Verification |
 |:---|:---|
-| Debian and Ubuntu archives | APT uses the archive keyring installed by the distribution under `/usr/share/keyrings/`. |
+| Debian and Ubuntu archives | PIG normally writes the distribution’s archive keyring under `/usr/share/keyrings/`. When adding the same built-in archive URI and suite as a retained source, PIG uses the retained path to the same keyring, or follows the legacy source’s use of APT’s default trusted keys. |
 | Other online APT sources | `signed-by` names the publisher’s key under `/etc/apt/keyrings/pig/`. APT authenticates the Release file and follows its checksums to packages. |
 | Online RPM sources | `gpgcheck=1` checks package signatures. `gpgkey` points DNF or Yum to local keys under `/etc/pki/rpm-gpg/pig/`. |
 | TimescaleDB and ClickHouse on EL | Their published configurations use `repo_gpgcheck=1` and `gpgcheck=0`. DNF authenticates the metadata and checks package digests against it. GitLab enables both checks and supplies both signing keys. |
@@ -234,6 +235,8 @@ unknown key, PIG stops before changing any source files. The same publisher sign
 On APT, PIG checks active sources for trust conflicts and skips disabled Deb822 entries.
 Refresh follows the package manager’s exit status. If it reports failure during `repo set`,
 PIG restores the previous repository files. Installed public keys remain on the host.
+DNF can return success after skipping an unavailable repository that has `skip_if_unavailable=1`,
+even when it was the only repository selected for replacement.
 
 **Upgrading an existing installation.** Run `pig repo add pgsql -u` again after upgrading PIG.
 If another Pig-managed module contains the same APT release with the old trust settings, select
@@ -243,10 +246,12 @@ policy, or use `repo set` when you intend to replace all sources.
 
 **Custom catalogs.** Use `key: pgdg-apt`, for example, to use a bundled signer. A repository
 with its own key can specify `meta.signed-by` on APT or `meta.gpgkey` on EL. Choose one
-mechanism per entry. PIG validates explicit APT key file paths and passes explicit RPM references
-to `rpm --import`. A keyless row in an older catalog inherits the bundled policy when its name
-and canonical upstream URL match. Other keyless rows use the package manager’s native trust
-settings. A private mirror that re-signs packages or metadata needs its own signing policy.
+mechanism per entry. APT’s sandbox user (normally `_apt`) needs read access to the key and search
+permission on its parent directories. On EL, separate multiple key references with spaces or commas.
+DNF or Yum imports keys when verifying metadata or packages, into the keyring for that check.
+A keyless row in an older catalog inherits the bundled policy when its name and canonical upstream
+URL match, unless it explicitly disables verification. To opt out, omit `key` and set the native
+trust options. A private mirror that re-signs packages or metadata needs its own signing policy.
 
 **Updating keys.** Publishers’ public certificates ship in the PIG binary. Upgrade PIG and
 re-add the affected modules to install renewed bytes. `repo reload` updates repository
@@ -348,3 +353,5 @@ repository definition pointing at `/www/pigsty`: `/etc/yum.repos.d/local.repo` o
 ## Design records {#design-records}
 
 - [Install the Pigsty Repository Key Automatically](/design/automatic-pigsty-repo-key/)
+- [Repository signing keys](/design/repository-signing-keys/)
+- [Intranet repository address](/design/intranet-repository-address/)

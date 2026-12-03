@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-02<br>
-> **状态：** Implemented，开发版已在 `77eadd0` 实现。<br>
+> **状态：** Implemented，开发版源码提交为 `e268d57`。<br>
 > **当前参考：** [仓库签名密钥](/zh/repo/#repo-key)<br>
 > **范围：** 在线仓库目录、公钥管理与已有仓库定义的迁移。
 
@@ -39,14 +39,17 @@ x86_64 与 AArch64 也可能使用不同公钥。仓库元数据需要标识具�
 - `cli/repo/assets/repo.yml` 里的仓库通过 `key` 选取公钥组。`cli/repo/assets/keys.json` 记录证书标识、上游地址和完整主密钥指纹。
   需要区分版本和架构时，在清单里声明匹配条件。一个组可以包含多份证书。
 - APT 用 `signed-by` 指定系统密钥环或 `/etc/apt/keyrings/pig/` 下的 ASCII 公钥。EL 的 `gpgkey` 指向
-  `/etc/pki/rpm-gpg/pig/` 下的文件，默认校验软件包签名。RPM 的包签名信任库是全局共享的，仓库元数据则分别使用原生密钥环。[DNF 配置参考](https://dnf.readthedocs.io/en/latest/conf_ref.html)
+  `/etc/pki/rpm-gpg/pig/` 下的文件，默认校验软件包签名。RPM 的包签名信任库是全局共享的，仓库元数据则分别使用原生密钥环。
+  显式配置 `gpgkey` 时，由包管理器按校验用途将公钥导入相应的密钥库。[DNF 配置参考](https://dnf.readthedocs.io/en/latest/conf_ref.html)
 - EL 上的 TimescaleDB、ClickHouse 对元数据签名，包摘要由已签名的元数据提供。GitLab 分别提供元数据与包签名公钥，PIG 开启两项校验。
   首次刷新元数据时，PIG 核对生成的仓库段和本地公钥文件，再限定仓库范围，让 DNF 或 Yum 自动导入相应的元数据公钥。
   随后的全机刷新沿用管理员的原生确认策略。[TimescaleDB 配置](https://packagecloud.io/install/repositories/timescale/timescaledb/config_file.repo?os=el&dist=9)、[ClickHouse 配置](https://packages.clickhouse.com/rpm/clickhouse.repo)、[GitLab 签名说明](https://docs.gitlab.com/omnibus/update/package_signatures/)
 - 重新添加模块时，其旧信任选项随文件一起更新。对于 URI 和 suite 相同的 APT Release，所选模块与保留的活动源必须使用相同的信任选项。
+  追加同一内置发行版归档时，沿用已有源对同一密钥环的路径写法，或旧源使用的默认信任库。第三方发布方各自使用限定的公钥。
   检查会跳过已禁用的 Deb822 条目，报错会指出冲突文件。`repo set` 在替换前备份仓库定义，包管理器刷新返回错误时恢复。
   PIG 执行 `apt-get update`，由主机的 APT 配置决定哪些错误会导致刷新失败。
-- 离线包仓库明确保留无签名模式。旧目录可按仓库名和默认上游 URL 继承内置策略，私有发布方可通过原生配置显式指定公钥。
+- 离线包仓库明确保留无签名模式。旧目录可按仓库名和默认上游 URL 继承内置策略，显式关闭校验的条目除外。
+  选中的条目若同时声明内置公钥和免签选项，PIG 报错。私有发布方可通过原生配置显式指定公钥。
   选中的仓库若引用当前平台无法识别的公钥，PIG 在安装公钥或改动仓库文件前报错。其余模块仍可单独使用。
 
 ## 影响与维护 {#impact}
@@ -56,7 +59,8 @@ PIG 打包 38 份 ASCII 公钥文件，另有两个条目引用系统密钥环�
 
 维护者运行 `python3 bin/repo-keys.py` 可离线检查全部证书。`python3 bin/repo-keys.py --refresh pgdg-apt` 会从登记的上游
 刷新一份证书。若主密钥指纹发生变化，应另行核实发布方公告，评审后再修改清单。相同主密钥续期时，指纹可以保持不变，证书内容仍会更新。
-检查工具会提前 45 天提示证书到期。用户重新添加仓库即可原子替换托管文件。若 Pigsty 自身的证书内容变更，还需更新安装指南中供首次安装使用的公共参数 `pigsty_key_sha256`。
+检查工具提前 45 天提示主密钥和签名子密钥到期，也会列出已过期或已吊销的签名子密钥。每份证书须至少有一把可用于签名的密钥。
+用户重新添加仓库即可原子替换托管文件。若 Pigsty 自身的证书内容变更，还需更新安装指南中供首次安装使用的公共参数 `pigsty_key_sha256`。
 
 `repo reload` 更新仓库定义。新增信任根随 PIG 版本发布。轮换期间，同一组可同时配置两把已授权的公钥。
 撤下目录中的旧公钥引用后，RPM 数据库里已导入的公钥仍然存在。需要撤销时，还应按发布方的说明从原生密钥库移除。
@@ -86,6 +90,13 @@ Linux 验收使用 `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath` �
 `APT::Update::Error-Mode` 设为 `any` 后返回 100。PIG 遵循两种结果，替换失败时恢复了原文件。
 目录中另一个模块引用未知公钥时，添加 `local` 成功，选中该模块则在安装公钥和备份前报错。
 对于信任选项冲突的 Deb822 源，`Enabled: yes` 触发报错，`no`、`false`、`0` 和 `off` 均跳过该源。
+
+在提交 `e268d573123af62d4f3d8661505c0e925b5d3765` 上用
+`CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=readonly -trimpath` 构建。
+保留原厂软件源，依次执行 `pig repo add --region default` 和 `apt-get indextargets`，
+在 Debian 11–13、Ubuntu 22.04、24.04、26.04 上均成功。Debian 12 同时验证了传统单行配置和 Deb822 配置。
+在 AlmaLinux 9 上，自定义仓库只开启元数据验签时，DNF 用指定公钥验证了 ClickHouse 索引，RPM 包签名库没有新增公钥。
+换成不可用仓库后，PIG 恢复了原仓库定义，包签名库也与操作前一致。
 
 ## 当前状态 {#status}
 
