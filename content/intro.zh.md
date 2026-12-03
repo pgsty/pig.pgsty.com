@@ -26,7 +26,7 @@ PIG 是 PostgreSQL 扩展的包管理器，也是在 Linux 上运维 PostgreSQL 
 - 装上不等于能用。有些扩展必须写进 `shared_preload_libraries` 并重启，`CREATE EXTENSION`
   才能成功。
 
-开发分支的目录收录 [{{< param pgext_count >}} 条记录](/zh/ext/#catalog-count)。每个扩展在各平台上的包名、
+开发分支的目录收录了 [{{< param pgext_count >}} 个扩展](/zh/ext/#catalog-count)。每个扩展在各平台上的包名、
 为哪些 PostgreSQL 版本构建、运行时需要什么，都记在里面。
 软件包本身来自 PGDG 和 Pigsty 仓库，后者为同一批平台补齐了 PGDG 没有的扩展。
 

@@ -56,7 +56,7 @@
         <div class="stats-grid" data-reveal>
           <a href="{{ $ext }}/list/" class="stat-item" target="_blank" rel="noopener">
             <span class="stat-value" data-count="{{ $metrics.packaged_extensions }}">{{ lang.FormatNumber 0 $metrics.packaged_extensions }}</span>
-            <span class="stat-label">{{ if $zh }}开发分支目录条目{{ else }}Development catalog entries{{ end }}</span>
+            <span class="stat-label">{{ if $zh }}开发分支收录的扩展{{ else }}Extensions in the development catalog{{ end }}</span>
           </a>
           <a href="{{ relLangURL "intro/" }}" class="stat-item">
             <span class="stat-value" data-count="{{ $metrics.pg_majors }}">{{ lang.FormatNumber 0 $metrics.pg_majors }}</span>
