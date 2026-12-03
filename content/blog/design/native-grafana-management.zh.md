@@ -2,7 +2,7 @@
 title: "用有边界的 Grafana 客户端替代仪表盘脚本"
 linkTitle: "原生 Grafana 管理"
 date: 2026-07-18
-lastmod: 2026-10-13
+lastmod: 2026-12-03
 description: "pig sty grafana 如何通过原生 HTTP 客户端管理仪表盘与偏好设置。"
 tags: [sty]
 weight: 70
@@ -12,6 +12,7 @@ draft: false
 
 > **决策日期：** 2026-07-18<br>
 > **状态：** 随 [v1.6.0](/zh/release/pig-1.6.0/) 发布；[v1.6.2](/zh/release/pig-1.6.2/) 加入仪表盘 schema v2 支持。<br>
+> **最新修订：** 2026-11-27 的修订已实现（Implemented，尚未发版），见[契约](#contract)与[验证章节](#verification)。<br>
 > **当前参考：** [`pig sty grafana`](/zh/sty/#sty-grafana)<br>
 > **范围：** 仪表盘导入、导出、清理，以及部分组织与用户偏好设置。
 
@@ -37,6 +38,8 @@ PIG 使用原生 HTTP 客户端管理 Grafana 仪表盘。本地 JSON 路径选�
 - **内置默认密码。** 凭据应由用户配置。
 
 ## 契约 {#contract}
+
+2026-11-27 修订（Implemented）将本地仪表盘文件的访问限定在指定的 Pigsty 主目录或外部仪表盘目录的父目录下。导出时，PIG 通过同一个已打开的目录创建临时文件并替换仪表盘，路径变化无法将写入重定向至符号链接指向的位置。
 
 - 限制请求时间与响应大小，拒绝不安全的重定向。
 - 认证前检查公开健康端点。没有密码时，`info` 可以仅返回健康状态。
@@ -66,6 +69,7 @@ UID 匹配用于定位目标，不代表该仪表盘最初由 PIG 创建。执�
 [已发布测试](https://github.com/pgsty/pig/blob/v1.9.0/cli/sty/grafana_test.go)
 覆盖仅查健康状态、认证、装载范围、初始化顺序、导出稳定性、偏好更新、本地 UID 清理、
 显式全量清理与计划变更拒绝。HTTP 客户端测试覆盖超时、重定向、响应限制与脱敏。
+2026-11-27 的目录句柄限定与防符号链接导出修订已在本地提交 `4fe582c6d49064b4fcb686bbcd0b63fe55e79111` 与 `9e99b4d9980ea271c2296a8b8adbdf5465bc178d` 实现（`cli/grafana/corpus.go` 与 `cli/grafana/grafana_path_test.go`）。
 
 ## 当前状态 {#status}
 

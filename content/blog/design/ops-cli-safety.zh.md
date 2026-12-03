@@ -2,7 +2,7 @@
 title: "危险操作只有一套语法：PIG 运维 CLI 安全契约"
 linkTitle: "运维 CLI 安全"
 date: 2026-07-02
-lastmod: 2026-11-12
+lastmod: 2026-12-03
 description: "PIG 如何分离底层原语与编排器、显式表达破坏性意图，并防止别名或结构化输出改变操作含义。"
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-07-02<br>
 > **状态：** `pg`、`pb`、`pt`、`pitr` 已于 v1.5.0 交付；2026-08-29 的 `do` 与 `build proxy` 修订随 [v1.8.1](/zh/release/pig-1.8.1/) 发布，2026-10-16 至 2026-10-17 的验收修订随 [v1.10.0](/zh/release/pig-1.10.0/) 发布。2026-11-10 的移除修订与 2026-11-11 的执行修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) 实现，并随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。<br>
-> **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released），实现提交见[验证章节](#verification)。<br>
+> **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 的修订已实现（Implemented，尚未发版），实现提交见[验证章节](#verification)。<br>
 > **当前参考：** [`pig pg`](/zh/pg/)、[`pig pb`](/zh/pb/)、[`pig pitr`](/zh/pitr/)、[`pig do`](/zh/do/)、[`pig build`](/zh/build/)、[`pig repo`](/zh/repo/) 与 [`pig ext`](/zh/ext/)<br>
 > **范围：** PIG 实现的运维命令；透明上游命令继续采用上游的确认与退出行为。
 
@@ -42,6 +42,8 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
   只拒绝 libpq 连接串语法，并在生成命令时保留位置参数边界。
 
 ## 契约 {#contract}
+
+2026-11-27 修订（Implemented）要求强制初始化绑定已检查的目录，并在删除前验证 `initdb` 可运行。回放命令记录选定的数据库操作系统用户和端口。pgBackRest 的结构化诊断报告错误类别和原生退出码。PITR 在恢复文件前失败时也会说明 Patroni 是否已停止。
 
 - 同级命令名称与别名唯一；
 - 子命令别名不能遮蔽另一个顶层命令；
@@ -114,9 +116,10 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
 - `pg psql -f` 启用 `ON_ERROR_STOP=1`，包括从 stdin 输入的脚本；SQL 错误停止执行并返回失败。
   这不是隐式事务，不会撤销已提交的操作。相对脚本路径在切换用户前解析，交互式 psql 保留终端输入输出。
   PIG 的数据目录、日志目录与启动日志参数也采用相同的调用者相对路径规则。
+  fork、pgBackRest 与 PITR 同样在切换用户前解析显式指定的数据目录和配置路径。
 - 内部数据库枚举使用 `psql -X`，用户启动文件的输出不能成为数据库操作数。
 - `pg init --force` 确认重试与 `pg kill` 计划保留所选数据目录、PostgreSQL 安装、DBSU 和操作参数，
-  生成的 shell 参数正确引用。
+  生成的 shell 参数正确引用。若原生 `initdb` 参数可能携带私密值，则提示调用者在原命令中加入 `--yes` 重新执行。
 - 恢复与克隆的预检错误在文本模式可读，不额外打印用法；结构化模式继续采用既有结果契约。
 - DBSU 流式操作只保留有上限的诊断尾部；用于读取完整数据的 API 保留全部内容，
   不对配置文件或 SQL 结果等机器消费数据实施诊断截断。
@@ -196,6 +199,8 @@ Patroni 后来改成透明透传，这仍遵循同一原则：PIG 只为自己�
 回归测试调用真实 `postgres -C`，检查实际选择的数据目录、认证文件与端口，覆盖 include 继承与特殊字符。
 Linux PostgreSQL 18.6 验收还检查私有 PGDATA、进程身份、跨用户写入与连接目标隔离。
 2026-11-10 至 2026-11-12 的修订均已包含在 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 中，由成功的[发布工作流](https://github.com/pgsty/pig/actions/runs/43128433510)从 [`365bf12`](https://github.com/pgsty/pig/commit/365bf1282fdb2319e2367740e792ba59bcc04d04) 构建。
+
+2026-11-27 的修订已在本地提交 `4fe582c6d49064b4fcb686bbcd0b63fe55e79111` 与 `9e99b4d9980ea271c2296a8b8adbdf5465bc178d` 实现（合入 `8b191e3cd3bb57d14d612cd0b56ffc6779f1d46e`），覆盖 `initdb` 可运行预检与私密参数重试提示、fork/pgBackRest/PITR 调用者相对路径解析、pgBackRest 分类诊断及 PITR 恢复前失败时的 Patroni 停止状态报告。
 
 ## 当前状态 {#status}
 

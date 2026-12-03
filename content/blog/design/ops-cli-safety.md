@@ -2,7 +2,7 @@
 title: "One Grammar for Dangerous Work: PIG's Operations CLI Safety Contract"
 linkTitle: "Operations CLI Safety"
 date: 2026-07-02
-lastmod: 2026-11-12
+lastmod: 2026-12-03
 description: "How PIG separates primitives from orchestrators, makes destructive intent explicit, and prevents aliases or structured output from changing operational meaning."
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -12,7 +12,7 @@ draft: false
 
 > **Decision date:** 2026-07-02<br>
 > **Status:** Released for `pg`, `pb`, `pt`, and `pitr` by v1.5.0; the 2026-08-29 `do` and `build proxy` refinements shipped in [v1.8.1](/release/pig-1.8.1/), and the 2026-10-16 to 2026-10-17 acceptance refinements shipped in [v1.10.0](/release/pig-1.10.0/). The 2026-11-10 removal and 2026-11-11 execution refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) shipped in [v1.11.0](/release/pig-1.11.0/).<br>
-> **Latest refinement:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); implementation commits are listed under [verification](#verification).<br>
+> **Latest refinement:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the 2026-11-27 refinement is Implemented (not yet released). Implementation commits are listed under [verification](#verification).<br>
 > **Current reference:** [`pig pg`](/pg/), [`pig pb`](/pb/), [`pig pitr`](/pitr/), [`pig do`](/do/), [`pig build`](/build/), [`pig repo`](/repo/), and [`pig ext`](/ext/)<br>
 > **Scope:** PIG-owned operational commands; transparent upstream commands retain upstream confirmation and exit behavior.
 
@@ -51,6 +51,8 @@ rendering used different definitions of success.
   the positional boundary when generating commands.
 
 ## Contract {#contract}
+
+The 2026-11-27 refinement (Implemented) binds forced initialization to the inspected directory and a runnable `initdb`. Replay commands record the selected database user and ports. Structured pgBackRest diagnostics report classified failures and native exit status. PITR identifies a stopped Patroni even when recovery ends before the restore step.
 
 - sibling command names and aliases are unique;
 - an alias cannot shadow a different top-level command;
@@ -140,9 +142,11 @@ The 2026-11-11 accepted refinement closes execution and diagnostic gaps:
   and produces failure. This is not an implicit transaction and does not undo committed work.
   Resolve relative script paths before switching users; preserve terminal streams for interactive psql.
   The same caller-relative rule applies to PIG's data-directory, log-directory, and start-log flags.
+  Fork, pgBackRest and PITR use that rule for explicit data and configuration paths before switching users.
 - Internal database enumeration uses `psql -X`; user startup output cannot become a database operand.
 - `pg init --force` confirmation retries and `pg kill` plans retain the selected directory,
   PostgreSQL installation, DBSU, and operation options. Quote generated shell arguments safely.
+  For private native `initdb` arguments, prompt the caller to repeat the original invocation with `--yes`.
 - Restore and clone preflight errors remain readable in text mode, without extra usage output;
   structured modes retain their result contract.
 - Streaming DBSU operations retain bounded diagnostic tails. APIs used to capture complete data
@@ -232,6 +236,8 @@ Regression tests invoke real `postgres -C` to verify the selected directory, aut
 and port, including inherited include files and special characters. Linux PostgreSQL 18.6 acceptance
 also checks private PGDATA, process identity, cross-user writes, and connection-target isolation.
 The 2026-11-10 through 2026-11-12 refinements are included in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0), built from [`365bf12`](https://github.com/pgsty/pig/commit/365bf1282fdb2319e2367740e792ba59bcc04d04) by the successful [release workflow](https://github.com/pgsty/pig/actions/runs/43128433510).
+
+The 2026-11-27 refinement is implemented in local revisions `4fe582c6d49064b4fcb686bbcd0b63fe55e79111` and `9e99b4d9980ea271c2296a8b8adbdf5465bc178d` (merged in `8b191e3cd3bb57d14d612cd0b56ffc6779f1d46e`), covering `initdb` preflight and private-argument retry hints, caller-relative fork/pgBackRest/PITR paths, classified pgBackRest failures, and PITR stopped-Patroni reporting.
 
 ## Current status {#status}
 

@@ -2,7 +2,7 @@
 title: "A Bounded Grafana Client Instead of Dashboard Shell Scripts"
 linkTitle: "Native Grafana Management"
 date: 2026-07-18
-lastmod: 2026-10-13
+lastmod: 2026-12-03
 description: "How pig sty grafana manages dashboards and preferences through a native HTTP client."
 tags: [sty]
 weight: 70
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-07-18<br>
 > **Status:** Released in [v1.6.0](/release/pig-1.6.0/); dashboard schema v2 support followed in [v1.6.2](/release/pig-1.6.2/).<br>
+> **Latest refinement:** The 2026-11-27 refinement is Implemented (not yet released); see [contract](#contract) and [verification](#verification).<br>
 > **Current reference:** [`pig sty grafana`](/sty/#sty-grafana)<br>
 > **Scope:** Dashboard import, export, cleanup, and selected organization and user preferences.
 
@@ -41,6 +42,8 @@ results consistent. A local declaration also provides a precise default cleanup 
 - **Embed a default password.** Credentials belong in user configuration.
 
 ## Contract {#contract}
+
+The 2026-11-27 refinement (Implemented) anchors local corpus access at the selected Pigsty home or the parent of an external corpus. During export, PIG creates the temporary file and replaces the dashboard through the same open directory, so a change to the path cannot redirect the write through a symlink.
 
 - Limit request duration and response size, and reject unsafe redirects.
 - Check public health before authentication. `info` can return health alone when no password is set.
@@ -74,6 +77,9 @@ The [released tests](https://github.com/pgsty/pig/blob/v1.9.0/cli/sty/grafana_te
 cover health-only operation, authentication, load scopes, bootstrap ordering, export stability,
 preference updates, local UID cleanup, explicit full cleanup, and changed-plan rejection.
 HTTP-client tests cover timeouts, redirects, response limits, and redaction.
+The 2026-11-27 open-directory anchoring and symlink-safe export refinement is implemented in local revisions
+`4fe582c6d49064b4fcb686bbcd0b63fe55e79111` and
+`9e99b4d9980ea271c2296a8b8adbdf5465bc178d` (`cli/grafana/corpus.go` and `cli/grafana/grafana_path_test.go`).
 
 ## Current status {#status}
 
