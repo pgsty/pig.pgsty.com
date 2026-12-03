@@ -49,6 +49,7 @@ individual repositories.
 | `all` | `node` + `infra` + `pgsql` | The default when `repo add` or `repo set` gets no module |
 | `pgdg` | PGDG only | You do not want the Pigsty extension repository |
 | `pigsty` | Pigsty Infra and PGSQL only | You do not want PGDG |
+| `local` | Pigsty intranet repository | An admin node serves packages over HTTP at `/pigsty/` |
 {.full-width .wide .expand}
 
 Optional modules add third-party repositories: `extra` (PGDG non-free, TimescaleDB, Citus),
@@ -124,6 +125,7 @@ pig repo add pgdg pigsty         # several modules (comma-separated also works)
 pig repo add all extra -u        # core set + third-party extension repos
 pig repo add all -ru             # back up everything first, then add and refresh
 pig repo add pgsql --region europe
+pig repo add local -I 192.0.2.10 -u  # use the HTTP repository on the admin node
 ```
 
 | Option | Description |
@@ -132,7 +134,12 @@ pig repo add pgsql --region europe
 | `-r, --remove` | Back up and remove all existing definitions first |
 | `-m, --mirror` | Use the China mirrors; same as `--region china` |
 | `--region` | `default`, `china`, or `europe`; detected from the network when omitted |
+| `-I, --admin-ip` | IPv4 address substituted for `${admin_ip}` in repository URLs. Defaults to `127.0.0.1` |
 {.full-width}
+
+On EL, Debian and Ubuntu, the built-in `local` module expects an HTTP server on port 80.
+The default address refers to the machine running PIG. For an offline bundle on disk, use
+[`repo boot`](#repo-boot). Both commands write the same `local.repo` or `local.list` file.
 
 ### repo set {#repo-set}
 
@@ -145,7 +152,7 @@ pig repo set node,pgsql          # OS, PGDG, and Pigsty extension repositories o
 pig repo set all docker -m       # add Docker, using China mirrors
 ```
 
-`repo set` accepts `--region` and `-m` like `repo add`. On Debian and Ubuntu, the backup includes
+`repo set` accepts `--admin-ip`, `--region` and `-m` like `repo add`. On Debian and Ubuntu, the backup includes
 `/etc/apt/sources.list`.
 
 ### repo rm {#repo-rm}
@@ -180,6 +187,10 @@ selects a regional URL and falls back to `default` when a repository has none fo
 
 To change a definition, put your own catalog in `~/.pig/repo.yml`, using the file above as the
 format reference. PIG uses it instead of the built-in one.
+
+Use `${admin_ip}` in an intranet URL to make it configurable with `-I`. A fixed HTTP or
+`file:` URL uses the address in the catalog. This also applies to older EL catalogs that
+specify `file:///www/pigsty`.
 
 On EL, two settings affect which packages you get:
 

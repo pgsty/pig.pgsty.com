@@ -43,6 +43,7 @@ pig repo set                     # 备份全部定义，写入 node + infra + pg
 | `all` | `node` + `infra` + `pgsql` | `repo add`、`repo set` 不带模块时的默认值 |
 | `pgdg` | 仅 PGDG | 不需要 Pigsty 扩展仓库 |
 | `pigsty` | 仅 Pigsty Infra 与 PGSQL | 不需要 PGDG |
+| `local` | Pigsty 内网仓库 | 管理节点通过 HTTP 在 `/pigsty/` 提供软件包 |
 {.full-width .wide .expand}
 
 可选模块用于添加第三方仓库：`extra`（PGDG non-free、TimescaleDB、Citus）、`beta`（PostgreSQL 20 Beta 软件包）、
@@ -111,6 +112,7 @@ pig repo add pgdg pigsty         # 多个模块（也可用逗号分隔）
 pig repo add all extra -u        # 核心模块，再加第三方扩展仓库
 pig repo add all -ru             # 先备份移走全部定义，再添加并刷新
 pig repo add pgsql --region europe
+pig repo add local -I 192.0.2.10 -u  # 使用管理节点上的 HTTP 仓库
 ```
 
 | 参数 | 说明 |
@@ -119,7 +121,12 @@ pig repo add pgsql --region europe
 | `-r, --remove` | 先备份并移除全部现有定义 |
 | `-m, --mirror` | 使用中国镜像，等同 `--region china` |
 | `--region` | `default`、`china` 或 `europe`；省略时根据网络探测 |
+| `-I, --admin-ip` | 仓库 URL 中 `${admin_ip}` 对应的 IPv4 地址，默认 `127.0.0.1` |
 {.full-width}
+
+EL、Debian 和 Ubuntu 的内置 `local` 模块都通过 HTTP 访问 80 端口上的仓库。
+默认地址指运行 PIG 的这台机器。要使用磁盘上的离线包，请用 [`repo boot`](#repo-boot)。
+两个命令写入同一个 `local.repo` 或 `local.list` 文件。
 
 ### repo set {#repo-set}
 
@@ -131,7 +138,7 @@ pig repo set node,pgsql          # 只要系统仓库、PGDG 和 Pigsty 扩展�
 pig repo set all docker -m       # 加上 Docker，使用中国镜像
 ```
 
-`repo set` 与 `repo add` 一样支持 `--region` 和 `-m`。在 Debian 和 Ubuntu 上，备份也包括 `/etc/apt/sources.list`。
+`repo set` 与 `repo add` 一样支持 `--admin-ip`、`--region` 和 `-m`。在 Debian 和 Ubuntu 上，备份也包括 `/etc/apt/sources.list`。
 
 ### repo rm {#repo-rm}
 
@@ -161,6 +168,9 @@ PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig
 某个仓库没有该地区的 URL 时退回 `default`。
 
 要修改仓库定义，把自己的目录放到 `~/.pig/repo.yml`，格式参照上面的文件。该文件存在时，PIG 用它代替内置目录。
+
+内网仓库 URL 里写 `${admin_ip}` 就能用 `-I` 指定地址。写明的 HTTP 地址或 `file:` 路径按目录原值使用，
+包括旧 EL 目录里的 `file:///www/pigsty`。
 
 在 EL 上，有两项设置会影响你装到哪些包：
 
