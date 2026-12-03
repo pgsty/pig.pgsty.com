@@ -191,6 +191,12 @@ Some recipes need sources that do not map to a single extension name. These alia
 `babelfish`, `agensgraph`, `orioledb`, `cloudberry`, `pgedge`, `pdu`, `pgdog`, `rdkit`, `onesparse`,
 and `libpgfeutils`. For example, `pgedge` downloads both the PostgreSQL and Spock sources.
 
+### PGTDE and versioned kernel recipes {#versioned-kernels}
+
+On the development branch, `pig build pkg pgtde --pg 19` fetches the files listed in the PG 19 checksum manifest, prepares the PGTDE dependencies and runs `make pgtde-19`. Use `--pg 18` for the PG 18 recipe. With no selector, PGTDE builds 19 on platforms that supply PG 19 packages and 18 on EL 8. The extension spelling `pg_tde` selects the same kernel build.
+
+To build both, run `pig build pkg pgtde-18 pgtde-19`. To fetch only the PG 19 sources, use `pig build get pgtde-19`. Each versioned kernel goal takes one major. pgEdge has goals for 15–18, OrioleDB for 16–18, and Babelfish for 17–18. For other standalone Make goals, omit `--pg` and use the recipe's own target name.
+
 ### OpenHalo kernel {#openhalo}
 
 `openhalo-19` builds the OpenHalo kernel together with its bundled `aux_mysql` extension. The names
@@ -237,7 +243,7 @@ pig build ext citus --nodbg   # skip debug packages
 | `--nodbg` | Do not produce debug packages |
 {.full-width}
 
-Without `--pg`, the target majors come from the extension's catalog metadata, limited to the majors
+For catalog extensions without `--pg`, the target majors come from the extension's catalog metadata, limited to the majors
 the OS supports. On Debian and Ubuntu, when PIG detects local majors, it intersects them with the catalog targets. If no
 major remains, the build fails instead of producing nothing. On Debian and Ubuntu, an explicit
 `--pg` is passed to the recipe as `PG_VERSIONS`.
@@ -303,8 +309,7 @@ If the recipe pins a pgrx version, install that one with `pig build pgrx -v VERS
 pig build pkg citus --pg 15,16,17
 ```
 
-PIG builds one package per major. Each major needs its development packages, which `build tool`
-installs, and support in the recipe.
+EL builds each selected major separately. On Debian and Ubuntu one recipe invocation handles the selected majors. The recipe determines the packages produced and requires development files for its target versions.
 
 ### Build for PostgreSQL 19 {#build-for-postgresql-19}
 

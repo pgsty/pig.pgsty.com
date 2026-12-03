@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-11-28
+lastmod: 2026-12-03
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -23,7 +23,7 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
 
 将“推荐默认主版本”（`PostgresDefaultMajorVersion = 18`）与“最新活跃主版本”
 （`PostgresLatestMajorVersion() = 19`）解耦。在未探测到本地 PostgreSQL 安装且未显式传入 `-v`
-时，原本回退到最新活跃版本的命令统一保持默认选择 PostgreSQL 18。
+时，这些命令通常选择 PostgreSQL 18。PGTDE 使用当前平台的内核默认版本。
 
 保留已退役大版本（`10–14`）的显式操作能力，包括软件包安装、扩展管理、动态分类别名、本地实例探测与
 核心包误删保护，但不在内置软件源清单中继续保留 EOL 的 `pgdg14` 仓库定义。
@@ -63,22 +63,20 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
 
 ## 契约 {#contract}
 
-- **版本分层与平台边界（`cli/ext`）：**
-  - `PostgresActiveMajorVersions` 为 `[19, 18, 17, 16, 15]`。
-  - `PostgresDefaultMajorVersion` 为 `18`；`PostgresBetaMajorVersion` 推进至 `20`（PG 20 testing/devel）。
-  - `PostgresLegacyMajorVersions` 为 `[14, 13, 12, 11, 10]`。
-  - 通过 `SupportsOSPG(osCode, ver)` 统一封装 OS × PostgreSQL 兼容边界（`el8` 与 `d11` 上限为 PG 18，
+- **版本分层与平台边界（`internal/pgver`，于 `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1` 自 `cli/ext` 收拢）：**
+  - `ActiveMajors` 为 `[19, 18, 17, 16, 15]`。
+  - `DefaultMajor` 为 `18`；`BetaMajor` 推进至 `20`（PG 20 testing/devel）。
+  - `LegacyMajors` 为 `[14, 13, 12, 11, 10]`。
+  - 通过 `SupportsOS(osCode, ver)` 统一封装 OS × PostgreSQL 兼容边界（`el8` 与 `d11` 上限为 PG 18，
     `el7` 上限为 PG 15），在 `cli/ext`、`cli/build` 与 `cli/sty` 间共享。
 - **隐式默认值与显式目标：**
   - 未探测到活跃 `pg_config` 且未传入 `-v` 时，`pig install`、`pig ext add/rm/update/import`、
-    不带版本号的 `pgsql-<category>` 别名及 `pig pg tune` 统一回退到 `18`。
+    不带版本号的 `pgsql-<category>` 别名及 `pig pg tune` 通常回退到 `18`。请求包含 `pgtde` 或 `pg_tde` 时，会为整批未固定版本的包选择 PGTDE 的默认大版本。EL 8 选 18，其余有包的平台选 19。显式选择和活动安装始终优先。
   - 本地 `DetectPostgres()` 实例发现仍按最高已安装版本兜底（例如多版本并存且均不在 `PATH` 中时优先识别已安装的
     PostgreSQL 19），同时继续扫描 `10–14` 安装路径。
   - 带版本号的静态别名（`pg10*`–`pg20*`）、动态分类别名（`pg10-<cate>`–`pg20-<cate>`）与受保护包卸载检查覆盖全部已知大版本（`10–20`），其中 Beta 目标 `pg20-<cate>` 借用 PG 19 的 PGDG 来源矩阵。
 - **扩展目录与可用性矩阵（`cli/ext`）：**
-  - 内嵌 `extension.csv` 刷新为 `2026-11-24` 的 627 条目录快照，纳入 PostgreSQL 19 新增 contrib 模块
-    `pg_plan_advice`（无 control 文件的共享库模块，`need_ddl=false`）与 `pg_stash_advice`（`need_ddl=true`），
-    并刷新 PostgreSQL 15–19 原生可用性矩阵（`32,923` 可用、`160` 缺失、`3,477` 不适用单元）。
+  - 内嵌 `extension.csv` 先于 `2026-11-24` 刷新至 627 条快照（纳入 PostgreSQL 19 contrib 模块 `pg_plan_advice` 与 `pg_stash_advice`），随后在 `8237d8974a9aff97092fe670b00d0ca92ab30a2b` 进一步更新至 **632 个条目**（`525` 个独立软件包、`462` 个非 contrib 矩阵包族），并刷新 PostgreSQL 15–19 原生可用性矩阵（`33,475` 可用、`0` 缺失、`3,485` 不适用单元）。
   - `pig ext avail` 的文本与结构化输出严格限定在活跃的 `15–19` 窗口（8 个发行版版本 × 2 种架构 × 5 个活跃大版本 = `80` 个单元）。单扩展矩阵将 `PkgNA`（`N`）渲染为弱化的 `n/a`（区别于留空的 `M` 缺包单元），全局 `pig ext avail` 仅展示当前 OS 支持的活跃大版本列（`el8` 为 `15–18`，EL 9/10 与 Debian/Ubuntu 为 `15–19`）。
   - 活跃版本（`15–19`）严格按目标平台与架构的原生矩阵单元判定（`el8` 无 PG 19 软件包，绝不借用 PG 18 矩阵）；
     已退役版本（`10–14`）继续支持显式包名安装、静态别名（`pg14*`）与受保护包卸载检查，动态分类别名在目录保留 `rpm_pg`/`deb_pg` 声明时按非 fork 条目回退解析（刷新后的 PG 15–19 目录不再声明 PG 14）。
@@ -94,7 +92,7 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
     返回干净的空结果，且不影响替换失败后的回滚；若整套替换（`pig repo set`）仅指定了空模块，则在备份移除既有仓库前直接拒绝。
 - **构建与 Pigsty 配置（`cli/build`、`cli/sty`、`cmd`）：**
   - `pig build tool` 在 EL 9/10 上安装 `15–19` 的 server/devel 包，在 EL 8 上安装 `15–18`（并为 EL 8/9/10
-    统一提供 `openssl-devel`），未来 Beta 包同样受 `SupportsOSPG` 约束。
+    统一提供 `openssl-devel`），未来 Beta 包同样受 `pgver.SupportsOS` 约束。
   - `pig build pgrx` 默认版本升级至 `cargo-pgrx 0.20.1`，按 `CARGO_HOME`、`~/.cargo/bin/cargo` 与 `PATH`
     查找 Cargo，校验 OS 兼容的 `--pg` 版本，并在 Linux 缺少对应 `pg_config` 或未探测到任何受支持 PG 时快速失败。
   - `pig build dep`、`pig build ext` 与 `pig build pkg` 按 OS 兼容边界校验 `--pg`，在 EL 上按 OS 自动选择兼容的
@@ -118,12 +116,11 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
 ## 影响 {#impact}
 
 EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标志即可直接使用 PostgreSQL 19
-的软件源、扩展包、构建工具链与 Pigsty 配置生成，同时未显式指定版本的默认安装与配置模板继续稳妥地锚定在
-PostgreSQL 18。EL 8 主机继续正常构建与安装 PostgreSQL 15–18，不会因请求不存在的 `postgresql19-*` RPM
+的软件源、扩展包、构建工具链与 Pigsty 配置生成。标准安装和 Pigsty 默认模板使用 PostgreSQL 18。PGTDE 的模板和包操作分别按模板和平台选择可用的内核版本。EL 8 主机继续正常构建与安装 PostgreSQL 15–18，不会因请求不存在的 `postgresql19-*` RPM
 而失败。存量 PostgreSQL 14 主机在保留自身软件源时仍可通过显式命令与别名运维，而新初始化主机不再拉取已 EOL
 的 PostgreSQL 14 仓库定义。
 
-由于用户本地缓存的 `~/.pig/extension.csv` 与 `~/.pig/repo.yml` 优先级高于二进制内嵌资产，正式发版时需同步更新远程目录文件，确保执行 `pig repo reload` 或 `pig ext reload` 的存量用户获取最新目录。
+由于用户本地缓存的 `~/.pig/extension.csv` 与 `~/.pig/repo.yml` 优先级高于二进制内嵌资产，正式发版时需同步更新远程目录文件，确保执行 `pig repo reload` 或 `pig ext reload` 的存量用户获取最新目录。对于仍指向旧 Percona 系统包或仅含 PG 18 的 2.2.x 源码包的 Pigsty 历史目录，PIG 从内嵌条目读取 `pg_tde` 的包名、可用性矩阵和源码清单。磁盘上的缓存保留原始内容。
 
 ## 验证与演进 {#verification}
 
@@ -143,20 +140,24 @@ PostgreSQL 18。EL 8 主机继续正常构建与安装 PostgreSQL 15–18，不�
 - `staticcheck ./...`、`golangci-lint run --enable-only gocognit,gocyclo --tests=false` 与 `deadcode ./...`
 - `make docs-check`（完整 Hugo 构建、`bin/check_markdown.py`、`bin/check_design.py` 与 `bin/check_internal_links.py`）
 
-2026-11-25，PIG 提交 [`e85d512`](https://github.com/pgsty/pig/commit/e85d512d97dc244f846a18266bc4cd62c07233f0)
+2026-11-25，PIG 提交 `e85d512d97dc244f846a18266bc4cd62c07233f0`
 通过了 `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'`。
 在 EL 9 和 Debian 12 容器内用 `pig build spec` 展开本地配方包，以 `make -n` 验证了 PG19 目标可用，同时确认旧版目标会被拒绝。
 
 `rich` 模板同时声明了 TimescaleDB 的安装、预加载和数据库扩展。运行
 `pig sty conf rich -v 19 -r default -s -n -O rich-pg19.yml` 可复核生成结果。
 `go test ./cli/sty -run 'Configure(PG19|Citus|Fork)'` 覆盖混合版本声明、Citus 的告警回退以及内核分支的默认版本与兼容性检查。
-对 Pigsty 提交 `d71d9de` 的全部 54 个模板指定 `-v 19`，46 份生成的 Inventory 通过了 Ansible 校验，8 个不支持 PG 19 的内核模板以退出码 2 结束。[PIG 实现与测试](https://github.com/pgsty/pig/commit/7e83badf515b50c1036a4f523c3bfa72b6ebe4dc) · [验收用的 Pigsty 模板](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
+对 Pigsty 提交 `d71d9de` 的全部 54 个模板指定 `-v 19`，46 份生成的 Inventory 通过了 Ansible 校验，8 个不支持 PG 19 的内核模板以退出码 2 结束。PIG 的实现与测试见本地修订 `7e83badf515b`。 [验收用的 Pigsty 模板](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
 
-后续当 PostgreSQL 20 正式发布时，将 `PostgresActiveMajorVersions` 推进至 `[20, 19, 18, 17, 16]`，并将
-`PostgresBetaMajorVersion` 与 `beta` 仓库顺移至 PostgreSQL 21 testing。
+后续当 PostgreSQL 20 正式发布时，将 `pgver.ActiveMajors` 推进至 `[20, 19, 18, 17, 16]`，并将
+`pgver.BetaMajor` 与 `beta` 仓库顺移至 PostgreSQL 21 testing。
+
+2026-12-03 在 Debian 12 arm64 容器中，用本地修订 `efbac0531a5d` 的包选择逻辑分别安装了 PGTDE 18.7 与 19.0 的内核和 contrib。两个独立实例都成功执行 `CREATE EXTENSION pg_tde`。Percona Server 18.7.1 报告扩展版本 2.2，19.0.1 报告 2.3。构建修订 `167ca4da0d85` 的测试执行了 18、19 两个 Make 目标。RPM 配方 `268341b7` 与 DEB 配方 `0d776c31` 的 `make -n pgtde-18` 和 `make -n pgtde-19` 均选中了对应大版本，两版源码清单的 12、14 项 SHA-256 全部匹配。[构建参考](/zh/build/#versioned-kernels)
+
+在断网的 Debian 12 arm64 容器里，用本地修订 `91aafbff3888` 逐一读取 PIG v0.7.0、v1.0.0、v1.4.0、v1.6.0、v1.11.0 原版目录。每份目录下，`pig ext add pg_tde --plan` 都能选中指定的 18 或 19 内核，`pig install pgtde --plan` 会加上对应的 contrib，`pig ext rm pg_tde --plan` 会报告受保护的内核。`pig build get pgtde-18` 与 `pig build get pgtde-19` 分别选中了各自的缓存清单与源码文件。
 
 ## 当前状态 {#status}
 
-PostgreSQL 生命周期窗口已在源码提交 [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3)–[`9bf3093`](https://github.com/pgsty/pig/commit/9bf3093f8e10)
-与配套双语文档中实现；尚未发布正式版本标签或部署至远程目录端点。正式二进制发布进度以
-[发布注记](/zh/release/) 为准。
+公开源码已包含 PG 19 生命周期调整。12 月 3 日复核时，最新正式 CLI 仍是 11 月 12 日发布的 v1.11.0，内嵌目录有 625 条。[公开源码](https://github.com/pgsty/pig/commit/9bf3093f8e10) · [正式发布](https://github.com/pgsty/pig/releases/tag/v1.11.0)
+
+2026-12-03 分别下载两个端点的 CSV，去掉表头后计数，并对原始文件计算 SHA-256。中国镜像返回 632 条，与内嵌快照 `1b81ee63a58a002c432fe51bf1224ab7b546b3d2` 相同（`a49820db750156c1c8e7ad7882e2025e8d6f23219c111e03f5a6c620d212bd2d`）。其矩阵含 33,475 个可用、20 个缺失、3,465 个不适用单元。全球镜像返回 628 条（`8637a92514925dc20c7996265acfc2c8f73ab39fd587900d3abec81c65132996`）。[中国镜像目录](https://repo.pigsty.cc/ext/data/extension.csv) · [全球镜像目录](https://repo.pigsty.io/ext/data/extension.csv)

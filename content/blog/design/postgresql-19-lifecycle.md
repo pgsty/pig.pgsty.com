@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-11-28
+lastmod: 2026-12-03
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -23,8 +23,8 @@ bundles, build toolsets, and Pigsty template configuration.
 
 Decouple the recommended default major (`PostgresDefaultMajorVersion = 18`) from the newest active
 major (`PostgresLatestMajorVersion() = 19`). Commands that previously fell back to the newest
-active major when no local PostgreSQL installation or explicit `-v` flag was present now resolve to
-PostgreSQL 18.
+active major when no local PostgreSQL installation or explicit `-v` flag was present normally resolve to
+PostgreSQL 18. PGTDE selects its platform-specific kernel default.
 
 Retain retired majors (`10–14`) as explicitly addressable legacy versions for package installation,
 extension management, dynamic category aliases, local installation discovery, and protected kernel
@@ -70,17 +70,16 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
 
 ## Contract {#contract}
 
-- **Version tiers & platform bounds (`cli/ext`):**
-  - `PostgresActiveMajorVersions` is `[19, 18, 17, 16, 15]`.
-  - `PostgresDefaultMajorVersion` is `18`; `PostgresBetaMajorVersion` advances to `20` (PG 20
-    testing/devel).
-  - `PostgresLegacyMajorVersions` is `[14, 13, 12, 11, 10]`.
-  - `SupportsOSPG(osCode, ver)` centralizes the OS × PostgreSQL compatibility boundary (`el8` and
+- **Version tiers & platform bounds (`internal/pgver`, consolidated from `cli/ext` in `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1`):**
+  - `ActiveMajors` is `[19, 18, 17, 16, 15]`.
+  - `DefaultMajor` is `18`; `BetaMajor` advances to `20` (PG 20 testing/devel).
+  - `LegacyMajors` is `[14, 13, 12, 11, 10]`.
+  - `SupportsOS(osCode, ver)` centralizes the OS × PostgreSQL compatibility boundary (`el8` and
     `d11` stop at PG 18; `el7` stops at PG 15) across `cli/ext`, `cli/build`, and `cli/sty`.
 - **Implicit defaults vs. explicit targets:**
   - When no active `pg_config` is detected and `-v` is omitted, `pig install`,
     `pig ext add/rm/update/import`, unversioned `pgsql-<category>` aliases, and `pig pg tune`
-    fall back to `18`.
+    normally fall back to `18`. A package request containing `pgtde` or `pg_tde` uses the PGTDE default for every unversioned operand, 18 on EL 8 and 19 on other platforms with published packages. An explicit selector or active installation takes precedence.
   - Local `DetectPostgres()` installation discovery prefers the highest installed major (for example,
     an installed PostgreSQL 19 instance takes precedence when multiple versions exist and none is on
     `PATH`) while still discovering `10–14` installations.
@@ -88,10 +87,11 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
     and protected removal checks cover all known majors (`10–20`), with Beta `pg20-<cate>` borrowing
     the PG 19 PGDG-origin matrix.
 - **Catalog & availability matrices (`cli/ext`):**
-  - Embedded `extension.csv` is refreshed to the `2026-11-24` 627-entry snapshot, adding PostgreSQL 19
-    contrib entries `pg_plan_advice` (controlless shared library, `need_ddl=false`) and
-    `pg_stash_advice` (`need_ddl=true`), along with live native PostgreSQL 15–19 availability matrices
-    (`32,923` available, `160` missing, and `3,477` not-applicable cells).
+  - Embedded `extension.csv` was refreshed to the `2026-11-24` 627-entry snapshot (adding
+    PostgreSQL 19 contrib entries `pg_plan_advice` and `pg_stash_advice`), and further updated in
+    `8237d8974a9aff97092fe670b00d0ca92ab30a2b` to **632 entries** (`525` distinct
+    packages, `462` non-contrib matrix families) with live native PostgreSQL 15–19 availability
+    matrices (`33,475` available, `0` missing, and `3,485` not-applicable cells).
   - `pig ext avail` text and structured outputs filter matrix summaries and entries to the active
     `15–19` window (`80` cells across 8 OS releases × 2 architectures × 5 active majors). Single-extension
     tables render `PkgNA` (`N`) cells as dimmed `n/a` (distinct from blank `M` missing cells), while
@@ -117,7 +117,7 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
     backing up active repositories when `pig repo set` selects only empty modules.
 - **Build & Pigsty configuration (`cli/build`, `cli/sty`, `cmd`):**
   - `pig build tool` installs server/devel packages for `15–19` on EL 9/10 and `15–18` on EL 8
-    (plus `openssl-devel` across EL 8/9/10), and gates future Beta packages through `SupportsOSPG`.
+    (plus `openssl-devel` across EL 8/9/10), and gates future Beta packages through `pgver.SupportsOS`.
   - `pig build pgrx` defaults to `cargo-pgrx 0.20.1`, resolves Cargo across `CARGO_HOME`,
     `~/.cargo/bin/cargo`, and `PATH`, validates OS-compatible `--pg` targets, and fails fast when
     requested or auto-detected Linux `pg_config` paths are absent.
@@ -153,15 +153,14 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
 ## Consequences {#impact}
 
 PostgreSQL 19 packages, extensions, build environments, and Pigsty configurations work out of the
-box on EL 9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 without Beta flags, while default
-installations and templates remain anchored on PostgreSQL 18. EL 8 hosts continue to build and
+box on EL 9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 without Beta flags. The standard installation and default Pigsty template use PostgreSQL 18. The PGTDE template and package defaults follow the kernel versions available for that template and platform. EL 8 hosts continue to build and
 install PostgreSQL 15–18 cleanly without requesting nonexistent `postgresql19-*` RPMs. Existing
 PostgreSQL 14 environments retain explicit CLI operability when their repositories remain configured
 on the host, while new hosts no longer pull EOL PostgreSQL 14 repository definitions.
 
 Because user-cached `~/.pig/extension.csv` and `~/.pig/repo.yml` take precedence over embedded
 assets when present, publishing updated remote catalog files alongside the binary release is
-required for existing installations running `pig repo reload` or `pig ext reload`.
+required for existing installations running `pig repo reload` or `pig ext reload`. When a released Pigsty catalog still points `pg_tde` to the old Percona system packages or the PG 18-only 2.2.x source bundle, PIG loads the embedded provider, matrix, and sources together. The cache on disk keeps its original contents.
 
 ## Verification and evolution {#verification}
 
@@ -183,7 +182,7 @@ and verified locally with:
 - `make docs-check` (Hugo build, `bin/check_markdown.py`, `bin/check_design.py`, and `bin/check_internal_links.py`)
 
 On 2026-11-25, `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'` passed for
-PIG commit [`e85d512`](https://github.com/pgsty/pig/commit/e85d512d97dc244f846a18266bc4cd62c07233f0).
+PIG commit `e85d512d97dc244f846a18266bc4cd62c07233f0`.
 EL 9 and Debian 12 container checks unpacked the local recipe bundles with `pig build spec`.
 They verified the PG19 Make target with `make -n` and checked that the retired goals fail.
 
@@ -192,13 +191,17 @@ The `rich` template exercises installation, preloading, and database creation to
 `go test ./cli/sty -run 'Configure(PG19|Citus|Fork)'` covers mixed-major declarations, required
 Citus, and supported and unsupported kernel overrides. Running `-v 19` on all 54 templates at
 Pigsty `d71d9de` produced 46 inventories accepted by Ansible. The eight unsupported kernel
-templates exited with code 2. [PIG implementation and tests](https://github.com/pgsty/pig/commit/7e83badf515b50c1036a4f523c3bfa72b6ebe4dc) · [Pigsty templates](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
+templates exited with code 2. The PIG implementation and tests are in local revision `7e83badf515b`. [Pigsty templates](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
 
-When PostgreSQL 20 reaches GA, advance `PostgresActiveMajorVersions` to `[20, 19, 18, 17, 16]` and
-retarget `PostgresBetaMajorVersion` and `beta` repositories to PostgreSQL 21 testing.
+When PostgreSQL 20 reaches GA, advance `pgver.ActiveMajors` to `[20, 19, 18, 17, 16]` and
+retarget `pgver.BetaMajor` and `beta` repositories to PostgreSQL 21 testing.
+
+On 2026-12-03, the package selection in local revision `efbac0531a5d` installed the kernel and contrib for both PGTDE 18.7 and 19.0 in a Debian 12 arm64 container. Both instances ran `CREATE EXTENSION pg_tde`. Percona Server 18.7.1 reported extension version 2.2, and Percona Server 19.0.1 reported 2.3. Build tests at `167ca4da0d85` executed both Make targets. With RPM recipes `268341b7` and DEB recipes `0d776c31`, `make -n pgtde-18` and `make -n pgtde-19` selected the requested major. All 12 and 14 SHA-256 entries in the respective source manifests matched. [Build reference](/build/#versioned-kernels)
+
+A Debian 12 arm64 container ran local revision `91aafbff3888` offline with the original catalogs from PIG v0.7.0, v1.0.0, v1.4.0, v1.6.0, and v1.11.0. For each catalog, `pig ext add pg_tde --plan` selected the requested 18 or 19 kernel, `pig install pgtde --plan` included its contrib package, and `pig ext rm pg_tde --plan` reported the protected kernel. `pig build get pgtde-18` and `pig build get pgtde-19` selected their respective cached manifests and source files.
 
 ## Current status {#status}
 
-The PostgreSQL lifecycle window is implemented in source commits [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3)–[`9bf3093`](https://github.com/pgsty/pig/commit/9bf3093f8e10)
-and companion documentation; not yet published in a tagged binary release or deployed to remote
-catalog endpoints. See the [release notes](/release/) for published binary releases.
+The public source includes the PG 19 lifecycle changes. As checked on December 3, the latest tagged CLI was v1.11.0, released November 12 with 625 embedded catalog entries. [Public source](https://github.com/pgsty/pig/commit/9bf3093f8e10) · [Tagged release](https://github.com/pgsty/pig/releases/tag/v1.11.0)
+
+On 2026-12-03, each catalog CSV was downloaded, counted without its header, and hashed as raw bytes. The China mirror returned 632 entries and matched the embedded snapshot at `1b81ee63a58a002c432fe51bf1224ab7b546b3d2` (SHA-256 `a49820db750156c1c8e7ad7882e2025e8d6f23219c111e03f5a6c620d212bd2d`). Its matrix contained 33,475 available, 20 missing and 3,465 not-applicable cells. The global mirror returned 628 entries (SHA-256 `8637a92514925dc20c7996265acfc2c8f73ab39fd587900d3abec81c65132996`). [China mirror catalog](https://repo.pigsty.cc/ext/data/extension.csv) · [Global mirror catalog](https://repo.pigsty.io/ext/data/extension.csv)

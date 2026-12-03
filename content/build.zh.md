@@ -179,6 +179,12 @@ pig build get citus -m           # 优先尝试 pigsty.cc 镜像
 `cloudberry`、`pgedge`、`pdu`、`pgdog`、`rdkit`、`onesparse`、`libpgfeutils`。
 例如 `pgedge` 会同时下载 PostgreSQL 与 Spock 的源码。
 
+### PGTDE 与按大版本构建的内核 {#versioned-kernels}
+
+开发分支的 `pig build pkg pgtde --pg 19` 按 PG 19 的校验清单取源码，准备内核依赖，再执行 `make pgtde-19`。18 版用 `--pg 18`。在提供 PG 19 包的平台上，省略版本时默认构建 19。EL 8 默认构建 18。扩展名 `pg_tde` 也会选中这套内核配方。
+
+两版一起构建用 `pig build pkg pgtde-18 pgtde-19`，只取 19 版源码用 `pig build get pgtde-19`。每个内核目标对应一个大版本。pgEdge 提供 15–18，OrioleDB 提供 16–18，Babelfish 提供 17–18。其他独立 Make 配方使用自身的目标名，省略 `--pg`。
+
 ### OpenHalo 内核 {#openhalo}
 
 `openhalo-19` 构建 OpenHalo 内核及其自带的 `aux_mysql` 扩展。`openhalo`、`openhalodb`、`openhalo19`、
@@ -224,7 +230,7 @@ pig build ext citus --nodbg      # 不生成调试包
 | `--nodbg` | 不生成调试包 |
 {.full-width}
 
-不指定 `--pg` 时，目标大版本取自扩展的目录元数据，并限定在当前系统支持的范围内；
+构建目录扩展且未指定 `--pg` 时，PIG 从目录元数据中选择当前系统支持的大版本。
 Debian/Ubuntu 若探测到本机安装，还会与已安装的大版本取交集。一个都不剩时构建直接失败，不会「成功但什么也没构建」。
 在 Debian/Ubuntu 上，显式指定的 `--pg` 会以 `PG_VERSIONS` 传给配方。
 
@@ -287,7 +293,7 @@ pig build pkg pgmq --pg 18
 pig build pkg citus --pg 15,16,17
 ```
 
-每个大版本各出一个包。每个大版本都需要对应的开发包（`build tool` 会安装），配方也要支持该版本。
+EL 按大版本分别构建。Debian/Ubuntu 运行一次配方，处理所选大版本。最终生成哪些包由配方决定，每个目标版本都需要相应的开发文件。
 
 ### 为 PostgreSQL 19 构建 {#build-for-postgresql-19}
 
