@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-02<br>
-> **Status:** Implemented in prototype commit `24d8254`. Maintainer review is pending.<br>
+> **Status:** Implemented at `77eadd0`. Maintainer review of the signing prototype is pending.<br>
 > **Current reference:** [Repository signing keys](/repo/#repo-key)<br>
 > **Scope:** Online catalog repositories, their keys, and migration of existing definitions.
 
@@ -19,7 +19,7 @@ draft: false
 
 Each signed catalog entry names a publisher key group. PIG resolves it for the host, installs
 the selected certificates, and writes the package manager’s verification settings. A missing key
-or an incompatible retained APT source stops configuration before repository files are moved.
+for a selected repository or a conflict with an active APT source stops configuration before repository files are moved.
 The user still runs `pig repo add pgsql -u`.
 
 ## Context {#context}
@@ -57,14 +57,15 @@ maintained by the distribution. [APT source options](https://manpages.debian.org
   DNF/Yum refresh may approve metadata key imports for matching generated stanzas with verified
   local key bytes. The host-wide refresh follows the administrator’s native confirmation policy.
   [TimescaleDB configuration](https://packagecloud.io/install/repositories/timescale/timescaledb/config_file.repo?os=el&dist=9), [ClickHouse configuration](https://packages.clickhouse.com/rpm/clickhouse.repo), [GitLab signing keys](https://docs.gitlab.com/omnibus/update/package_signatures/)
-- Re-adding a module replaces its old trust options. On APT, definitions for a shared URI and
-  suite must agree across selected modules and retained files, including Deb822 sources. A
-  conflict reports the retained file. Replacement backs up the active definitions and restores
-  them if refresh fails. APT refresh uses `APT::Update::Error-Mode=any` so a stale index cannot
-  conceal a failed signature check.
+- Re-adding a module replaces its old trust options. On APT, active definitions for a shared URI and
+  suite must agree across selected modules and retained files. Disabled Deb822 stanzas are skipped.
+  A conflict reports the retained file. Replacement backs up the active definitions and restores
+  them if the package manager exits with an error. PIG runs `apt-get update` using the host’s
+  configured error mode.
 - The local bundle stays an explicit unsigned source. Older catalogs inherit published bindings
   by repository name and canonical upstream. A private publisher can supply native key references.
-  A catalog that declares an unrecognized key on the current platform raises an error.
+  Selecting a repository with an unrecognized key on the current platform raises an error before
+  key installation or repository file changes. Other modules remain usable.
 
 ## Impact {#impact}
 
@@ -104,9 +105,18 @@ The Linux acceptance binary was built with `CGO_ENABLED=0 GOOS=linux GOARCH=arm6
 In disposable Debian 12, Debian 13 and Ubuntu 24 containers, `pig repo add pgsql -u --region default`
 refreshed both Pigsty and PGDG indexes. In Rocky 9, DNF refreshed ClickHouse metadata and
 installed a signed Pigsty RPM. An isolated RPM database verified six Pigsty and PGDG packages.
-In Debian 12, changing a previously authenticated InRelease produced `BADSIG` and
-`pig repo set` restored the old source file. These are representative native transactions.
+In Debian 12, changing a previously authenticated InRelease produced `BADSIG`. With the
+prototype’s strict APT error mode, `pig repo set` restored the old source file.
 Catalog-wide checks cover configuration for the other platform and mirror combinations.
+
+At revision `77eadd0ea709ad3a7bc4963b03c32d08724b5d87`, run
+`go test ./cli/repo -run 'Test(APTTrust|UnknownSigningKey|NewManagerUsesNativeAPTUpdate)'`.
+In Debian 13, native `apt-get update` returned 0 with a warning for an unreachable loopback
+repository. With `APT::Update::Error-Mode` set to `any` on the host, the same command returned
+100. PIG honored both outcomes and restored the source on the failed replacement.
+With an unknown key in a second module, adding `local` succeeded and selecting that module
+failed before key installation or backup. An overlapping Deb822 source caused a conflict
+with `Enabled: yes` and was skipped with `no`, `false`, `0`, or `off`.
 
 ## Status {#status}
 

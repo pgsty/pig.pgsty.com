@@ -55,7 +55,7 @@ and the system package manager installs and upgrades PIG like any other package:
   sudo tee /etc/apt/sources.list.d/infra.list >/dev/null <<'EOF'
 deb [signed-by=/etc/apt/keyrings/pig/pigsty.asc] https://repo.pigsty.io/apt/infra generic main
 EOF
-  sudo apt-get -o APT::Update::Error-Mode=any update
+  sudo apt-get update
   sudo apt-get install pig
 )
 ```

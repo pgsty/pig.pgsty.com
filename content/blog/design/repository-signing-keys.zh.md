@@ -11,14 +11,14 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-02<br>
-> **状态：** Implemented（原型已在 `24d8254` 实现），待维护者评审。<br>
+> **状态：** Implemented（当前实现为 `77eadd0`），签名原型待维护者评审。<br>
 > **当前参考：** [仓库签名密钥](/zh/repo/#repo-key)<br>
 > **范围：** 在线仓库目录、公钥管理与已有仓库定义的迁移。
 
 ## 决策 {#decision}
 
 目录里的每个签名仓库声明一个发布方公钥组。PIG 按主机平台选取公钥，准备好所需文件，再写入包管理器的校验配置。
-缺少公钥或保留的 APT 源存在信任冲突时，PIG 在移动仓库文件前报错。用户沿用 `pig repo add pgsql -u`。
+所选仓库缺少公钥，或与已启用的 APT 源存在信任冲突时，PIG 在移动仓库文件前报错。用户沿用 `pig repo add pgsql -u`。
 
 ## 背景 {#context}
 
@@ -43,11 +43,11 @@ x86_64 与 AArch64 也可能使用不同公钥。仓库元数据需要标识具�
 - EL 上的 TimescaleDB、ClickHouse 对元数据签名，包摘要由已签名的元数据提供。GitLab 分别提供元数据与包签名公钥，PIG 开启两项校验。
   首次刷新元数据时，PIG 核对生成的仓库段和本地公钥文件，再限定仓库范围，让 DNF 或 Yum 自动导入相应的元数据公钥。
   随后的全机刷新沿用管理员的原生确认策略。[TimescaleDB 配置](https://packagecloud.io/install/repositories/timescale/timescaledb/config_file.repo?os=el&dist=9)、[ClickHouse 配置](https://packages.clickhouse.com/rpm/clickhouse.repo)、[GitLab 签名说明](https://docs.gitlab.com/omnibus/update/package_signatures/)
-- 重新添加模块时，其旧信任选项随文件一起更新。对于 URI 和 suite 相同的 APT Release，所选模块与保留的源文件必须能使用相同的信任选项，
-  检查也覆盖 Deb822 格式。报错会指出冲突文件。`repo set` 在替换前备份仓库定义，刷新失败时恢复。
-  APT 刷新使用 `APT::Update::Error-Mode=any`，即使机器上已有可用的旧索引，验签失败仍会返回错误。
+- 重新添加模块时，其旧信任选项随文件一起更新。对于 URI 和 suite 相同的 APT Release，所选模块与保留的活动源必须使用相同的信任选项。
+  检查会跳过已禁用的 Deb822 条目，报错会指出冲突文件。`repo set` 在替换前备份仓库定义，包管理器刷新返回错误时恢复。
+  PIG 执行 `apt-get update`，由主机的 APT 配置决定哪些错误会导致刷新失败。
 - 离线包仓库明确保留无签名模式。旧目录可按仓库名和默认上游 URL 继承内置策略，私有发布方可通过原生配置显式指定公钥。
-  目录里声明了当前平台无法识别的公钥时，PIG 报错。
+  选中的仓库若引用当前平台无法识别的公钥，PIG 在安装公钥或改动仓库文件前报错。其余模块仍可单独使用。
 
 ## 影响与维护 {#impact}
 
@@ -77,8 +77,15 @@ Launchpad 为每个 PPA 公布其签名指纹，Groonga 则在官方 release RPM
 Linux 验收使用 `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath` 构建的程序。在临时 Debian 12、Debian 13、Ubuntu 24
 容器里执行 `pig repo add pgsql -u --region default`，均能刷新 Pigsty 和 PGDG 索引。在 Rocky 9 上，DNF 验证了 ClickHouse
 元数据，并完成一次带签名的 Pigsty RPM 安装。另用隔离的 RPM 数据库验签了 6 个 Pigsty 和 PGDG 包。
-在 Debian 12 上修改一份此前已验证的 InRelease 后，APT 报 `BADSIG`，`pig repo set` 恢复了原来的源文件。
-以上为原生包管理器抽验，其他平台和镜像组合由目录配置测试覆盖。
+在 Debian 12 上修改一份此前已验证的 InRelease 后，APT 报 `BADSIG`。当时的原型使用 APT 严格错误模式，`pig repo set` 恢复了原来的源文件。
+其他平台和镜像组合由目录配置测试覆盖。
+
+在源码提交 `77eadd0ea709ad3a7bc4963b03c32d08724b5d87` 上可运行
+`go test ./cli/repo -run 'Test(APTTrust|UnknownSigningKey|NewManagerUsesNativeAPTUpdate)'`。
+在 Debian 13 上，同一个回环地址的仓库不可达时，原生 `apt-get update` 默认告警并返回 0，主机将
+`APT::Update::Error-Mode` 设为 `any` 后返回 100。PIG 遵循两种结果，替换失败时恢复了原文件。
+目录中另一个模块引用未知公钥时，添加 `local` 成功，选中该模块则在安装公钥和备份前报错。
+对于信任选项冲突的 Deb822 源，`Enabled: yes` 触发报错，`no`、`false`、`0` 和 `off` 均跳过该源。
 
 ## 当前状态 {#status}
 

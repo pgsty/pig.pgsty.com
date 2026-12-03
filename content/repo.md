@@ -141,9 +141,6 @@ On EL, Debian and Ubuntu, the built-in `local` module expects an HTTP server on 
 The default address refers to the machine running PIG. For an offline bundle on disk, use
 [`repo boot`](#repo-boot). Both commands write the same `local.repo` or `local.list` file.
 
-In a custom DNF catalog entry, use `$admin_ip` to read the host's `/etc/dnf/vars/admin_ip`.
-PIG expands the braced form `${admin_ip}` when it writes the repository file.
-
 ### repo set {#repo-set}
 
 Back up all existing definitions, write the selected modules, and refresh metadata. Equivalent to
@@ -229,10 +226,11 @@ policy shipped in [v1.9.0](/release/pig-1.9.0/) and its APT reconciliation in [v
 | `pigsty-local` and `repo boot` | The offline workflow builds unsigned indexes. Selecting this source explicitly trusts the local bundle or intranet serving it. |
 {.full-width}
 
-PIG installs only the selected keys. The same publisher signs a repository across regions.
-Key preparation, APT policy conflicts, and failed index downloads surface as errors. On
-replacement, a failed refresh restores the previous repository files. Installed public keys
-remain on the host.
+PIG installs keys only for the repositories you select. If a selected repository names an
+unknown key, PIG stops before changing any source files. The same publisher signs a repository across regions.
+On APT, PIG checks active sources for trust conflicts and skips disabled Deb822 entries.
+Refresh follows the package manager’s exit status. If it reports failure during `repo set`,
+PIG restores the previous repository files. Installed public keys remain on the host.
 
 **Upgrading an existing installation.** Run `pig repo add pgsql -u` again after upgrading PIG.
 If another Pig-managed module contains the same APT release with the old trust settings, select

@@ -128,8 +128,6 @@ EL、Debian 和 Ubuntu 的内置 `local` 模块都通过 HTTP 访问 80 端口�
 默认地址指运行 PIG 的这台机器。要使用磁盘上的离线包，请用 [`repo boot`](#repo-boot)。
 两个命令写入同一个 `local.repo` 或 `local.list` 文件。
 
-自定义 DNF 仓库若要从本机的 `/etc/dnf/vars/admin_ip` 取值，URL 中写 `$admin_ip`。带花括号的 `${admin_ip}` 由 PIG 在写文件时展开。
-
 ### repo set {#repo-set}
 
 备份全部现有定义，写入所选模块，然后刷新元数据，等同 `repo add -ru`。别名：`overwrite`。
@@ -203,8 +201,9 @@ pig repo reload
 | `pigsty-local` 与 `repo boot` | 离线流程生成无签名索引。选择这个源意味着信任本地软件包或提供它的内网服务。 |
 {.full-width}
 
-PIG 只安装所选仓库需要的公钥。切换区域镜像时沿用原发布方的签名。密钥准备失败、APT 信任策略冲突或索引刷新失败都会报错。
-执行替换时，如果刷新失败，PIG 恢复之前的仓库文件，已经安装的公钥保留。
+PIG 只安装所选仓库的公钥。所选仓库引用未知公钥时，PIG 在改动源文件前报错。切换区域镜像时沿用原发布方的签名。
+PIG 检查启用的 APT 源是否有信任冲突，跳过已禁用的 Deb822 条目。
+刷新结果以包管理器的退出状态为准。`repo set` 刷新失败时，PIG 恢复原有仓库文件，保留已安装的公钥。
 
 **升级已有主机。** 升级 PIG 后重新运行 `pig repo add pgsql -u`。如果多个 PIG 模块为同一个 APT Release 留下了旧的信任选项，
 一次选中涉及的模块，例如 `pig repo add infra pigsty pgsql -u`。若冲突来自管理员维护的源，PIG 会指出文件路径。

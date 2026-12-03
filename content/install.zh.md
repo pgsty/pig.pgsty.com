@@ -55,7 +55,7 @@ PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添
   sudo tee /etc/apt/sources.list.d/infra.list >/dev/null <<'EOF'
 deb [signed-by=/etc/apt/keyrings/pig/pigsty.asc] https://repo.pigsty.io/apt/infra generic main
 EOF
-  sudo apt-get -o APT::Update::Error-Mode=any update
+  sudo apt-get update
   sudo apt-get install pig
 )
 ```
