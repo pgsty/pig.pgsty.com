@@ -82,7 +82,9 @@ Package operations use the PostgreSQL major to resolve package names. You can se
 | `-p, --path /usr/pgsql-18/bin/pg_config` | The installation that owns this `pg_config` |
 {.full-width}
 
-Use one or the other. `ext status` and `ext scan` need an installed PostgreSQL. `ext avail` can show the catalog matrix across majors. Package operations use the active `pg_config` when available and normally fall back to 18. Pass `-v` in scripts to fix the target.
+Use one or the other. `ext status` and `ext scan` need an installed PostgreSQL. `ext avail` can show the catalog matrix across majors. Package operations use the active `pg_config` when available and normally fall back to 18.
+
+On the development branch, a request containing `pgtde` or `pg_tde` selects one major for all unversioned operands. An explicit `-v` or `-p` takes precedence over the active installation. With neither, PGTDE defaults to 19 on EL 9/10, Debian 12/13 and Ubuntu 22.04/24.04/26.04, and to 18 on EL 8. Both majors are available on the listed PG 19 platforms. Debian 11 has no PGTDE package in this catalog. Pass `-v` in scripts to fix the target.
 
 PGDG installs `pg_config` at `/usr/pgsql-18/bin/pg_config` on EL and
 `/usr/lib/postgresql/18/bin/pg_config` on Debian and Ubuntu.
@@ -246,6 +248,10 @@ pig ext rm plpython3u -v 18      # language packages can be removed by name
 pig ext rm pg18-contrib --plan   # remove the whole contrib bundle (EL only)
 ```
 
+The `pgtde` group installs or imports `pgtde-N` and `pgtde-N-contrib`. The extension name `pg_tde` selects only the kernel package. To remove the group, preview `pig ext rm pgtde -v 19 --plan` (or use `-v 18`). A removal request containing `pg_tde` is blocked.
+
+OpenHalo accepts the physical name `openhalodb-19` for installation and import. Removing its kernel requires `openhalo`, `openhalodb`, `openhalo19` or `openhalo-19`. Including `openhalodb-19` or `aux_mysql` blocks the whole removal, even with `--yes`.
+
 The plan records the selected PostgreSQL major as `-v N`, including when you selected the
 installation by its `pg_config` path. Requests containing OpenHalo record `-v 19` whenever PG 19
 produces the exact same ordered package list, missing/unavailable items, and removal-safety
@@ -382,6 +388,8 @@ pig ext reload
 PIG reads `~/.pig/extension.csv` when it exists and its embedded catalog otherwise. Delete the file to
 go back to the catalog shipped with your PIG version. Reloading changes metadata only; installed
 packages are untouched.
+
+When upgrading from an older PIG release, the development CLI recognizes cached `pg_tde` entries that point to Percona system packages or the old PG 18 source bundle. It uses the bundled PGTDE metadata when loading those entries.
 
 ## Design records {#design-records}
 

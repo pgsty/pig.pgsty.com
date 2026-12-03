@@ -74,7 +74,7 @@ pgBackRest、patronictl 等标准工具，并且熟悉 Pigsty 的约定：数据
 ## Linux 兼容性 {#linux-compatibility}
 
 开发分支面向 PostgreSQL 15 至 19。[PIG v1.11.0](/zh/release/pig-1.11.0/) 面向 14 至 18，19 当时处于 Beta 测试。
-下表列出开发分支覆盖的发行版，x86_64 与 aarch64 两种架构都有。软件包操作通常选用当前活动的 PostgreSQL 安装，找不到时回退到 18。
+下表列出开发分支覆盖的发行版，x86_64 与 aarch64 两种架构都有。软件包操作通常选用当前活动的 PostgreSQL 安装，找不到时回退到 18。特定内核的默认值见[版本选择](/zh/ext/#select-a-postgresql-installation)。
 
 | OS 代码 | 发行版 | 版本 |
 |:---|:---|:---|

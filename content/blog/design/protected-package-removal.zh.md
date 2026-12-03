@@ -2,7 +2,7 @@
 title: "受保护软件包只能通过显式内核别名卸载"
 linkTitle: "受保护软件包卸载"
 date: 2026-11-11
-lastmod: 2026-11-29
+lastmod: 2026-12-03
 description: "根据最终软件包和原始输入决定卸载边界，同时保留独立语言包的卸载能力。"
 tags: [ext, catalog, cli]
 weight: 96
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-11<br>
-> **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。卸载计划锁定大版本的行为已在 [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5)、[`b324b5b`](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) 和 [`8b4562a`](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356) 实现。<br>
+> **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。锁定卸载大版本和校验 APT 参数的测试见本地修订 `f19f8a127e12`、`b324b5b47c2a`、`8b4562aacdb8`、`78fd1bf87c32`。<br>
 > **当前参考：** [`pig ext rm`](/zh/ext/#ext-rm)<br>
 > **范围：** `ext rm` 的软件包选择；不包含包管理器依赖事务模拟。
 
@@ -44,6 +44,8 @@ PL/Tcl 与 PL/TclU 共用语言包，PL/Perl 与 PL/PerlU 也一样。因此不�
 - **新增通用强制标志。** 专门的内核别名能表达具体卸载范围，`--yes` 继续只负责确认。
 
 ## 契约 {#contract}
+
+PGTDE 的显式内核组 `pgtde` 只授权卸载所选大版本的内核和 contrib。扩展名 `pg_tde` 会拦下整批卸载。OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入，卸载只接受 `openhalo`、`openhalodb`、`openhalo19` 和 `openhalo-19` 四个内核别名。无论参数顺序或是否给出 `--yes`，`aux_mysql` 和物理包名都会触发保护。
 
 在代码里维护一份小型受保护包模板与授权别名的对应表。别名带目标大版本时，按别名中的版本展开。
 精确匹配完整包名，覆盖支持的内核分支；不根据宽泛前缀或可更新的目录标记授予权限。
@@ -111,6 +113,8 @@ PL/Tcl 与 PL/TclU 共用语言包，PL/Perl 与 PL/PerlU 也一样。因此不�
 允许的 alias 只产生列明的软件包。Cobra 测试使用隔离的假命令验证文本、JSON 和退出状态，
 不在宿主机实际卸载软件包。
 
+本地修订 `800a50f168d7` 和 `efbac0531a5d` 的 Debian、EL 用例验证了 OpenHalo 物理包名、随内核提供的扩展、混合请求，以及 PGTDE 18/19 允许卸载时的准确包名。
+
 ## 当前状态 {#status}
 
-保护规则于 2026-11-11 获批，最初的实现随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。后续的计划命令测试覆盖按路径选择安装、OpenHalo 与显式大版本别名或未知名称组合、Debian 保护提示对齐、`=VERSION` 拒绝、APT 卸载修饰符（`+`/`-`）拦截、零包计划中的缺失与无包风险区分、以及真正跨大版本的混合请求。[大版本锁定计划](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [OpenHalo 重放等价判定](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) · [提示对齐与卸载参数校验](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356) · [APT 修饰符与零包计划边界](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [当前参考](/zh/ext/#ext-rm)
+保护规则于 2026-11-11 获批，最初的实现随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。后续的计划命令测试覆盖按路径选择安装、OpenHalo 与显式大版本别名或未知名称组合、Debian 保护提示对齐、`=VERSION` 拒绝、APT 卸载修饰符（`+`/`-`）拦截、零包计划中的缺失与无包风险区分、以及真正跨大版本的混合请求。[当前参考](/zh/ext/#ext-rm)

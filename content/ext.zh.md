@@ -75,7 +75,9 @@ SELECT version, installed FROM pg_available_extension_versions WHERE name = 'vec
 | `-p, --path /usr/pgsql-18/bin/pg_config` | 这个 `pg_config` 所属的那套安装 |
 {.full-width}
 
-两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。软件包操作优先使用当前的 `pg_config`，通常回退到 18。脚本可用 `-v` 固定目标。
+两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。软件包操作优先使用当前的 `pg_config`，通常回退到 18。
+
+开发分支中，请求包含 `pgtde` 或 `pg_tde` 时，同一批未固定版本的包共用一个大版本。显式 `-v` 或 `-p` 优先，其次是活动安装。两者都没有时，EL 9/10、Debian 12/13 和 Ubuntu 22.04/24.04/26.04 默认用 19，也可以选 18。EL 8 只提供 18。当前目录没有 Debian 11 的 PGTDE 包。脚本可用 `-v` 固定目标。
 
 PGDG 的 `pg_config` 在 EL 上位于 `/usr/pgsql-18/bin/pg_config`，在 Debian / Ubuntu 上位于
 `/usr/lib/postgresql/18/bin/pg_config`。
@@ -223,6 +225,10 @@ pig ext rm plpython3u -v 18      # 过程语言包可以直接按名称卸载
 pig ext rm pg18-contrib --plan   # 卸载整个 contrib 包（仅 EL）
 ```
 
+`pgtde` 内核组安装或导入 `pgtde-N` 和 `pgtde-N-contrib` 两个包，扩展名 `pg_tde` 只选中内核包。卸载整组时，先用 `pig ext rm pgtde -v 19 --plan` 预览，18 版改用 `-v 18`。卸载请求里出现 `pg_tde` 就会被拒绝。
+
+OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入。卸载内核需要使用 `openhalo`、`openhalodb`、`openhalo19` 或 `openhalo-19`。请求中出现 `openhalodb-19` 或 `aux_mysql` 会拦下整批卸载，`--yes` 也一样。
+
 卸载计划用 `-v N` 锁定选中的 PostgreSQL 大版本，即使最初是按 `pg_config` 路径选择的。
 包含 OpenHalo 的请求只要在 PG 19 下得到完全相同的有序软件包列表、缺失/无包项以及安全判定，计划就使用 `-v 19`；
 若隐式请求混入解析结果或安全提示依赖其他大版本的软件包，先按大版本分别预览。`ext rm` 不接受 `=VERSION` 版本限定。
@@ -342,6 +348,8 @@ pig ext reload
 
 `~/.pig/extension.csv` 存在时 PIG 使用它，否则使用内嵌目录。删除该文件即可回到当前 PIG 版本自带的目录。
 刷新只影响元数据，已安装的软件包不受影响。
+
+从旧版 PIG 升级到开发版时，若缓存中的 `pg_tde` 条目还指向原来的 Percona 系统包或旧版 PG 18 源码包，CLI 会在读取时采用内嵌的 PGTDE 元数据。
 
 ## 设计记录 {#design-records}
 

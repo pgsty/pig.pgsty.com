@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-11-29
+lastmod: 2026-12-03
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -98,26 +98,26 @@ v1.10.0 已提交修订的固定源码与回归测试证据包括：
 输出修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 中补充进程级参数错误测试，并通过旧式包装器执行隔离的 HTTP 下载，验证 stdout 恰好能解析为一个结果；
 诊断截断测试保留末尾失败信息，并在超过捕获上限后继续读完输入。
 
-命令行测试用 `pg_config` 替身记录调用次数。仅选择 `host` 或传入非法模块时，调用次数均为零。选择扩展时，快照复用本次完成的扫描，遇到部分安装信息会重试。
-[上下文采集](https://github.com/pgsty/pig/commit/bb1aaf8017fef223664a7cc29d51c4e1015fe031)
+本地修订 `bb1aaf8017fe` 的命令行测试用 `pg_config` 替身记录调用次数。仅选择 `host` 或传入非法模块时，调用次数均为零。选择扩展时，快照复用本次完成的扫描，遇到部分安装信息会重试。
 
-结果和计划把写入失败返回给调用方。渲染计划时，程序在输出副本上填入默认 API 版本，同一份计划可以重复读取。
-[渲染和写入测试](https://github.com/pgsty/pig/commit/2629796369e6a84b71307c4d9cedee3917325af0)
+结果和计划把写入失败返回给调用方。渲染计划时，程序在输出副本上填入默认 API 版本，同一份计划可以重复读取。相关测试见本地修订 `2629796369e6`。
 
 `ext info` 完整表格的属性、软件包信息和操作命令均来自当前目录中的同一条记录。
 实时结果会固定到当前目录选中的那一行，并在同版本目录重载后按原查找索引重新绑定，而已采集的 JSON/YAML 载荷保留采集时的快照。
 JSON/YAML 解码会清空私有行指针，在名称和软件包两个索引中按精确的名称、软件包与版本匹配；自定义目录出现重复三元组时按已采集字段（元数据、属性、包信息与操作命令）消歧，平局时回退到简版显示而不猜测。
-[单行渲染](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [重复条目绑定](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12) · [解码重置与重载重绑](https://github.com/pgsty/pig/commit/571a788932d494cfa0d7702f1d9902a4b24ca8d4)
+单行渲染、重复条目绑定、解码与重载的测试分别见本地修订 `a6c0e7096b6c`、`f6aea6972c0e`、`571a788932d4`。
 
-`pig install` 在解析别名前检查请求中的包名，展开后再检查传给包管理器的参数。空白包名、以 `-` 开头的包名和带 APT 卸载后缀的包名，在执行与 `--plan` 时均返回退出码 2。Debian 版本前缀可以以 `-` 结尾，`bash=5.2.15-` 会作为单个参数 `bash=5.2.15-*` 传给 APT。[版本前缀与卸载标记测试](https://github.com/pgsty/pig/commit/8b101a3e9e6f0db7ae532dfac0df75242d824d65)
+`pig install` 在解析别名前检查请求中的包名，展开后再检查传给包管理器的参数。空白包名、以 `-` 开头的包名和带 APT 卸载后缀的包名，在执行与 `--plan` 时均返回退出码 2。Debian 版本前缀可以以 `-` 结尾，`bash=5.2.15-` 会作为单个参数 `bash=5.2.15-*` 传给 APT。本地修订 `8b101a3e9e6f` 覆盖版本前缀与卸载标记。
 
 `ext add`、`ext rm`、`ext update` 与 `ext import` 在调用原生工具前校验最终解析出的软件包名（拒绝空白、仅含分隔符的空展开、前导 `-`、APT 安装/升级的尾部 `-` 以及 APT 卸载的尾部 `+`/`-`）；
 支持 `--plan` 的命令（`pig install`、`ext add`、`ext rm`）遇到非法输入或非法展开包名均返回退出码 2，而 `ext add --plan` 中未命中目录的普通名称仍按未找到报告。
 使用 `pig install -n` 时原始包名保留完整参数边界，不按空白或逗号拆分、也不替换 `$v`（仍会裁剪首尾空白并解析 `=VERSION`）；普通模式未命中目录时维持原有回退行为。
 `--plan` 预览采用只读配置初始化，不会创建或修改 `~/.pig/config.yml`。
-[安装参数边界](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT 与 ext 参数校验](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT 卸载修饰符与空展开拦截](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [导入空展开拦截](https://github.com/pgsty/pig/commit/2daa86f3bd7ed6bc0ca77bfa398cf472d91a90c0) · [只读 `--plan` 初始化](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
+参数校验测试见本地修订 `47136c8a1be6`、`195be079d3fc`、`78fd1bf87c32`、`2daa86f3bd7e`。只读初始化的测试见 `31cd6279da3e`。
 
-`ext import` 先解析并校验整批请求，再检查下载工具、创建目标目录。即使目录不可用或缺少工具，非法展开也会返回退出码 2。整批都没有可用包时退出码为 6。部分名称不可用时，结果保留已完成的下载，列出失败名称，并返回退出码 1。[导入顺序与部分成功测试](https://github.com/pgsty/pig/commit/a770c21329d90975a17e66c43935909785f67615)
+`ext import` 先解析并校验整批请求，再检查下载工具、创建目标目录。即使目录不可用或缺少工具，非法展开也会返回退出码 2。整批都没有可用包时退出码为 6。部分名称不可用时，结果保留已完成的下载，列出失败名称，并返回退出码 1。本地修订 `a770c21329d9` 覆盖导入顺序与部分成功的结果。
+
+2026-12-03 在本地源码 `b8a63f36f42d` 验证了混合安装。遇到无包的已识别目标，`pig install` 的计划与执行都返回状态码 `100502`、退出码 6。测试记录了 EL 8 与 Debian 11 上零次包管理器调用，包括与普通包混用的请求。[安装参考](/zh/cmd/#pig-install)
 
 ## 当前状态 {#status}
 

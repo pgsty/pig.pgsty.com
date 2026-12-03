@@ -2,7 +2,7 @@
 title: "From Human-Friendly to Agent-Native: PIG's CLI Contract"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-11-29
+lastmod: 2026-12-03
 description: "How PIG separates terminal text, structured results, execution plans, and environment context."
 tags: [cli]
 weight: 10
@@ -113,9 +113,9 @@ The output refinement in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f
 performs an isolated HTTP download and decodes stdout as exactly one result. Diagnostic truncation
 tests retain the final failure and drain all input, including after the capture limit.
 
-Command tests record calls to `pg_config`. A host-only request and an invalid module each make zero calls. The extensions module reuses a completed scan and retries discovery when the active installation carries partial metadata. [Context collection](https://github.com/pgsty/pig/commit/bb1aaf8017fef223664a7cc29d51c4e1015fe031)
+The command tests in local revision `bb1aaf8017fe` record calls to `pg_config`. A host-only request and an invalid module each make zero calls. The extensions module reuses a completed scan and retries discovery when the active installation carries partial metadata.
 
-Result and plan printers return destination write errors. Rendering a plan fills the default API version on the output copy, so callers can render the same plan repeatedly. [Rendering and write-error tests](https://github.com/pgsty/pig/commit/2629796369e6a84b71307c4d9cedee3917325af0)
+Local revision `2629796369e6` tests how result and plan printers return destination write errors. Rendering a plan fills the default API version on the output copy, so callers can render the same plan repeatedly.
 
 The full `ext info` table uses one current catalog row for its flags, package metadata and
 operation commands. Live results stay pinned to the row selected from the current catalog and
@@ -124,12 +124,12 @@ JSON/YAML payloads retain their snapshot. Decoding JSON or YAML resets private r
 exact name, package, and version across both indexes, disambiguating duplicate custom rows by
 collected fields (metadata, properties, packages, and operations) and falling back to compact display
 on an ambiguous tie rather than guessing.
-[Single-row rendering](https://github.com/pgsty/pig/commit/a6c0e7096b6c4915b1e1010f2bd3f773a8d8e059) · [Duplicate-row pinning](https://github.com/pgsty/pig/commit/f6aea6972c0e1182ee013cc27ee6d125873b1f12) · [Decode reset & reload rebind](https://github.com/pgsty/pig/commit/571a788932d494cfa0d7702f1d9902a4b24ca8d4)
+The rendering, duplicate-row and reload tests are in local revisions `a6c0e7096b6c`, `f6aea6972c0e`, and `571a788932d4`.
 
 `pig install` validates the requested name before alias resolution and the native operands after
 expansion. Blank names, a leading `-`, or an APT removal suffix on a package name exit 2 in both
 execution and `--plan`. A Debian revision prefix may end in `-`. APT receives `bash=5.2.15-*`
-for `bash=5.2.15-`, as one operand. [Version-prefix and removal-modifier tests](https://github.com/pgsty/pig/commit/8b101a3e9e6f0db7ae532dfac0df75242d824d65)
+for `bash=5.2.15-`, as one operand. Local revision `8b101a3e9e6f` covers both cases.
 
 `ext add`, `ext rm`,
 `ext update`, and `ext import` validate final resolved package names before invoking native tools
@@ -141,12 +141,14 @@ operands keep their original boundaries without whitespace or comma splitting or
 (while still trimming surrounding whitespace and parsing `=VERSION`), and normal unmapped fallbacks
 keep baseline splitting. `--plan` previews initialize configuration read-only without creating or
 changing `~/.pig/config.yml`.
-[Install operand boundaries](https://github.com/pgsty/pig/commit/47136c8a1be667fc2e8f14c76aaf4d4a7cf5f6f8) · [APT & ext argv guards](https://github.com/pgsty/pig/commit/195be079d3fc31d547ab23d3e6a5357852c8e847) · [APT removal & empty-expansion guards](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [Import empty-expansion guard](https://github.com/pgsty/pig/commit/2daa86f3bd7ed6bc0ca77bfa398cf472d91a90c0) · [Read-only `--plan` init](https://github.com/pgsty/pig/commit/31cd6279da3ea546531ef2a6f48caab906834e79)
+Local operand tests are in `47136c8a1be6`, `195be079d3fc`, `78fd1bf87c32`, and `2daa86f3bd7e`. Revision `31cd6279da3e` covers read-only initialization.
 
 `ext import` resolves and validates the full request before checking download tools or creating
 the destination. An invalid expansion exits 2, including when the output path is unusable or tools
 are missing. An entirely unavailable selection exits 6. For a mixed selection the result retains
-completed downloads, lists the unavailable names, and exits 1. [Import ordering and partial-result tests](https://github.com/pgsty/pig/commit/a770c21329d90975a17e66c43935909785f67615)
+completed downloads, lists the unavailable names, and exits 1. Local revision `a770c21329d9` covers import ordering and partial results.
+
+On 2026-12-03, local revision `b8a63f36f42d` verified all-or-nothing preflight for translated installs. Plans and execution return code `100502` and exit 6 for an identified target with no applicable package. Recorder tests on EL 8 and Debian 11 observed zero native calls, including when ordinary packages were in the same request. [Install reference](/cmd/#pig-install)
 
 ## Current status {#status}
 

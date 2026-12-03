@@ -82,7 +82,7 @@ check its [output, preview, and confirmation options](/cmd/#automation).
 
 The development branch targets PostgreSQL **15 to 19**. [PIG v1.11.0](/release/pig-1.11.0/)
 targeted **14 to 18**, with 19 in beta. The table covers the development branch on **x86_64** and
-**aarch64**. Package operations normally use the active PostgreSQL installation and fall back to 18.
+**aarch64**. Package operations normally use the active PostgreSQL installation and fall back to 18. See [version selection](/ext/#select-a-postgresql-installation) for kernel-specific defaults.
 
 | OS code | Distribution | Version |
 |:---|:---|:---|

@@ -2,7 +2,7 @@
 title: "Require Explicit Kernel Aliases for Protected Package Removal"
 linkTitle: "Protected Package Removal"
 date: 2026-11-11
-lastmod: 2026-11-29
+lastmod: 2026-12-03
 description: "A removal boundary based on the resolved package and the user's original operand, while retaining independent language-package removal."
 tags: [ext, catalog, cli]
 weight: 96
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-11<br>
-> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned plan commands are implemented in [`f19f8a1`](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5), [`b324b5b`](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1), and [`8b4562a`](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356).<br>
+> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The major-pinned plan and APT operand tests are in local revisions `f19f8a127e12`, `b324b5b47c2a`, `8b4562aacdb8`, and `78fd1bf87c32`.<br>
 > **Current reference:** [`pig ext rm`](/ext/#ext-rm)<br>
 > **Scope:** Package selection for `ext rm`; package-manager dependency simulation remains outside this scope.
 
@@ -52,6 +52,8 @@ removal and ordinary multi-extension packages such as PostGIS.
   the caller intends to remove; `--yes` should remain confirmation only.
 
 ## Contract {#contract}
+
+The explicit `pgtde` group authorizes removal of the kernel and contrib for the selected major. Including the extension name `pg_tde` blocks the entire removal. OpenHalo accepts the physical package name `openhalodb-19` for installation and import. Only `openhalo`, `openhalodb`, `openhalo19` and `openhalo-19` authorize kernel removal. Both `aux_mysql` and the physical package name trigger protection in either operand order, including with `--yes`.
 
 Maintain a small code-owned registry of protected package templates and the explicit aliases
 authorized for them. Expand templates using the target version encoded in the alias when present.
@@ -134,6 +136,8 @@ assert failed preconditions, no removal action, and the same rejection reason. A
 produce only the listed packages. Cobra tests verify text/JSON behavior and exit
 status using isolated fake executables rather than uninstalling host packages.
 
+Local revisions `800a50f168d7` and `efbac0531a5d` cover the OpenHalo physical name, bundled extensions, mixed requests, and the exact approved PGTDE 18/19 removal arguments on Debian and EL.
+
 ## Current status {#status}
 
-The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo combined with explicit major aliases or unknown names, Debian protected-hint alignment, `=VERSION` rejection, APT removal modifier rejection (`+`/`-`), distinct missing vs unavailable risks including zero-package plans, and genuinely mixed-major requests. [Major-pinned plans](https://github.com/pgsty/pig/commit/f19f8a127e12725c4120b7579c242a56499808b5) · [OpenHalo replay equivalence](https://github.com/pgsty/pig/commit/b324b5b47c2ae658c261256facbd4574d8ecb7d1) · [Hint alignment & rm guards](https://github.com/pgsty/pig/commit/8b4562aacdb8d7da9de4c9cef70b0c61acc57356) · [APT modifier & empty-plan guards](https://github.com/pgsty/pig/commit/78fd1bf87c323cc259cff16edcb9e78981613771) · [Current reference](/ext/#ext-rm)
+The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo combined with explicit major aliases or unknown names, Debian protected-hint alignment, `=VERSION` rejection, APT removal modifier rejection (`+`/`-`), distinct missing vs unavailable risks including zero-package plans, and genuinely mixed-major requests. [Current reference](/ext/#ext-rm)
