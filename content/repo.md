@@ -141,6 +141,9 @@ On EL, Debian and Ubuntu, the built-in `local` module expects an HTTP server on 
 The default address refers to the machine running PIG. For an offline bundle on disk, use
 [`repo boot`](#repo-boot). Both commands write the same `local.repo` or `local.list` file.
 
+In a custom DNF catalog entry, use `$admin_ip` to read the host's `/etc/dnf/vars/admin_ip`.
+PIG expands the braced form `${admin_ip}` when it writes the repository file.
+
 ### repo set {#repo-set}
 
 Back up all existing definitions, write the selected modules, and refresh metadata. Equivalent to

@@ -128,6 +128,8 @@ EL、Debian 和 Ubuntu 的内置 `local` 模块都通过 HTTP 访问 80 端口�
 默认地址指运行 PIG 的这台机器。要使用磁盘上的离线包，请用 [`repo boot`](#repo-boot)。
 两个命令写入同一个 `local.repo` 或 `local.list` 文件。
 
+自定义 DNF 仓库若要从本机的 `/etc/dnf/vars/admin_ip` 取值，URL 中写 `$admin_ip`。带花括号的 `${admin_ip}` 由 PIG 在写文件时展开。
+
 ### repo set {#repo-set}
 
 备份全部现有定义，写入所选模块，然后刷新元数据，等同 `repo add -ru`。别名：`overwrite`。

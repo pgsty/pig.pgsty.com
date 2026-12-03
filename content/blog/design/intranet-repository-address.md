@@ -35,7 +35,7 @@ PIG matches catalog signing policy against the original definition and selects t
 
 ## Impact {#impact}
 
-An EL client using the new built-in catalog needs the repository served over HTTP to use `repo add local`. An existing catalog that explicitly names `file:///www/pigsty` keeps its filesystem source and its historical trust setting. To adopt the HTTP endpoint, replace that entry with the template or refresh a stock catalog after upgrading the CLI. Older PIG binaries lack the token expansion.
+On EL, `repo add local` writes the HTTP source from the built-in catalog. Without `-u`, this can run before the HTTP server starts. An existing catalog that explicitly names `file:///www/pigsty` keeps its filesystem source and its historical trust setting. To adopt the HTTP endpoint, replace that entry with the template or refresh a stock catalog after upgrading the CLI. Older PIG binaries lack the token expansion.
 
 ## Verification {#verification}
 
