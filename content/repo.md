@@ -155,6 +155,9 @@ pig repo set all docker -m       # add Docker, using China mirrors
 `repo set` accepts `--admin-ip`, `--region` and `-m` like `repo add`. On Debian and Ubuntu, the backup includes
 `/etc/apt/sources.list`.
 
+With the built-in catalog, `repo set local` checks the selected source even when its metadata is cached.
+If the source is unreachable, PIG restores the previous repository definitions. On EL 7, Yum rebuilds the metadata cache for `pigsty-local` during this check.
+
 ### repo rm {#repo-rm}
 
 Remove repository definitions.
