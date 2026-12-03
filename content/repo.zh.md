@@ -72,6 +72,9 @@ pig repo set                     # 备份全部定义，写入 node + infra + pg
 APT 按 URI 和 suite 合并软件源。同一个 Release 的信任选项必须一致。重新添加的模块采用新策略。
 保留的源若与它冲突，PIG 会在写入公钥和仓库定义前报错。迁移方法见[签名密钥](#repo-key)。
 
+遇到仅 root 可读的 APT `.list` 或 `.sources` 文件时，用 `sudo -H pig repo add pgsql` 追加仓库，让 PIG 能检查这些源是否冲突。
+使用 `sudo -H` 时，PIG 从 root 的 `~/.pig/repo.yml` 读取自定义目录。
+
 ## 查看仓库 {#inspect-repositories}
 
 ### repo list {#repo-list}
@@ -219,6 +222,14 @@ EL 上的多把公钥可用空格或逗号分隔。DNF 或 Yum 在校验元数�
 旧目录中没有声明公钥的条目，如果仓库名和默认上游 URL 与内置定义匹配，会继承对应的签名策略，显式关闭校验的条目除外。
 如需免签，省略 `key` 并配置原生信任选项。
 内网镜像若自行重新签名，应配置自己的公钥。
+
+自定义仓库开启 `repo_gpgcheck=1` 并显式指定 `meta.gpgkey` 时，DNF 首次导入元数据公钥会要求确认。
+DNF 4 从 `[main]` 读取 `assumeyes`。无人值守部署时，先核对公钥指纹，再按仓库 ID 确认导入。下面的模块名和仓库 ID 都是 `corp`。
+
+```bash
+pig repo add corp
+sudo dnf -y --disablerepo='*' --enablerepo=corp makecache
+```
 
 **更新公钥。** 上游公钥随 PIG 二进制发布。升级 PIG 后重新添加相应模块，即可安装续期后的公钥。`repo reload` 更新仓库定义。
 发行版的归档公钥由系统密钥环包更新。指纹复核与 RPM 密钥轮换见[设计记录](/zh/design/repository-signing-keys/)。

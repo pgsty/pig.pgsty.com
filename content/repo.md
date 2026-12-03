@@ -84,6 +84,9 @@ APT combines sources by URI and suite. All definitions for the same release must
 release-level trust options. A module being rewritten adopts the requested policy. A conflicting
 retained source stops the operation before PIG writes keys or definitions. See [signing keys](#repo-key).
 
+If an APT `.list` or `.sources` file is readable only by root, run `sudo -H pig repo add pgsql`
+so PIG can check it for overlaps. With `sudo -H`, PIG looks for a custom catalog in root’s `~/.pig/repo.yml`.
+
 ## Inspect repositories {#inspect-repositories}
 
 ### repo list {#repo-list}
@@ -252,6 +255,15 @@ DNF or Yum imports keys when verifying metadata or packages, into the keyring fo
 A keyless row in an older catalog inherits the bundled policy when its name and canonical upstream
 URL match, unless it explicitly disables verification. To opt out, omit `key` and set the native
 trust options. A private mirror that re-signs packages or metadata needs its own signing policy.
+
+For a custom repository with `repo_gpgcheck=1` and an explicit `meta.gpgkey`, DNF prompts on the
+first metadata key import. DNF 4 reads `assumeyes` from `[main]`. For unattended setup, verify the
+key fingerprint and limit approval to the repository ID. Here both the module and the repository ID are `corp`.
+
+```bash
+pig repo add corp
+sudo dnf -y --disablerepo='*' --enablerepo=corp makecache
+```
 
 **Updating keys.** Publishers’ public certificates ship in the PIG binary. Upgrade PIG and
 re-add the affected modules to install renewed bytes. `repo reload` updates repository
