@@ -89,8 +89,7 @@ pig sty init -f              # replace an existing directory
 | `--accept-eula` | Accept the Pigsty Pro EULA without a prompt (Pro releases only) |
 {.full-width}
 
-An existing directory is left alone unless you pass `-f`. With `-f` its contents are replaced,
-including a `pigsty.yml` you edited there, so copy the configuration out first.
+With `-f`, PIG stages a copy of the installation, overlays the release and then replaces the target directory. It preserves an existing `pigsty.yml`, local PKI and user-added files. A root-only archive fails before replacement. New directories receive their archive permissions after extraction.
 
 ## sty boot {#sty-boot}
 
@@ -250,6 +249,10 @@ Kernel fork templates reject unsupported majors before preflight. For example, `
 exits with code 2 and leaves the destination untouched. OpenHalo (`halo`) defaults to PG 19.
 Babelfish (`mssql`) defaults to PG 18 and also accepts `-v 17`. Version-named templates such
 as `pg19` keep their pinned major.
+
+A PGTDE template that defaults to 19 also accepts 18. The older PG 18 template shipped with Pigsty v4.6.0 selects 18. For a fork pinned in Inventory, a child group or host inherits `pg_mode` and can supply its own `pg_version`. The `fat` template accepts 15–18 and keeps all four majors in its offline package lists.
+
+Mongo uses 16–18 with the v4.6.0 package set. To select 19 with the current template, the deployment hosts need PG 19 DocumentDB packages (EL 9/10, Debian 12/13, or Ubuntu 22.04/24.04/26.04). On EL 8 use 18 or earlier. The controller may generate an Inventory for hosts running another OS.
 
 Generated passwords are written only to `pigsty.yml`; the command output names the identifiers it
 changed, not their values.

@@ -2,7 +2,7 @@
 title: "Compile, Validate, Then Commit: The Native sty conf Pipeline"
 linkTitle: "Native sty conf"
 date: 2026-02-18
-lastmod: 2026-11-28
+lastmod: 2026-12-03
 description: "Why pig sty conf treats Inventory generation as a bounded compiler pipeline with path safety, structural mutations, secret discipline, and atomic output."
 tags: [sty, inventory]
 weight: 15
@@ -63,6 +63,8 @@ Both rules follow the resolved template path.
 
 ## Contract {#contract}
 
+Kernel templates inherit `pg_mode` from `all` through groups and hosts. A local major declaration for the matching kernel takes precedence over the global default. The original PG 18 PGTDE template keeps its pin, while the PG 19 template also accepts 18. The `fat` template switches instance packages and retains the full set of cached majors. [Configuration reference](/sty/#structural-mutations)
+
 - templates resolve below the Pigsty configuration tree through safe relative names;
 - bare names select the first regular file under `conf/`, `conf/ha/`, `conf/fork/`, `conf/app/`,
   `conf/demo/`, then `conf/build/`; explicit relative paths bypass probing;
@@ -90,7 +92,7 @@ Use `sty conf` to generate a new Inventory from a known template. Use the lossle
 `pig inventory` workflow to edit an existing Inventory.
 
 Kernel templates reject unsupported PostgreSQL majors before preflight. Citus templates warn and
-keep their original PostgreSQL settings when PG 19 or 20 is requested. [PostgreSQL 19 lifecycle](/design/postgresql-19-lifecycle/#contract) · [Implementation and tests](https://github.com/pgsty/pig/commit/7e83badf515b50c1036a4f523c3bfa72b6ebe4dc)
+keep their original PostgreSQL settings when PG 19 or 20 is requested. Local revision `7e83badf515b` covers these template checks. [PostgreSQL 19 lifecycle](/design/postgresql-19-lifecycle/#contract)
 
 Root precedence preserves existing installations. With the standard grouped layout, `full` and
 `ha/full` select the same template, as do `oss` and `build/oss`. Short-name collisions use the
@@ -121,6 +123,8 @@ For each template, its bare, qualified, and `./conf/ha/full.yml`-style spellings
 and canonical results: 162 invocations in total, with bare names also exercised through `-c`.
 Missing and invalid modes, source/output aliasing, root precedence, and explicit-path selection
 were checked separately. The 2026-11-11 bidirectional `default` region override is implemented in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) with regression tests covering templates that start with `china` or omit `region`. These checks cover configuration generation, not deployment.
+
+On 2026-12-03, local revision `a16f0300f418` generated inventories using templates from Pigsty v4.6.0 and `181f4facf385`. The older PGTDE template accepted 18 and rejected 19. The newer one accepted both. Both `fat -v 17` inventories retained four cached majors. The current Mongo template generated a PG 19 inventory with a deployment-host DocumentDB package warning.
 
 ## Current status {#status}
 

@@ -88,7 +88,7 @@ pig sty init -f              # 覆盖已有目录
 | `--accept-eula` | 不经交互直接接受 Pigsty Pro EULA（仅 Pro 版本） |
 {.full-width}
 
-目录已存在时默认不动它。加 `-f` 会替换目录内容，包括你在里面改过的 `pigsty.yml`，覆盖前先把配置拷出来。
+加 `-f` 时，PIG 先复制已有安装，再在副本上解压，完成后才替换目标目录。已有的 `pigsty.yml`、本地 PKI 和用户新增文件会保留。只有顶层目录的归档会在替换前报错。新增目录在解包完成后恢复归档中的权限。
 
 ## sty boot {#sty-boot}
 
@@ -224,6 +224,10 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 混合版本模板按每份清单声明处的 PG 版本处理。如果指定的版本会让 Citus 集群使用 PG 19 或 20，conf 会给出警告并保留模板原有的 PostgreSQL 配置。例如，`citus -v 20` 和 `citus` 生成相同的 PG 18 配置。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
 
 内核分支模板遇到不支持的版本会在预检前报错。例如，`oriole -v 19` 以退出码 2 结束，保留已有输出文件。OpenHalo（`halo`）默认使用 PG 19。Babelfish（`mssql`）默认使用 PG 18，也支持显式指定 `-v 17`。按版本命名的模板（如 `pg19`）使用其固定的大版本。
+
+默认大版本为 19 的 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。`fat` 模板支持 15–18，切换实例版本会保留离线包清单中的四个大版本。
+
+Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署节点须有对应的 DocumentDB 包（EL 9/10、Debian 12/13 或 Ubuntu 22.04/24.04/26.04）。EL 8 选 18 或更早版本。控制节点可以给不同操作系统的目标节点生成配置。
 
 生成的密码只写入 `pigsty.yml`，命令输出里只列出改了哪些密码项，不显示密码本身。
 

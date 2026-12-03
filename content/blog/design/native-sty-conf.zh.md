@@ -2,7 +2,7 @@
 title: "先编译和校验，再提交：原生 sty conf 流水线"
 linkTitle: "原生 sty conf"
 date: 2026-02-18
-lastmod: 2026-11-28
+lastmod: 2026-12-03
 description: "pig sty conf 如何校验模板、修改配置、保护凭据，并原子写入 Inventory。"
 tags: [sty, inventory]
 weight: 15
@@ -50,6 +50,8 @@ Pigsty 将模板分组放入子目录，同时接受 `full` 这样的简写。�
 
 ## 契约 {#contract}
 
+内核模板从 `all` 开始继承 `pg_mode`，组和主机可声明该内核的大版本。PGTDE 的旧 18 模板和可选择 18/19 的新模板按实际模板区分。`fat` 只切换实例包的大版本，保留离线缓存中的完整版本集合。[配置参考](/zh/sty/#structural-mutations)
+
 - 模板通过安全相对名称解析到 Pigsty 配置树下；
 - 裸名称依次选择 `conf/`、`conf/ha/`、`conf/fork/`、`conf/app/`、`conf/demo/`、`conf/build/`
   下首个匹配的普通文件；显式相对路径不参与探测；
@@ -73,7 +75,7 @@ Pigsty 将模板分组放入子目录，同时接受 `full` 这样的简写。�
 使用 `sty conf` 从已知模板生成新 Inventory。编辑已有 Inventory 时，使用无损的
 `pig inventory` 工作流。
 
-内核模板拒绝不支持的 PostgreSQL 大版本，报错发生在预检前。Citus 专用模板遇到 PG 19 或 20 请求时，给出警告并沿用模板原有的 PostgreSQL 配置。[PostgreSQL 19 生命周期](/zh/design/postgresql-19-lifecycle/#contract) · [实现与测试](https://github.com/pgsty/pig/commit/7e83badf515b50c1036a4f523c3bfa72b6ebe4dc)
+内核模板拒绝不支持的 PostgreSQL 大版本，报错发生在预检前。Citus 专用模板遇到 PG 19 或 20 请求时，给出警告并沿用模板原有的 PostgreSQL 配置。相关测试见本地修订 `7e83badf515b`。[PostgreSQL 19 生命周期](/zh/design/postgresql-19-lifecycle/#contract)
 
 根目录优先保护现有安装。在标准分组布局下，`full` 与 `ha/full` 选择同一模板，`oss` 与
 `build/oss` 也一样。裸名称发生碰撞时使用文档规定的顺序；模板树存在重名时，显式路径是稳定的选择。
@@ -99,6 +101,8 @@ PIG 实现记录于提交
 以裸名称、带目录的名称和 `./conf/ha/full.yml` 这样的文件名执行 `pig sty conf MODE -H FIXTURE -r default -s -n -o json -O OUTPUT`。
 共执行 162 次调用，每份模板的三种写法都生成相同的 Inventory，并返回相同的规范名称；裸名称同时覆盖 `-c` 形式。
 另行验证了不存在与非法模式、源/输出别名、根目录优先级和显式路径选择。2026-11-11 的 `default` 区域双向覆盖修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，回归测试覆盖预设 `china` 与省略 `region` 的模板。这些检查验证配置生成，不代表部署验收。
+
+2026-12-03，用本地修订 `a16f0300f418` 实际生成了 v4.6.0 和 Pigsty `181f4facf385` 模板的配置。旧 PGTDE 模板接受 18、拒绝 19，新模板两个版本都接受。两版 `fat -v 17` 都保留了四个大版本的缓存。当前 Mongo 模板生成 PG 19 配置，并提示部署节点需要对应的 DocumentDB 包。
 
 ## 当前状态 {#status}
 
