@@ -183,7 +183,7 @@ pig build get citus -m           # 优先尝试 pigsty.cc 镜像
 
 开发分支的 `pig build pkg pgtde --pg 19` 按 PG 19 的校验清单取源码，准备内核依赖，再执行 `make pgtde-19`。18 版用 `--pg 18`。在提供 PG 19 包的平台上，省略版本时默认构建 19。EL 8 默认构建 18。扩展名 `pg_tde` 也会选中这套内核配方。
 
-两版一起构建用 `pig build pkg pgtde-18 pgtde-19`，只取 19 版源码用 `pig build get pgtde-19`。每个内核目标对应一个大版本。pgEdge 提供 15–18，OrioleDB 提供 16–18，Babelfish 提供 17–18。其他独立 Make 配方使用自身的目标名，省略 `--pg`。
+两版一起构建用 `pig build pkg pgtde-18 pgtde-19`，只取 19 版源码用 `pig build get pgtde-19`。每个内核目标对应一个大版本。pgEdge（15–18）和 OrioleDB（16–18）默认构建 18，Babelfish（17–18）默认构建 17。下载源码、安装构建依赖和执行 Make 都使用同一大版本。其他独立 Make 配方使用自身的目标名，省略 `--pg`。
 
 ### OpenHalo 内核 {#openhalo}
 

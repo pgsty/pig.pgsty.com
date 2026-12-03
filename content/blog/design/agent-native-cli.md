@@ -124,7 +124,7 @@ JSON/YAML payloads retain their snapshot. Decoding JSON or YAML resets private r
 exact name, package, and version across both indexes, disambiguating duplicate custom rows by
 collected fields (metadata, properties, packages, and operations) and falling back to compact display
 on an ambiguous tie rather than guessing.
-The rendering, duplicate-row and reload tests are in local revisions `a6c0e7096b6c`, `f6aea6972c0e`, and `571a788932d4`.
+The rendering, duplicate-row and reload tests are in local revisions `a6c0e7096b6c`, `f6aea6972c0e`, and `571a788932d4`. In local revision `8ff1421fa266`, editing a live result leaves catalog dependency lists intact. The edited result uses its own compact display even after a same-version reload.
 
 `pig install` validates the requested name before alias resolution and the native operands after
 expansion. Blank names, a leading `-`, or an APT removal suffix on a package name exit 2 in both
@@ -145,10 +145,10 @@ Local operand tests are in `47136c8a1be6`, `195be079d3fc`, `78fd1bf87c32`, and `
 
 `ext import` resolves and validates the full request before checking download tools or creating
 the destination. An invalid expansion exits 2, including when the output path is unusable or tools
-are missing. An entirely unavailable selection exits 6. For a mixed selection the result retains
-completed downloads, lists the unavailable names, and exits 1. Local revision `a770c21329d9` covers import ordering and partial results.
+are missing. An entirely unavailable selection exits 6. Once kernel preflight passes, a mixed selection retains
+completed downloads, lists the unavailable names, and exits 1. Local revisions `a770c21329d9` and `401946c128a9` cover partial downloads and kernel preflight. [Import reference](/ext/#ext-import)
 
-On 2026-12-03, local revision `b8a63f36f42d` verified all-or-nothing preflight for translated installs. Plans and execution return code `100502` and exit 6 for an identified target with no applicable package. Recorder tests on EL 8 and Debian 11 observed zero native calls, including when ordinary packages were in the same request. [Install reference](/cmd/#pig-install)
+On 2026-12-03, local revisions `b8a63f36f42d` and `401946c128a9` verified install preflight on EL 8 and Debian 11. When the resolver identified an unavailable kernel or package alias, plan and execution returned code `100502` and exit 6. The tests recorded zero package-manager calls even when the request also named an ordinary package. A request for PGTDE on PG 17 returned a usage error, including when whitespace surrounded the extension name. [Install reference](/cmd/#pig-install)
 
 ## Current status {#status}
 

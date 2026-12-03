@@ -104,6 +104,8 @@ PIG 实现记录于提交
 
 2026-12-03，用本地修订 `a16f0300f418` 实际生成了 v4.6.0 和 Pigsty `181f4facf385` 模板的配置。旧 PGTDE 模板接受 18、拒绝 19，新模板两个版本都接受。两版 `fat -v 17` 都保留了四个大版本的缓存。当前 Mongo 模板生成 PG 19 配置，并提示部署节点需要对应的 DocumentDB 包。
 
+用修订 `c566ce921107` 再次生成两版 `fat -v 17` 配置后，`ansible-inventory --list` 确认 `repo_packages` 的每个包名和顺序均与原模板一致。给新版模板副本添加一个实例包后，生成的配置将 `pg18-gis` 改为 `pg17-gis`，自定义包 `vendor-pg18-addon` 仍保留原名。
+
 ## 当前状态 {#status}
 
 使用 `pig sty conf` 从 Pigsty 模板生成新 Inventory，使用 [`pig inventory`](/zh/inventory/) 查看或编辑已有声明。

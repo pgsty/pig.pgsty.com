@@ -126,6 +126,8 @@ were checked separately. The 2026-11-11 bidirectional `default` region override 
 
 On 2026-12-03, local revision `a16f0300f418` generated inventories using templates from Pigsty v4.6.0 and `181f4facf385`. The older PGTDE template accepted 18 and rejected 19. The newer one accepted both. Both `fat -v 17` inventories retained four cached majors. The current Mongo template generated a PG 19 inventory with a deployment-host DocumentDB package warning.
 
+At `c566ce921107`, `ansible-inventory --list` confirmed that the generated `fat -v 17` inventories kept every `repo_packages` entry in its original order for both template revisions. In a copy of the newer template with an extra instance package, `pg18-gis` became `pg17-gis` and `vendor-pg18-addon` retained its name.
+
 ## Current status {#status}
 
 Use `pig sty conf` to generate a new Inventory from a Pigsty template and

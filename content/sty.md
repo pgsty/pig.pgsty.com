@@ -250,7 +250,7 @@ exits with code 2 and leaves the destination untouched. OpenHalo (`halo`) defaul
 Babelfish (`mssql`) defaults to PG 18 and also accepts `-v 17`. Version-named templates such
 as `pg19` keep their pinned major.
 
-A PGTDE template that defaults to 19 also accepts 18. The older PG 18 template shipped with Pigsty v4.6.0 selects 18. For a fork pinned in Inventory, a child group or host inherits `pg_mode` and can supply its own `pg_version`. The `fat` template accepts 15–18 and keeps all four majors in its offline package lists.
+A PGTDE template that defaults to 19 also accepts 18. The older PG 18 template shipped with Pigsty v4.6.0 selects 18. For a fork pinned in Inventory, a child group or host inherits `pg_mode` and can supply its own `pg_version`. The `fat` template accepts 15–18 and keeps all four majors in its offline package lists. For example, `fat -v 17` changes the instance alias `pg18-gis` to `pg17-gis` and preserves a literal package name such as `vendor-pg18-addon`.
 
 Mongo uses 16–18 with the v4.6.0 package set. To select 19 with the current template, the deployment hosts need PG 19 DocumentDB packages (EL 9/10, Debian 12/13, or Ubuntu 22.04/24.04/26.04). On EL 8 use 18 or earlier. The controller may generate an Inventory for hosts running another OS.
 

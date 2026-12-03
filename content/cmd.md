@@ -191,7 +191,7 @@ and is rejected. A version prefix can end in `-`. For example, `bash=5.2.15-` is
 as the single argument `bash=5.2.15-*`. With `-n`, each operand retains its boundaries and `$v`
 stays literal.
 
-On the development branch, if a translated target has no package for the selected OS and major, the whole install request fails before the native transaction. For example, on EL 8 or Debian 11, `pig install -v 19 pg19-server htop` reports the unavailable target and leaves `htop` untouched. The plan and execution both exit 6.
+On the development branch, if PIG recognizes a target but cannot translate it to a package name for the selected OS and major, the whole request exits 6. For example, on EL 8 or Debian 11, `pig install -v 19 pg19-server htop` reports the unavailable target before invoking the package manager, in both plan and execution modes. When a name resolves, `--plan` shows the package that APT or DNF will request. Use `pig ext avail NAME` to check the catalog snapshot. The enabled repositories determine what can actually be installed.
 
 ## pig context {#pig-context}
 

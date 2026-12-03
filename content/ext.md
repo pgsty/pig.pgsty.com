@@ -347,9 +347,9 @@ index and pack the directory as described in [Offline repository](/repo/#offline
 
 PIG resolves the full request before creating the destination directory or starting a package
 download. PIG exits 2 if a package name is invalid or a catalog entry expands to separators alone.
-If none of the requested names have a package for this platform, PIG exits 6.
+If none of the requested names resolve to a package for this platform, PIG exits 6. On the development branch, PIG checks PGTDE and OpenHalo before downloading any packages. If the platform lacks the selected kernel, the whole import exits 6. Explicitly requesting a major the kernel does not support exits 2.
 
-If only some names are unknown or unavailable, PIG downloads the available packages, lists the
+Once these checks pass, if only some names are unknown or unavailable, PIG downloads the available packages, lists the
 downloads and failed names, and exits 1. A failed download can leave partial files behind.
 
 | Option | Description |
