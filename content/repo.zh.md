@@ -99,7 +99,9 @@ pig repo info pgdg pigsty
 
 ### repo status {#repo-status}
 
-显示主机上当前配置的仓库文件。
+列出本机的仓库文件。在 Debian 和 Ubuntu 上，`repo_files` 包括 `/etc/apt/sources.list` 以及
+`/etc/apt/sources.list.d/` 下的 `.list` 和 Deb822 `.sources` 文件，已禁用的定义也会列出。
+在 APT 上，`active_repos` 列出包缓存里的网络仓库地址。用 `apt-cache policy` 查看软件包优先级和本地 `file:` 源。
 
 ```bash
 pig repo status
@@ -125,7 +127,7 @@ pig repo add local -I 192.0.2.10 -u  # 使用管理节点上的 HTTP 仓库
 | `-u, --update` | 添加后刷新软件包元数据 |
 | `-r, --remove` | 先备份并移除全部现有定义 |
 | `-m, --mirror` | 使用中国镜像，等同 `--region china` |
-| `--region` | `default`、`china` 或 `europe`；省略时根据网络探测 |
+| `--region` | 选择目录中的地区，如 `default`、`china` 或 `europe`。省略时根据网络探测 |
 | `-I, --admin-ip` | 仓库 URL 中 `${admin_ip}` 对应的 IPv4 地址，默认 `127.0.0.1` |
 {.full-width}
 
@@ -189,7 +191,8 @@ APT 的镜像列表优先使用清华，清华会重定向到 ClickHouse。DNF �
 
 ### repo reload {#repo-reload}
 
-从 repo.pigsty.io 下载最新的仓库目录（失败时改用 repo.pigsty.cc），保存到 `~/.pig/repo.yml`。
+同时向 repo.pigsty.io 和 repo.pigsty.cc 请求目录，把首个通过解析的响应写入当前用户的 `~/.pig/repo.yml`。
+要把新地址应用到已有的 PIG 托管源，按对应模块和地区再执行一次 `pig repo add`。
 
 ```bash
 pig repo reload
@@ -215,6 +218,8 @@ PIG 只安装所选仓库的公钥。所选仓库引用未知公钥时，PIG 在
 PIG 检查启用的 APT 源是否有信任冲突，跳过已禁用的 Deb822 条目。
 刷新结果以包管理器的退出状态为准。`repo set` 刷新失败时，PIG 恢复原有仓库文件，保留已安装的公钥。
 仓库设置了 `skip_if_unavailable=1` 时，DNF 可以跳过不可用仓库并返回成功，即使本次替换只选了这一个仓库。
+APT 遇到网络错误也可能返回成功。如果需要让这类错误触发回滚，请在执行 `repo set` 前将
+`APT::Update::Error-Mode "any";` 写入 APT 配置。
 
 **升级已有主机。** 升级 PIG 后重新运行 `pig repo add pgsql -u`。如果多个 PIG 模块为同一个 APT Release 留下了旧的信任选项，
 一次选中涉及的模块，例如 `pig repo add infra pigsty pgsql -u`。若冲突来自管理员维护的源，PIG 会指出文件路径。
@@ -304,7 +309,7 @@ pig repo cache -d /srv -p /tmp/pkg.tgz
 ```bash
 pig repo boot                    # 把 /var/tmp/pkg.tgz 解到 /www
 pig repo boot -p /mnt/pkg.tgz    # 其他离线包
-pig repo boot -d /srv            # 其他目标目录
+pig repo boot -d "./weekly repo" # 相对于当前目录的目标路径
 ```
 
 | 参数 | 说明 |
@@ -313,11 +318,11 @@ pig repo boot -d /srv            # 其他目标目录
 | `-d, --dir` | 目标目录（默认 `/www/`） |
 {.full-width}
 
-PIG 先解到临时目录，再把仓库移到位，然后写入指向 `/www/pigsty` 的本地仓库定义：EL 上是 `/etc/yum.repos.d/local.repo`，
-Debian 和 Ubuntu 上是 `/etc/apt/sources.list.d/local.list`。之后请执行 `pig repo update`。
+PIG 先解到临时目录，再把仓库移到位，然后用绝对文件 URL 注册 `<目标目录>/pigsty`。
+EL 将定义写入 `/etc/yum.repos.d/local.repo`，Debian 和 Ubuntu 写入 `/etc/apt/sources.list.d/local.list`。之后请执行 `pig repo update`。
 
-- `/www/pigsty` 已经是完整仓库时，PIG 直接沿用它，不解包。要替换就先把旧目录移走。
-- 目标路径已存在时，PIG 停止。上次运行中断的话，把残留目录移走后重试。
+- `<目标目录>/pigsty` 已经是完整仓库时，PIG 直接沿用它。要替换就先把旧目录移走。
+- 如果解包会覆盖已有路径，PIG 会停止。上次运行中断的话，把残留目录移走后重试。
 - 从默认路径自动找到的离线包必须属于 root（或在 `sudo` 下属于你本人），且其他用户不可写，否则 PIG 拒绝使用。用 `-p` 显式指定的文件不做这项检查。
 
 ## 设计记录 {#design-records}

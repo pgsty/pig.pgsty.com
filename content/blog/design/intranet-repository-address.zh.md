@@ -2,7 +2,7 @@
 title: "通过 HTTP 访问 Pigsty 内网仓库"
 linkTitle: "内网仓库地址"
 date: 2026-12-03
-lastmod: 2026-12-03
+lastmod: 2026-12-04
 description: "EL 和 Debian 上的 local 模块都通过 HTTP 访问管理节点，离线启动则直接注册磁盘目录。"
 tags: [repo, catalog]
 weight: 91
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-03<br>
-> **状态** Implemented，源码提交为 `1b6e677`。<br>
+> **状态** Implemented，源码提交为 `1b6e677`，离线路径处理修订见 `7696ed9ef744`。<br>
 > **当前参考** [添加仓库](/zh/repo/#repo-add)与[离线启动](/zh/repo/#repo-boot)。<br>
-> **范围** `pig repo add`、`pig repo set` 中的仓库地址，以及内置的 `local` 模块。
+> **范围** `pig repo add` 和 `pig repo set` 使用的内网地址，以及 `pig repo boot` 注册的文件 URL。
 
 ## 决策 {#decision}
 
@@ -31,7 +31,7 @@ v1.11.0 的 EL 目录使用 `file:///www/pigsty`，DEB 目录则使用 Pigsty �
 
 PIG 先按目录原始定义匹配签名策略并选出地区 URL，再替换其中的 `${admin_ip}`。APT 信任冲突检查与写文件使用同一个具体地址。固定 URL 按原值使用。内网源在 APT 上使用 `trusted=yes`，在 EL 上使用 `gpgcheck=0`。
 
-`repo boot` 通过文件 URL 注册解包目录，HTTP 服务启动前即可使用。两种操作写入本平台同一个 `local` 模块文件。
+`repo boot` 通过绝对文件 URL 注册解包目录，相对路径以调用者的当前目录为准。写入 URL 时，PIG 会转义包管理器赋予特殊含义的字符。HTTP 服务启动前即可使用。两种操作写入本平台同一个 `local` 模块文件。
 
 ## 影响 {#impact}
 
@@ -48,6 +48,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=readonly -o "$probe_dir/pig"
 ```
 
 在 Debian 12 与 Rocky 9 的隔离容器中，用 Linux arm64 构建执行 `pig repo set local -I 127.0.0.2 --region default`。APT 从指定回环地址取得软件包索引，DNF 从同一地址取得 primary 元数据。两端省略地址与显式指定 `127.0.0.1` 时，生成的文件逐字相同。
+
+在修订 `4f7f2815035b` 上，按上述命令构建 Linux arm64 版本后，运行 `pig repo boot -p pkg.tgz -d './weekly repo/#100%,$releasever'`。在断网的容器中，Debian 12 的 APT 和 Rocky 9 的 DNF 均从解包目录成功安装了测试软件包。
 
 ## 当前状态 {#status}
 

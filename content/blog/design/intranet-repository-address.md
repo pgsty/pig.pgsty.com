@@ -2,7 +2,7 @@
 title: "Address the Pigsty intranet repository over HTTP"
 linkTitle: "Intranet repository address"
 date: 2026-12-03
-lastmod: 2026-12-03
+lastmod: 2026-12-04
 description: "The local module connects to an admin node over HTTP on EL and Debian. Offline bootstrap registers a directory on disk."
 tags: [repo, catalog]
 weight: 91
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-03<br>
-> **Status** Implemented in source commit `1b6e677`.<br>
+> **Status** Implemented in `1b6e677`, with offline path handling refined in `7696ed9ef744`.<br>
 > **Current reference** [Adding repositories](/repo/#repo-add) and [offline bootstrap](/repo/#repo-boot).<br>
-> **Scope** The repository address in `pig repo add` and `pig repo set`, including the built-in `local` module.
+> **Scope** The intranet address used by `pig repo add` and `pig repo set`, and the file URL registered by `pig repo boot`.
 
 ## Decision {#decision}
 
@@ -31,7 +31,7 @@ A file URL on both platforms would require each client to have its own copy of t
 
 PIG matches catalog signing policy against the original definition and selects the regional URL. It replaces the literal `${admin_ip}` token before checking APT trust conflicts or writing the module file. Fixed URLs retain their configured addresses. The intranet entries use `trusted=yes` on APT and `gpgcheck=0` on EL.
 
-`repo boot` registers the extracted directory through a file URL. It can run before an HTTP server is available. Both workflows write the same per-platform `local` module file.
+`repo boot` registers the extracted directory through an absolute file URL. It resolves a relative target against the caller's working directory and escapes characters that the package manager would interpret in a URL. It can run before an HTTP server is available. Both workflows write the same per-platform `local` module file.
 
 ## Impact {#impact}
 
@@ -48,6 +48,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=readonly -o "$probe_dir/pig"
 ```
 
 With a Linux arm64 build, isolated Debian 12 and Rocky 9 clients ran `pig repo set local -I 127.0.0.2 --region default`. APT fetched the package index and DNF fetched primary metadata from that loopback address. Both clients produced identical files for the omitted address and an explicit `127.0.0.1`.
+
+At `4f7f2815035b`, the Linux arm64 build above ran `pig repo boot -p pkg.tgz -d './weekly repo/#100%,$releasever'`. With networking disabled, APT on Debian 12 and DNF on Rocky 9 each installed a package from the extracted directory.
 
 ## Status {#status}
 

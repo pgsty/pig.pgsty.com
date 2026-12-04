@@ -112,7 +112,10 @@ For `repo info all`, the catalog groups `pigsty`, `pgdg`, and `node`. When writi
 
 ### repo status {#repo-status}
 
-Show the repository files currently configured on the host.
+List local repository files. On Debian and Ubuntu, `repo_files` includes `/etc/apt/sources.list` and the
+`.list` and Deb822 `.sources` files in `/etc/apt/sources.list.d/`, including disabled definitions.
+On APT, `active_repos` lists network repository URLs found in the package cache. Run
+`apt-cache policy` to see package priorities and local `file:` sources.
 
 ```bash
 pig repo status
@@ -138,7 +141,7 @@ pig repo add local -I 192.0.2.10 -u  # use the HTTP repository on the admin node
 | `-u, --update` | Refresh package metadata afterwards |
 | `-r, --remove` | Back up and remove all existing definitions first |
 | `-m, --mirror` | Use the China mirrors; same as `--region china` |
-| `--region` | `default`, `china`, or `europe`; detected from the network when omitted |
+| `--region` | Select a region in the catalog, such as `default`, `china`, or `europe`. PIG detects the region when omitted |
 | `-I, --admin-ip` | IPv4 address substituted for `${admin_ip}` in repository URLs. Defaults to `127.0.0.1` |
 {.full-width}
 
@@ -213,8 +216,9 @@ On EL, two settings affect which packages you get:
 
 ### repo reload {#repo-reload}
 
-Download the latest repository catalog from repo.pigsty.io, falling back to repo.pigsty.cc, into
-`~/.pig/repo.yml`.
+Fetch the catalog from repo.pigsty.io and repo.pigsty.cc in parallel. PIG saves the first catalog
+it can parse to the current user's `~/.pig/repo.yml`. To apply a new URL to an existing PIG-managed
+source, run `pig repo add` for that module and region.
 
 ```bash
 pig repo reload
@@ -245,6 +249,8 @@ Refresh follows the package manager’s exit status. If it reports failure durin
 PIG restores the previous repository files. Installed public keys remain on the host.
 DNF can return success after skipping an unavailable repository that has `skip_if_unavailable=1`,
 even when it was the only repository selected for replacement.
+APT can also return success after a network error. To make such errors trigger rollback, set
+`APT::Update::Error-Mode "any";` in the APT configuration before running `repo set`.
 
 **Upgrading an existing installation.** Run `pig repo add pgsql -u` again after upgrading PIG.
 If another Pig-managed module contains the same APT release with the old trust settings, select
@@ -347,7 +353,7 @@ Unpack an offline archive and register it as the local repository.
 ```bash
 pig repo boot                    # /var/tmp/pkg.tgz into /www
 pig repo boot -p /mnt/pkg.tgz    # another archive
-pig repo boot -d /srv            # another target directory
+pig repo boot -d "./weekly repo" # use a directory relative to the current one
 ```
 
 | Option | Description |
@@ -356,13 +362,13 @@ pig repo boot -d /srv            # another target directory
 | `-d, --dir` | Target directory (default `/www/`) |
 {.full-width}
 
-PIG unpacks into a staging directory, moves the repositories into place, and writes a local
-repository definition pointing at `/www/pigsty`: `/etc/yum.repos.d/local.repo` on EL or
+PIG unpacks into a staging directory and moves the repositories into place. It registers
+`<target>/pigsty` with an absolute file URL in `/etc/yum.repos.d/local.repo` on EL or
 `/etc/apt/sources.list.d/local.list` on Debian and Ubuntu. Run `pig repo update` afterwards.
 
-- If `/www/pigsty` already holds a complete repository, PIG keeps it and does not unpack the archive.
+- If `<target>/pigsty` already holds a complete repository, PIG reuses it.
   Move the old directory away to replace it.
-- If a target path already exists, PIG stops. After an interrupted run, move the leftovers away and
+- If an archive entry would overwrite an existing path, PIG stops. After an interrupted run, move the leftovers away and
   retry.
 - An archive picked up from a default path must be owned by root (or by you, under `sudo`) and not
   writable by others; otherwise PIG refuses it. An archive passed with `-p` is not checked this way.
