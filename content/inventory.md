@@ -211,6 +211,12 @@ pig inv cmdb disable             # switch back to pigsty.yml
 > `--plan`, ask for confirmation before replacing data, and require `--yes` in scripts; see [plans
 > and confirmation](/cmd/#plan-and-confirm).
 
+The development version reads the declarations back before committing a `load`. It checks each group’s
+membership and the host keys in the dynamic inventory’s variable map. A failed check rolls back the
+replacement. New databases support an inventory with only global variables and zero hosts. If an older
+CMDB fails its first load or an empty group prevents Ansible from seeing other hosts, migrate the
+`pigsty.inventory` view on that database. Static YAML deployments need no migration. [Existing CMDB migration and rollback](https://github.com/pgsty/pigsty/tree/c9f6bbfd613112f7ac14c3f46c7315ce520b6fbb/files/migration/cmdb-inventory)
+
 The database is selected with `-d, --database` (a database name, URI, or libpq connection string),
 then the `METADB_URL` environment variable, then `service=meta`. `dump` will not overwrite a file
 with different content unless you pass `-f, --force`. `enable` and `disable` accept `--plan`.

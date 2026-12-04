@@ -2,7 +2,7 @@
 title: "Use the CMDB Pigsty Already Has"
 linkTitle: "Existing CMDB Boundary"
 date: 2026-07-18
-lastmod: 2026-10-13
+lastmod: 2026-12-04
 description: "Why PIG retired a new revision-store design and became a thin, guarded adapter to Pigsty's existing PostgreSQL CMDB."
 tags: [inventory, sty]
 weight: 60
@@ -54,7 +54,8 @@ PIG responsible for a data model owned by another project.
 - `check` is read-only;
 - `init` replaces the `pigsty` and `pglog` schemas from the version-matched baseline and requires
   confirmation; back up an existing database first;
-- `load` replaces declaration rows transactionally and requires explicit confirmation;
+- `load` requires explicit confirmation. The development version rereads the declarations and verifies
+  dynamic group and host memberships in the same transaction. A failed verification rolls back the replacement.
 - `dump` refuses an unexpected overwrite unless forced;
 - `enable` and `disable` edit only recognized Ansible Inventory source forms and write atomically;
 - unfamiliar executable Inventory sources are refused rather than rewritten;
@@ -76,6 +77,10 @@ in [`e0f73ed`](https://github.com/pgsty/pig/commit/e0f73ed), deleting the parall
 merge, revision, and rollback machinery. Tests for the retained path cover PostgreSQL compatibility,
 connection redaction, transaction failures, digest-pinned confirmation, dump safety, and atomic
 source switching.
+
+On 2026-12-04 PostgreSQL 14 and 18 tests exercised rollback on an unreadable empty inventory,
+lost declarations, and missing group or host memberships. Pigsty’s view continues to determine
+variable precedence for hosts shared by multiple groups. [PIG load verification](https://github.com/pgsty/pig/commit/da9663e19575e4e468fd7d4661b49805fbbd357e) · [Pigsty view](https://github.com/pgsty/pigsty/commit/2619f1d0bcce1a0d39572542f1d74c7abf63e89c)
 
 ## Current status {#status}
 

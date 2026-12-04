@@ -2,7 +2,7 @@
 title: "复用 Pigsty 已经拥有的 CMDB"
 linkTitle: "既有 CMDB 边界"
 date: 2026-07-18
-lastmod: 2026-10-13
+lastmod: 2026-12-04
 description: "PIG 如何复用 Pigsty 既有 PostgreSQL CMDB，并撤销重复的版本存储设计。"
 tags: [inventory, sty]
 weight: 60
@@ -44,7 +44,7 @@ schema、装载脚本、动态 Inventory 投影和数据源切换行为。
 - 凭据、DSN、SQL 正文与声明值不得进入计划或诊断；
 - `check` 只读；
 - `init` 用匹配版本的基线替换 `pigsty` 与 `pglog` schema，并要求确认；操作前先备份现有数据库；
-- `load` 在事务内替换声明行，并要求显式确认；
+- `load` 需显式确认。开发版在同一事务内回读声明，核对动态清单的组成员和主机集合，任何一项失败都回滚。
 - `dump` 在没有 force 时拒绝意外覆盖；
 - `enable` 与 `disable` 只修改能够识别的 Ansible Inventory source 形式，并原子写入；
 - 无法识别的可执行 Inventory source 一律拒绝，不擅自重写；
@@ -63,6 +63,9 @@ schema、装载脚本、动态 Inventory 投影和数据源切换行为。
 废弃实现由 [`e0f73ed`](https://github.com/pgsty/pig/commit/e0f73ed) 删除，
 其中包括平行 schema、snapshot、merge、revision 与 rollback 机制。
 保留路径的测试覆盖 PostgreSQL 兼容性、连接信息脱敏、事务失败、摘要绑定确认、dump 安全和原子数据源切换。
+
+2026-12-04 在 PostgreSQL 14 和 18 上验证了空清单回滚、声明回读不一致以及动态清单漏掉组或主机的情况。
+原有共享主机的组成员关系和变量合并顺序继续由 Pigsty 视图决定。 [PIG 写入校验](https://github.com/pgsty/pig/commit/da9663e19575e4e468fd7d4661b49805fbbd357e) · [Pigsty 视图](https://github.com/pgsty/pigsty/commit/2619f1d0bcce1a0d39572542f1d74c7abf63e89c)
 
 ## 当前状态 {#status}
 
