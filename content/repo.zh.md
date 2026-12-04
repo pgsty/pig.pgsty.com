@@ -172,6 +172,10 @@ PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig
 其中每个仓库都写明了支持的操作系统版本、架构，以及各地区的 URL。`--region` 选择对应地区的 URL，
 某个仓库没有该地区的 URL 时退回 `default`。
 
+`pig repo add click --region china -u` 为 ClickHouse 配置清华 TUNA 和阿里云两个入口。
+APT 的镜像列表优先使用清华，清华会重定向到 ClickHouse。DNF 的 `baseurl` 列表优先使用阿里云。
+从备站刷新后，新装机器可能选到旧版。固定安装某个版本时，所用镜像必须有对应的包。
+
 要修改仓库定义，把自己的目录放到 `~/.pig/repo.yml`，格式参照上面的文件。该文件存在时，PIG 用它代替内置目录。
 在同一操作系统版本、同一架构上可用的仓库必须各用一个名称。
 

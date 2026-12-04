@@ -191,6 +191,11 @@ PIG's built-in catalog is [`cli/repo/assets/repo.yml`](https://github.com/pgsty/
 Each repository lists the OS releases and architectures it supports and a URL per region. `--region`
 selects a regional URL and falls back to `default` when a repository has none for that region.
 
+For ClickHouse, `pig repo add click --region china -u` configures both TUNA and Aliyun.
+APT's mirror list prefers TUNA, which redirects to ClickHouse. DNF's `baseurl` list
+prefers Aliyun. A fresh installation can select an older version from the fallback.
+A pinned version can be downloaded only from a mirror that carries it.
+
 To change a definition, put your own catalog in `~/.pig/repo.yml`, using the file above as the
 format reference. PIG uses it instead of the built-in one.
 Give each repository a unique name on each supported OS and architecture combination.
