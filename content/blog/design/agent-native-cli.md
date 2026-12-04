@@ -2,7 +2,7 @@
 title: "From Human-Friendly to Agent-Native: PIG's CLI Contract"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-03
+lastmod: 2026-12-04
 description: "How PIG separates terminal text, structured results, execution plans, and environment context."
 tags: [cli]
 weight: 10
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-02-12<br>
-> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The collection, output, and input validation refinements through 2026-12-03 are Implemented and await release.<br>
+> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The collection, output, and input validation refinements through 2026-12-04 are Implemented and await release.<br>
 > **Current reference:** [`pig` command overview](/cmd/)<br>
 > **Scope:** PIG-owned commands and their machine-consumption contract; opaque passthrough commands keep their native interface.
 
@@ -87,6 +87,10 @@ The 2026-12-03 refinement validates extension names before version discovery, mi
 
 Errors for invalid database names, role names, session states, query patterns, and exporter hosts identify the field and omit its value. PIG also omits `pg psql -c` input from command hints and result metadata. The caller receives psql's native output. [PostgreSQL reference](/pg/#pg-psql) · [Exporter reference](/pe/#select-an-exporter)
 
+An invalid exporter port exits 2 before an HTTP request in every output format. Zero selects the default port. A connection failure on a valid port exits 1. [Exporter reference](/pe/#select-an-exporter)
+
+The `os_user` field for `build spec` is `current`. PIG initializes the recipe tree in the caller's home directory with that user's permissions. [Build reference](/build/#build-spec)
+
 ## Consequences {#impact}
 
 This split makes scripts more reliable and lets agents choose commands based on risk and output
@@ -155,6 +159,8 @@ completed downloads, lists the unavailable names, and exits 1. Local revisions `
 On 2026-12-03, local revisions `b8a63f36f42d` and `401946c128a9` verified install preflight on EL 8 and Debian 11. When the resolver identified an unavailable kernel or package alias, plan and execution returned code `100502` and exit 6. The tests recorded zero package-manager calls even when the request also named an ordinary package. A request for PGTDE on PG 17 returned a usage error, including when whitespace surrounded the extension name. [Install reference](/cmd/#pig-install)
 
 In `7582fe6d624a`, `TestExtPackageCommandsRejectOptionLikeNames` verifies that rejected requests make zero package manager calls. In `6710235c3034`, `TestConnectionInputPrivacy` checks text, JSON, and YAML for input echoes and verifies that callers receive the query result.
+
+In `b2f2b62acf9b`, `pg psql` passes a literal database name as one argument and quotes it when needed in command hints. In `e96797677445`, `go test ./cmd -run '^TestConnectionInputPrivacy$'` checks the exporter port exit codes and input redaction in text, JSON and YAML. The RPM setup and command annotation tests in `9f5038e5afb3` cover the build user's privileges.
 
 ## Current status {#status}
 

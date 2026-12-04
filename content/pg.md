@@ -291,6 +291,7 @@ Open `psql` as the database superuser, or run SQL non-interactively.
 ```bash
 pig pg psql                      # interactive session
 pig pg psql mydb                 # connect to mydb
+pig pg psql 'sales-2026 west'    # quote a database name containing spaces
 pig pg psql mydb -c 'SELECT 1'   # run one statement
 pig pg psql mydb -f migrate.sql  # run a script, stop at the first error
 pig pg psql -D /pg/data-dev      # connect to the instance in that directory

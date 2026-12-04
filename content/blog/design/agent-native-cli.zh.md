@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-03
+lastmod: 2026-12-04
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-02-12<br>
-> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-03 的采集、输出和输入校验修订已实现，待发布。<br>
+> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-04 的采集、输出和输入校验修订已实现，待发布。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 
@@ -79,6 +79,10 @@ v1.1.0 引入了全局输出选择、稳定结果对象、执行计划与 `pig c
 
 数据库名、角色名、会话状态、查询匹配表达式或 exporter 主机名无效时，错误指出字段并省略原值。PIG 在命令提示和结果元数据中也省略 `pg psql -c` 的输入，调用方可以直接取得 psql 的原生输出。[PostgreSQL 参考](/zh/pg/#pg-psql) · [Exporter 参考](/zh/pe/#select-an-exporter)
 
+Exporter 端口无效时，所有输出格式都在发起 HTTP 请求前返回退出码 2。端口填零使用默认值。连接合法端口失败时，退出码为 1。[Exporter 参考](/zh/pe/#select-an-exporter)
+
+`build spec` 的 `os_user` 为 `current`。配方目录位于调用者的家目录，由调用者自行初始化。[构建参考](/zh/build/#build-spec)
+
 ## 影响 {#impact}
 
 这种分离让脚本更可靠，也让 Agent 能够依据风险与输出能力选择命令。与此同时，每个结构化字段都需要保持兼容，
@@ -124,6 +128,8 @@ JSON/YAML 解码会清空私有行指针，在名称和软件包两个索引中�
 2026-12-03 在本地修订 `b8a63f36f42d` 和 `401946c128a9` 验证了 EL 8 与 Debian 11 的安装预检。解析器识别出不可用的内核或包别名时，预览和执行都返回状态码 `100502`、退出码 6。即使同时请求普通包，包管理器调用次数也是零。指定 PG 17 安装 PGTDE 会返回用法错误，扩展名前后带空白时结果相同。[安装参考](/zh/cmd/#pig-install)
 
 修订 `7582fe6d624a` 的 `TestExtPackageCommandsRejectOptionLikeNames` 验证请求被拒绝时包管理器调用次数为零。修订 `6710235c3034` 的 `TestConnectionInputPrivacy` 检查文本、JSON、YAML 中的输入回显，并验证调用方能收到查询结果。
+
+修订 `b2f2b62acf9b` 中，`pg psql` 将库名作为单个参数传入，并在命令提示中按需加引号。修订 `e96797677445` 的 `go test ./cmd -run '^TestConnectionInputPrivacy$'` 检查文本、JSON 和 YAML 下的 exporter 端口退出码及输入脱敏。修订 `9f5038e5afb3` 的 RPM 初始化测试和命令注解测试验证构建用户的权限要求。
 
 ## 当前状态 {#status}
 

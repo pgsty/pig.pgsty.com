@@ -27,7 +27,7 @@ exporter 需要已经安装并在运行。可以用 `pig install pg-exporter` �
 | 参数 | 默认值 | 说明 |
 |:---|:---|:---|
 | `--host` | `127.0.0.1` | 只填主机名或 IP 地址。IPv6 可写作 `::1`、`[::1]` 或 `fe80::1%eth0` |
-| `-p, --port` | `9630` | HTTP 端口 |
+| `-p, --port` | `9630` | HTTP 端口，取值 1 至 65535。填 `0` 使用默认端口。 |
 {.full-width}
 
 ```bash
@@ -79,5 +79,5 @@ pig pe reload
 
 ## 输出与错误 {#output-and-errors}
 
-连接失败或返回 HTTP 4xx/5xx 时，命令以非零状态退出，脚本可以据此判断。使用 `-o json` 或 `-o yaml` 时，
+`--port` 无效时，退出码为 2。连接失败或服务器返回 HTTP 4xx/5xx 时，退出码为 1。使用 `-o json` 或 `-o yaml` 时，
 PIG 把命令的文本输出包装成[结构化结果](/zh/cmd/#automation)，其中的指标仍是 Prometheus 文本格式。

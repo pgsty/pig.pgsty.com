@@ -29,7 +29,7 @@ By default PIG connects to `http://127.0.0.1:9630`. Point it at another instance
 | Option | Default | Description |
 |:---|:---|:---|
 | `--host` | `127.0.0.1` | Hostname or IP address only. IPv6 examples include `::1`, `[::1]`, and `fe80::1%eth0` |
-| `-p, --port` | `9630` | HTTP port |
+| `-p, --port` | `9630` | HTTP port from 1 to 65535. Use `0` to select the default. |
 {.full-width}
 
 ```bash
@@ -85,6 +85,6 @@ pig pe reload
 
 ## Output and errors {#output-and-errors}
 
-A connection failure or an HTTP 4xx/5xx response makes the command exit nonzero, so scripts can
-check the result. With `-o json` or `-o yaml`, PIG wraps the command's text output in a
+An invalid `--port` exits 2. A connection failure or an HTTP 4xx/5xx response exits 1.
+With `-o json` or `-o yaml`, PIG wraps the command's text output in a
 [structured result](/cmd/#automation); the metrics inside it stay in Prometheus text format.

@@ -273,6 +273,7 @@ PIG 先检查所选实例正在运行的 postmaster，再用 `pg_is_in_recovery(
 ```bash
 pig pg psql                       # 交互式会话
 pig pg psql mydb                  # 连接 mydb
+pig pg psql 'sales-2026 west'     # 库名含空格时加引号
 pig pg psql mydb -c 'SELECT 1'    # 执行一条语句
 pig pg psql mydb -f migrate.sql   # 执行脚本，遇到第一个错误即停
 pig pg psql -D /pg/data-dev       # 连接该目录对应的实例
