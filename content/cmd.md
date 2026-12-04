@@ -145,6 +145,8 @@ pig pitr -o json --help | jq '.schema | {name, type, risk, confirm, os_user, ide
 {"name": "pig pitr", "type": "action", "risk": "critical", "confirm": "required", "os_user": "root", "idempotent": false}
 ```
 
+In development builds, JSON and YAML help mark repeatable operands with `args[].variadic`. An operand marked `after_dash: true` follows a literal `--`, as in `pig pb restore -d -- --delta`. The `required_unless` field names the flag that replaces a positional requirement, as in `pig pg fork --list`.
+
 | Field | Values |
 |:---|:---|
 | `type` | `query` reads state; `action` changes it |

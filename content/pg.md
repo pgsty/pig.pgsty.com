@@ -566,7 +566,7 @@ Managing forks:
 
 | Command | Options | Description |
 |:---|:---|:---|
-| `pig pg fork list` | `-o json` | List managed forks; `pig pg fork --list` is a shortcut |
+| `pig pg fork list` | `-o json` | List managed forks; `pig pg fork --list` takes no name |
 | `pig pg fork start NAME` | `--dst-port`, `-t`, `--plan` | Start a fork, optionally on another port |
 | `pig pg fork stop NAME` | `-m`, `-t`, `--plan` | Stop a fork |
 | `pig pg fork rm NAME` | `--stop`, `-m`, `-t`, `-f`, `-y`, `--plan` | Delete a fork; a running fork needs `--stop` |

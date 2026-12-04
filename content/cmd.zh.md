@@ -134,6 +134,8 @@ pig pitr -o json --help | jq '.schema | {name, type, risk, confirm, os_user, ide
 {"name": "pig pitr", "type": "action", "risk": "critical", "confirm": "required", "os_user": "root", "idempotent": false}
 ```
 
+在开发版的 JSON 和 YAML 帮助中，`args[].variadic` 表示该参数可重复。`after_dash: true` 表示原生选项必须放在 `--` 后，例如 `pig pb restore -d -- --delta`。`required_unless` 给出可替代位置参数的选项，例如 `pig pg fork --list` 省略副本名。
+
 | 字段 | 取值 |
 |:---|:---|
 | `type` | `query` 只读；`action` 会改变状态 |

@@ -91,6 +91,8 @@ An invalid exporter port exits 2 before an HTTP request in every output format. 
 
 The `os_user` field for `build spec` is `current`. PIG initializes the recipe tree in the caller's home directory with that user's permissions. [Build reference](/build/#build-spec)
 
+Development builds omit `args` on commands with zero positional operands and mark repeatable operands as variadic. Native arguments that require the literal `--` separator carry `after_dash: true`. A fork operand that is mutually exclusive with `--list` or `--dst-data` identifies the alternative flag in `required_unless`.
+
 ## Consequences {#impact}
 
 This split makes scripts more reliable and lets agents choose commands based on risk and output
@@ -161,6 +163,8 @@ On 2026-12-03, local revisions `b8a63f36f42d` and `401946c128a9` verified instal
 In `7582fe6d624a`, `TestExtPackageCommandsRejectOptionLikeNames` verifies that rejected requests make zero package manager calls. In `6710235c3034`, `TestConnectionInputPrivacy` checks text, JSON, and YAML for input echoes and verifies that callers receive the query result.
 
 In `b2f2b62acf9b`, `pg psql` passes a literal database name as one argument and quotes it when needed in command hints. In `e96797677445`, `go test ./cmd -run '^TestConnectionInputPrivacy$'` checks the exporter port exit codes and input redaction in text, JSON and YAML. The RPM setup and command annotation tests in `9f5038e5afb3` cover the build user's privileges.
+
+On 2026-12-04, `go test ./internal/ancs ./cmd` checked argument serialization in JSON and YAML throughout the public command tree. Focused cases cover repeated `pt set` assignments, native forwarding boundaries, and conditional fork selectors. In a PostgreSQL container, `pg fork --list` returned an empty list and an explicit name with `--list` returned a usage error (exit 2). [0e3b82f](https://github.com/pgsty/pig/commit/0e3b82fdc47c6f3492ff24ab3764c91a7daf34fb) · [49f6911](https://github.com/pgsty/pig/commit/49f69118cac8b58b90fadac2fa6836f18ef548ff)
 
 ## Current status {#status}
 

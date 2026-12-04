@@ -57,6 +57,7 @@ pig do pgsql-add pg-meta                  # create the whole cluster
 pig do pgsql-add pg-test 10.10.10.12      # add one declared replica
 pig do pgsql-rm pg-test 10.10.10.13       # remove one instance
 pig do pgsql-db pg-meta meta              # create or update database meta
+pig do pgsql-db pg-meta meta -- --check   # forward Ansible check mode
 pig do pgsql-user pg-meta dbuser_view     # create or update user dbuser_view
 pig do pgsql-ext pg-meta postgis vector   # install extension packages
 pig do pgsql-hba pg-meta                  # apply changed pg_hba_rules

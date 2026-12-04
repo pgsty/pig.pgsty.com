@@ -536,7 +536,7 @@ PIG 这样制作副本：
 
 | 命令 | 选项 | 说明 |
 |:---|:---|:---|
-| `pig pg fork list` | `-o json` | 列出受管副本，`pig pg fork --list` 是它的简写 |
+| `pig pg fork list` | `-o json` | 列出受管副本，也可直接执行 `pig pg fork --list`，省略副本名 |
 | `pig pg fork start NAME` | `--dst-port`、`-t`、`--plan` | 启动副本，可以换一个端口 |
 | `pig pg fork stop NAME` | `-m`、`-t`、`--plan` | 停止副本 |
 | `pig pg fork rm NAME` | `--stop`、`-m`、`-t`、`-f`、`-y`、`--plan` | 删除副本；运行中的副本需要加 `--stop` |

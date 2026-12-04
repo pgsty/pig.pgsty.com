@@ -54,6 +54,7 @@ pig do pgsql-add pg-meta                  # 创建整个集群
 pig do pgsql-add pg-test 10.10.10.12      # 添加一个已声明的从库
 pig do pgsql-rm pg-test 10.10.10.13       # 移除一个实例
 pig do pgsql-db pg-meta meta              # 创建或更新数据库 meta
+pig do pgsql-db pg-meta meta -- --check   # 把检查模式传给 ansible-playbook
 pig do pgsql-user pg-meta dbuser_view     # 创建或更新用户 dbuser_view
 pig do pgsql-ext pg-meta postgis vector   # 安装扩展软件包
 pig do pgsql-hba pg-meta                  # 应用修改后的 pg_hba_rules

@@ -83,6 +83,8 @@ Exporter 端口无效时，所有输出格式都在发起 HTTP 请求前返回�
 
 `build spec` 的 `os_user` 为 `current`。配方目录位于调用者的家目录，由调用者自行初始化。[构建参考](/zh/build/#build-spec)
 
+开发版的机器帮助省略零位置参数命令的 `args`，可重复的参数声明 `variadic`。对于必须经 `--` 转交的原生参数，帮助返回 `after_dash: true`。fork 的位置参数与 `--list` 或 `--dst-data` 互斥，`required_unless` 标识替代选项。
+
 ## 影响 {#impact}
 
 这种分离让脚本更可靠，也让 Agent 能够依据风险与输出能力选择命令。与此同时，每个结构化字段都需要保持兼容，
@@ -130,6 +132,8 @@ JSON/YAML 解码会清空私有行指针，在名称和软件包两个索引中�
 修订 `7582fe6d624a` 的 `TestExtPackageCommandsRejectOptionLikeNames` 验证请求被拒绝时包管理器调用次数为零。修订 `6710235c3034` 的 `TestConnectionInputPrivacy` 检查文本、JSON、YAML 中的输入回显，并验证调用方能收到查询结果。
 
 修订 `b2f2b62acf9b` 中，`pg psql` 将库名作为单个参数传入，并在命令提示中按需加引号。修订 `e96797677445` 的 `go test ./cmd -run '^TestConnectionInputPrivacy$'` 检查文本、JSON 和 YAML 下的 exporter 端口退出码及输入脱敏。修订 `9f5038e5afb3` 的 RPM 初始化测试和命令注解测试验证构建用户的权限要求。
+
+2026-12-04 用 `go test ./internal/ancs ./cmd` 核对公开命令树的 JSON 与 YAML 参数序列化。定向测试涵盖 `pt set` 的重复赋值、原生参数边界和 fork 的条件参数。在 PostgreSQL 容器中，`pg fork --list` 可返回空列表，同时指定名字和 `--list` 会以参数错误退出（状态 2）。 [0e3b82f](https://github.com/pgsty/pig/commit/0e3b82fdc47c6f3492ff24ab3764c91a7daf34fb) · [49f6911](https://github.com/pgsty/pig/commit/49f69118cac8b58b90fadac2fa6836f18ef548ff)
 
 ## 当前状态 {#status}
 
