@@ -63,7 +63,8 @@ front matter 与正文的具体形态见下面「发布注记写成 OINK 的原�
 
 正文里不要硬写版本号，用站点参数：
 
-- `{{< param version >}}` —— pig 自身版本（对应 `internal/config.PigVersion`）
+- `{{< param version >}}` —— 已发布的 PIG 稳定版，安装、下载与发布索引使用此值
+- `{{< param source_version >}}` —— 当前手册对应的源码版本（对应 `internal/config.PigVersion`）
 - `{{< param pigsty_version >}}` —— pig 内嵌的 Pigsty 版本（`internal/config.PigstyVersion`）
 - `{{< param pgext_count >}}` —— 已打包扩展数量
 
