@@ -198,7 +198,7 @@ pig inv cmdb disable                     # 切回 pigsty.yml
 开发版在提交 `load` 前回读写入的声明，并核对动态清单中的组成员和主机变量表的主机集合。
 回读失败会回滚本次替换，保留原有声明。新库可从只有全局变量、零台主机的清单开始使用。
 如果旧库在首次导入时失败，或一个空组导致所有主机都读不出来，可给现有库单独迁移 `pigsty.inventory` 视图。
-只使用静态 YAML 的部署无需迁移。 [已有 CMDB 的迁移与回滚](https://github.com/pgsty/pigsty/tree/c9f6bbfd613112f7ac14c3f46c7315ce520b6fbb/files/migration/cmdb-inventory)
+按配套 Pigsty 源码的 `files/migration/cmdb-inventory/README.md` 保存旧视图、执行迁移，再用 `pig inv cmdb check` 复核。在已有库上执行 `cmdb init` 会替换整个模式。只使用静态 YAML 的部署无需迁移。 [迁移脚本与回滚步骤](https://github.com/pgsty/pigsty/tree/c9f6bbfd613112f7ac14c3f46c7315ce520b6fbb/files/migration/cmdb-inventory)
 
 目标数据库依次取 `-d, --database`（数据库名、URI 或 libpq 连接串）、环境变量 `METADB_URL`、`service=meta`。
 目标文件已存在且内容不同时，`dump` 不会覆盖，除非加 `-f, --force`。`enable` 与 `disable` 也支持 `--plan`。

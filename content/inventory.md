@@ -215,7 +215,7 @@ The development version reads the declarations back before committing a `load`. 
 membership and the host keys in the dynamic inventory’s variable map. A failed check rolls back the
 replacement. New databases support an inventory with only global variables and zero hosts. If an older
 CMDB fails its first load or an empty group prevents Ansible from seeing other hosts, migrate the
-`pigsty.inventory` view on that database. Static YAML deployments need no migration. [Existing CMDB migration and rollback](https://github.com/pgsty/pigsty/tree/c9f6bbfd613112f7ac14c3f46c7315ce520b6fbb/files/migration/cmdb-inventory)
+`pigsty.inventory` view on that database. Use `files/migration/cmdb-inventory/README.md` from the matching Pigsty checkout to save the current view, apply the migration, and verify it with `pig inv cmdb check`. Running `cmdb init` on an existing CMDB replaces its schemas. Static YAML deployments need no migration. [Migration scripts and rollback procedure](https://github.com/pgsty/pigsty/tree/c9f6bbfd613112f7ac14c3f46c7315ce520b6fbb/files/migration/cmdb-inventory)
 
 The database is selected with `-d, --database` (a database name, URI, or libpq connection string),
 then the `METADB_URL` environment variable, then `service=meta`. `dump` will not overwrite a file

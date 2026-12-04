@@ -158,6 +158,8 @@ The matrix covers EL 8/9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 on x86_6
 PostgreSQL 15–19. `n/a` marks a combination that does not apply, such as PostgreSQL 19 on EL 8 or a
 major the extension does not support; an empty cell means there is no package for it.
 
+When upgrading from v1.11.0, PG 14 leaves the embedded matrix and PG 19 enters the stable window. The general default remains PG 18 when there is no explicit target or active installation. PG 20 is an opt-in testing target.
+
 ## Install and remove {#install-and-remove}
 
 ### ext add {#ext-add}
