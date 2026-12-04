@@ -2,7 +2,7 @@
 title: "危险操作只有一套语法：PIG 运维 CLI 安全契约"
 linkTitle: "运维 CLI 安全"
 date: 2026-07-02
-lastmod: 2026-12-03
+lastmod: 2026-12-04
 description: "PIG 如何分离底层原语与编排器、显式表达破坏性意图，并防止别名或结构化输出改变操作含义。"
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-07-02<br>
 > **状态：** `pg`、`pb`、`pt`、`pitr` 已于 v1.5.0 交付；2026-08-29 的 `do` 与 `build proxy` 修订随 [v1.8.1](/zh/release/pig-1.8.1/) 发布，2026-10-16 至 2026-10-17 的验收修订随 [v1.10.0](/zh/release/pig-1.10.0/) 发布。2026-11-10 的移除修订与 2026-11-11 的执行修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) 实现，并随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。<br>
-> **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 的修订已实现（Implemented，尚未发版），实现提交见[验证章节](#verification)。<br>
+> **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 和 2026-12-04 的修订已实现（Implemented，尚未发版），实现提交见[验证章节](#verification)。<br>
 > **当前参考：** [`pig pg`](/zh/pg/)、[`pig pb`](/zh/pb/)、[`pig pitr`](/zh/pitr/)、[`pig do`](/zh/do/)、[`pig build`](/zh/build/)、[`pig repo`](/zh/repo/) 与 [`pig ext`](/zh/ext/)<br>
 > **范围：** PIG 实现的运维命令；透明上游命令继续采用上游的确认与退出行为。
 
@@ -138,6 +138,8 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
 - `ext link` 解析调用者相对路径，在修改链接前拒绝系统根目录与不安全的 profile 字面值。
   通用文件写入在无法读取原权限时，不猜测并改用 `0644`。
 
+2026-12-04 确定具名 `repo rm`（包括 `all`）直接删除模块文件，必须由操作者确认。脚本传 `-y`。无参数的 `repo rm` 和 `repo set` 自动备份，现有无人值守调用继续有效。两种 `repo rm` 均可用 `--plan` 核对范围与缓存刷新。
+
 ## 影响 {#impact}
 
 部分历史缩写被移除，一些脚本需要采用 cluster-first 或显式目标语法。
@@ -203,6 +205,8 @@ Linux PostgreSQL 18.6 验收还检查私有 PGDATA、进程身份、跨用户写
 2026-11-27 的修订已在本地提交 `4fe582c6d49064b4fcb686bbcd0b63fe55e79111` 与 `9e99b4d9980ea271c2296a8b8adbdf5465bc178d` 实现（合入 `8b191e3cd3bb57d14d612cd0b56ffc6779f1d46e`），覆盖 `initdb` 可运行预检与私密参数重试提示、fork/pgBackRest/PITR 调用者相对路径解析、pgBackRest 分类诊断及 PITR 恢复前失败时的 Patroni 停止状态报告。
 
 2026-12-03 用本地修订 `c566ce921107` 在 PostgreSQL 18.7 和 pgBackRest 2.60.0 上执行了命名还原点演练。全量备份后，源库在还原点前后各提交一行。用 `--no-restart` 旁路恢复，再单独启动恢复实例，回放在还原点暂停，只读到第一行，此时源库仍有两行。随后用 `--delta` 原地恢复，回放在同一处暂停，也只读到第一行。[恢复演练](/zh/pitr/#verify-a-restore-point)
+
+2026-12-04 在 Debian 容器验证了文本、JSON 和 YAML。拒绝确认及预览后原文件仍在，具名删除只移走选定的 `.list` 并报告保留的同名 `.sources`。结构化拒绝返回 `111001`（退出 7），重试命令保留模块和 `--update`。无参数备份实际移动的文件与预览逐项一致。 [c025d8a](https://github.com/pgsty/pig/commit/c025d8a1691e0f601793309f3c474f5a1afdfcb1)
 
 ## 当前状态 {#status}
 

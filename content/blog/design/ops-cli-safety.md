@@ -2,7 +2,7 @@
 title: "One Grammar for Dangerous Work: PIG's Operations CLI Safety Contract"
 linkTitle: "Operations CLI Safety"
 date: 2026-07-02
-lastmod: 2026-12-03
+lastmod: 2026-12-04
 description: "How PIG separates primitives from orchestrators, makes destructive intent explicit, and prevents aliases or structured output from changing operational meaning."
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -12,7 +12,7 @@ draft: false
 
 > **Decision date:** 2026-07-02<br>
 > **Status:** Released for `pg`, `pb`, `pt`, and `pitr` by v1.5.0; the 2026-08-29 `do` and `build proxy` refinements shipped in [v1.8.1](/release/pig-1.8.1/), and the 2026-10-16 to 2026-10-17 acceptance refinements shipped in [v1.10.0](/release/pig-1.10.0/). The 2026-11-10 removal and 2026-11-11 execution refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) shipped in [v1.11.0](/release/pig-1.11.0/).<br>
-> **Latest refinement:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the 2026-11-27 refinement is Implemented (not yet released). Implementation commits are listed under [verification](#verification).<br>
+> **Latest refinement:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the 2026-11-27 and 2026-12-04 refinements are Implemented and await release. Implementation commits are listed under [verification](#verification).<br>
 > **Current reference:** [`pig pg`](/pg/), [`pig pb`](/pb/), [`pig pitr`](/pitr/), [`pig do`](/do/), [`pig build`](/build/), [`pig repo`](/repo/), and [`pig ext`](/ext/)<br>
 > **Scope:** PIG-owned operational commands; transparent upstream commands retain upstream confirmation and exit behavior.
 
@@ -167,6 +167,8 @@ The 2026-11-12 review closes additional target-isolation and validation gaps:
 - `ext link` resolves caller-relative paths and rejects system roots and unsafe profile literals
   before changing the link. Generic file writes do not guess `0644` when the existing mode is unreadable.
 
+The 2026-12-04 decision requires confirmation for named `repo rm`, including `all`, because it deletes module files without a backup. Scripts pass `-y`. Zero-operand `repo rm` and `repo set` retain unattended backup. Both removal forms support `--plan` for inspecting file targets and a requested cache refresh.
+
 ## Consequences {#impact}
 
 Some historical shorthand disappeared and some scripts had to adopt cluster-first or explicit
@@ -240,6 +242,8 @@ The 2026-11-10 through 2026-11-12 refinements are included in [v1.11.0](https://
 The 2026-11-27 refinement is implemented in local revisions `4fe582c6d49064b4fcb686bbcd0b63fe55e79111` and `9e99b4d9980ea271c2296a8b8adbdf5465bc178d` (merged in `8b191e3cd3bb57d14d612cd0b56ffc6779f1d46e`), covering `initdb` preflight and private-argument retry hints, caller-relative fork/pgBackRest/PITR paths, classified pgBackRest failures, and PITR stopped-Patroni reporting.
 
 On 2026-12-03, the named restore-point drill ran on local revision `c566ce921107` with PostgreSQL 18.7 and pgBackRest 2.60.0. After a full backup, the source committed one row before the restore point and one after it. The drill restored a side instance with `--no-restart` and started it separately. Replay paused with only the first row, while the source still contained both. An in-place restore with `--delta` then paused at the same point with only the first row. [Recovery drill](/pitr/#verify-a-restore-point)
+
+On 2026-12-04 a Debian container exercised text, JSON, and YAML. A refusal and a preview left the original files intact. Confirmed removal deleted the selected `.list` and reported the retained `.sources`. Structured refusal returned `111001` (exit 7) with retries preserving the modules and `--update`. The zero-operand backup moved the same files listed by its preview. [c025d8a](https://github.com/pgsty/pig/commit/c025d8a1691e0f601793309f3c474f5a1afdfcb1)
 
 ## Current status {#status}
 

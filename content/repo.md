@@ -54,8 +54,8 @@ individual repositories.
 
 Optional modules add third-party repositories: `extra` (PGDG non-free, TimescaleDB, Citus),
 `beta` (PGDG testing repository for the development branch's PostgreSQL 20 target), `percona` (Percona PostgreSQL with pg_tde), `groonga`
-(PGroonga), `llvm`, `nginx`, `docker`, `grafana`, `haproxy`, `redis`, `mongo`, `mysql`, `click`
-(ClickHouse), `kube`, and `gitlab`.
+(PGroonga), `llvm`, `nginx`, `docker`, `grafana`, `haproxy`, `redis`, `mongo`, `mysql`, `kube`,
+and `gitlab`.
 
 Not every repository exists on every platform; for example, PGDG publishes no PostgreSQL 19
 packages for EL 8. PIG keeps only what applies to the host's OS release and architecture. Run
@@ -95,13 +95,14 @@ List the modules and repositories available on this host's OS and architecture.
 
 ```bash
 pig repo list                    # filtered for this host
-pig repo list all                # the whole catalog, unfiltered
+pig repo list all                # all catalog entries across platforms
 ```
+
+On Linux, JSON and YAML return the host's module selection in `modules`. With `all`, `repos` contains every catalog row, including its `module` and host availability. On macOS, the default `repos` is `[]`. Use `all` to browse the catalog there. Every row is marked unavailable, and `modules` lists cross-platform names for browsing.
 
 ### repo info {#repo-info}
 
-Show the definition of modules or repositories: URLs for each region, metadata, and the exact
-`.repo` or `.list` content PIG would write.
+Show regional URLs, metadata, and the catalog's default-region rendering. When you add a source, `--region`, `-I`, and any matching distribution keyring on the host determine the installed definition.
 
 ```bash
 pig repo info pgsql
@@ -166,18 +167,18 @@ pig repo set all docker -m       # add Docker, using China mirrors
 
 ### repo rm {#repo-rm}
 
-Remove repository definitions.
+Preview or remove repository definitions.
 
 ```bash
-pig repo rm                      # move every definition to the backup directory
-pig repo rm pgdg                 # delete the pgdg module's file
-pig repo rm node pigsty -u       # delete two modules and refresh metadata
+pig repo rm pgdg --plan          # show the path before deleting it
+pig repo rm pgdg                 # confirm at the prompt
+pig repo rm node pigsty -yu      # delete both files and refresh metadata in a script
+pig repo rm                      # move current definitions to the backup directory
 ```
 
-With no arguments, `repo rm` moves every repository file to the backup directory, the same backup
-`repo set` makes. With module names, it deletes only those module files; `all` means the `node`,
-`infra`, and `pgsql` files, not every file on the host. Removing a module that is not configured
-succeeds.
+Named removal deletes matching `.repo` files on EL or `.list` files on Debian and Ubuntu without a backup. `all` selects `node`, `pgsql`, and `infra`. An already absent module succeeds. PIG reports the path of a same-named Deb822 `.sources` file that remains in place.
+
+JSON and YAML execution require `-y` for named removal. A missing confirmation exits 7 and returns commands to preview or confirm the same request. With no operands, `repo rm` uses the same unattended backup as `repo set`. An existing backup of the same name can be overwritten. Use `pig repo rm --plan` to see each source and destination.
 
 ### repo update {#repo-update}
 
@@ -193,11 +194,6 @@ pig repo update
 PIG's built-in catalog is [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml).
 Each repository lists the OS releases and architectures it supports and a URL per region. `--region`
 selects a regional URL and falls back to `default` when a repository has none for that region.
-
-For ClickHouse, `pig repo add click --region china -u` configures both TUNA and Aliyun.
-APT's mirror list prefers TUNA, which redirects to ClickHouse. DNF's `baseurl` list
-prefers Aliyun. A fresh installation can select an older version from the fallback.
-A pinned version can be downloaded only from a mirror that carries it.
 
 To change a definition, put your own catalog in `~/.pig/repo.yml`, using the file above as the
 format reference. PIG uses it instead of the built-in one.
@@ -227,6 +223,10 @@ pig repo reload
 This overwrites `~/.pig/repo.yml`. Keep a copy of local changes before reloading, and delete the
 file to go back to the catalog built into your PIG version.
 
+On EL, upgrade the PIG binary before reloading the shared catalog from v1.11.0. With the current catalog, v1.11.0 can write a literal `${admin_ip}` into the local repository URL and omit the key required for TimescaleDB metadata verification.
+
+After upgrading, reload an old catalog cache to pick up the removal of the ClickHouse server source. To delete an existing PIG-managed `click.repo` or `click.list`, run `pig repo rm click --plan` and then `pig repo rm click -y`. The PostgreSQL extension `pg_clickhouse` remains in the extension catalog.
+
 ## Signing keys {#repo-key}
 
 `pig repo add pgsql -u` prepares the Pigsty and PGDG keys before writing the sources and
@@ -238,7 +238,7 @@ policy shipped in [v1.9.0](/release/pig-1.9.0/) and its APT reconciliation in [v
 | Debian and Ubuntu archives | PIG normally writes the distribution’s archive keyring under `/usr/share/keyrings/`. When adding the same built-in archive URI and suite as a retained source, PIG uses the retained path to the same keyring, or follows the legacy source’s use of APT’s default trusted keys. |
 | Other online APT sources | `signed-by` names the publisher’s key under `/etc/apt/keyrings/pig/`. APT authenticates the Release file and follows its checksums to packages. |
 | Online RPM sources | `gpgcheck=1` checks package signatures. `gpgkey` points DNF or Yum to local keys under `/etc/pki/rpm-gpg/pig/`. |
-| TimescaleDB and ClickHouse on EL | Their published configurations use `repo_gpgcheck=1` and `gpgcheck=0`. DNF authenticates the metadata and checks package digests against it. GitLab enables both checks and supplies both signing keys. |
+| TimescaleDB on EL | The published configuration uses `repo_gpgcheck=1` and `gpgcheck=0`. DNF authenticates the metadata and checks package digests against it. GitLab enables both checks and supplies both signing keys. |
 | `pigsty-local` and `repo boot` | The offline workflow builds unsigned indexes. Selecting this source explicitly trusts the local bundle or intranet serving it. |
 {.full-width}
 
@@ -260,7 +260,8 @@ policy, or use `repo set` when you intend to replace all sources.
 
 **Custom catalogs.** Use `key: pgdg-apt`, for example, to use a bundled signer. A repository
 with its own key can specify `meta.signed-by` on APT or `meta.gpgkey` on EL. Choose one
-mechanism per entry. APT’s sandbox user (normally `_apt`) needs read access to the key and search
+mechanism per entry. On APT, `meta.signed-by` accepts absolute keyring paths and 40-hex OpenPGP
+fingerprints separated by commas or spaces. A trailing `!` requires an exact signing key. PIG preserves the order, uppercases fingerprints, and writes comma-separated references. Match the order in existing entries for the same URI and suite. APT’s sandbox user (normally `_apt`) needs read access to the key and search
 permission on its parent directories. On EL, separate multiple key references with spaces or commas.
 DNF or Yum imports keys when verifying metadata or packages, into the keyring for that check.
 A keyless row in an older catalog inherits the bundled policy when its name and canonical upstream

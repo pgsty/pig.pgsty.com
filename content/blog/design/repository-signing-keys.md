@@ -2,7 +2,7 @@
 title: "Bind repository definitions to publisher signing keys"
 linkTitle: "Repository signing keys"
 date: 2026-12-02
-lastmod: 2026-12-03
+lastmod: 2026-12-04
 description: "Scope APT trust to each publisher, enable native RPM verification, and distribute reviewed certificates with PIG."
 tags: [repo, catalog]
 weight: 93
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-02<br>
-> **Status:** Implemented in development revision `e268d57`.<br>
+> **Status:** Implemented through development revision `317b541`.<br>
 > **Current reference:** [Repository signing keys](/repo/#repo-key)<br>
 > **Scope:** Online catalog repositories, their keys, and migration of existing definitions.
 
@@ -53,11 +53,11 @@ maintained by the distribution. [APT source options](https://manpages.debian.org
   is shared. Metadata verification uses a separate native keyring for each repository.
   For explicit `gpgkey` references, the package manager decides when and where to import the key.
   [DNF configuration](https://dnf.readthedocs.io/en/latest/conf_ref.html)
-- TimescaleDB and ClickHouse on EL authenticate metadata and the package digests it carries.
+- TimescaleDB on EL authenticates metadata and the package digests it carries.
   GitLab publishes separate metadata and package keys, and PIG enables both checks. An initial
   DNF/Yum refresh may approve metadata key imports for matching generated stanzas with verified
   local key bytes. The host-wide refresh follows the administrator’s native confirmation policy.
-  [TimescaleDB configuration](https://packagecloud.io/install/repositories/timescale/timescaledb/config_file.repo?os=el&dist=9), [ClickHouse configuration](https://packages.clickhouse.com/rpm/clickhouse.repo), [GitLab signing keys](https://docs.gitlab.com/omnibus/update/package_signatures/)
+  [TimescaleDB configuration](https://packagecloud.io/install/repositories/timescale/timescaledb/config_file.repo?os=el&dist=9), [GitLab signing keys](https://docs.gitlab.com/omnibus/update/package_signatures/)
 - Re-adding a module replaces its old trust options. On APT, active definitions for a shared URI and
   suite must agree across selected modules and retained files. Disabled Deb822 stanzas are skipped.
   For the same built-in distribution archive, additive setup follows a retained source’s
@@ -66,15 +66,17 @@ maintained by the distribution. [APT source options](https://manpages.debian.org
   them if the package manager exits with an error. PIG runs `apt-get update` using the host’s
   configured error mode.
 - The local bundle stays an explicit unsigned source. Older catalogs inherit published bindings
-  by repository name and canonical upstream unless they explicitly disable verification. A selected
-  entry that combines a bundled signer with a verification bypass is rejected. A private publisher can supply native key references.
+  by repository name and canonical upstream unless they explicitly disable verification, including
+  retired PGDG entries retained in a cached catalog. A selected
+  entry that combines a bundled signer with a verification bypass is rejected. A private publisher can supply native key references,
+  including 40-hex OpenPGP fingerprints and `!` subkey qualifiers in APT `signed-by`.
   Selecting a repository with an unrecognized key on the current platform raises an error before
   key installation or repository file changes. Other modules remain usable.
 
 ## Impact {#impact}
 
-The binary carries 38 armored certificate files. The two system keyring references add no
-certificate payload. A user can configure any of the 75 built-in online entries without
+The binary carries 37 armored certificate files. The two system keyring references add no
+certificate payload. A user can configure any of the 73 built-in online entries without
 fetching a signing key. The two `pigsty-local` definitions cover offline or intranet use.
 
 Run `python3 bin/repo-keys.py` to check the release inputs offline. Maintainers can use
@@ -85,7 +87,8 @@ fingerprint. The checker reports upcoming primary and signing subkey expirations
 It reports retired signing subkeys and requires a usable signer on each certificate.
 Re-adding the repository installs the new file atomically. When the Pigsty certificate itself changes, update the installation guide’s shared `pigsty_key_sha256` parameter for first-time installations.
 
-`repo reload` distributes repository definitions. New trust anchors ship in a PIG release.
+`repo reload` distributes repository definitions. New trust anchors ship in a PIG release, and
+the release workflow runs `python3 bin/repo-keys.py`.
 During a rotation, a group may carry both authorized keys for the overlap period. Removing a
 key reference from the catalog does not revoke keys previously imported into RPM’s databases.
 Revocation requires the publisher’s native key removal procedure as well.
@@ -131,6 +134,8 @@ With the vendor sources present, `pig repo add --region default` followed by
 The Debian 12 check covered both one-line and Deb822 sources. On AlmaLinux 9, a custom
 metadata-only key authenticated ClickHouse repodata without entering the RPM package key database.
 An unavailable replacement restored the old definitions and left the package key database intact.
+
+On 2026-12-04, the certificate check covered 37 embedded files. A local repository signed its InRelease with a signing subkey. With both PIG-generated and handwritten sources, `apt-get update` accepted the primary family fingerprint and rejected an unrelated fingerprint on Debian 12 (APT 2.6.2) and Debian 13 (APT 3.0.4). An exact subkey fingerprint ending in `!` succeeded on Debian 12 and was rejected on Debian 13 with both source files in this fixture. A separate `apt-get indextargets` check parsed the preview. A different signing-reference order on a retained entry for the same URI and suite stopped PIG before it wrote the new file. [317b541](https://github.com/pgsty/pig/commit/317b541ba578d1d3041d6992cfcc3edc09501688)
 
 ## Status {#status}
 

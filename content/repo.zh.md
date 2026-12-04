@@ -48,7 +48,7 @@ pig repo set                     # 备份全部定义，写入 node + infra + pg
 
 可选模块用于添加第三方仓库：`extra`（PGDG non-free、TimescaleDB、Citus）、`beta`（开发分支为 PostgreSQL 20 预留的 PGDG 测试仓库）、
 `percona`（带 pg_tde 的 Percona PostgreSQL）、`groonga`（PGroonga）、`llvm`、`nginx`、`docker`、`grafana`、`haproxy`、
-`redis`、`mongo`、`mysql`、`click`（ClickHouse）、`kube`、`gitlab`。
+`redis`、`mongo`、`mysql`、`kube`、`gitlab`。
 
 并非每个仓库在所有平台上都存在，例如 PGDG 没有为 EL 8 发布 PostgreSQL 19 软件包。PIG 只保留适用于本机操作系统版本和架构的仓库，
 用 `pig repo list` 查看本机的结果。
@@ -83,12 +83,14 @@ APT 按 URI 和 suite 合并软件源。同一个 Release 的信任选项必须�
 
 ```bash
 pig repo list                    # 按本机过滤
-pig repo list all                # 完整目录，不过滤
+pig repo list all                # 列出全平台目录条目
 ```
+
+在 Linux 上，JSON 和 YAML 的 `modules` 按本机系统和架构选择，加 `all` 后，`repos` 列出全部条目及各自的模块和可用状态。在 macOS 上，默认的 `repos` 是 `[]`。加 `all` 可以浏览全部条目，每条都标为本机不可用，`modules` 提供跨平台的模块名称。
 
 ### repo info {#repo-info}
 
-显示模块或仓库的定义：各地区的 URL、元数据，以及 PIG 将写入的 `.repo` 或 `.list` 文件内容。
+显示各地区 URL、元数据和按默认地区渲染的目录定义。添加源时，`--region`、`-I` 及本机已有的发行版密钥环共同决定最终写入的内容。
 
 ```bash
 pig repo info pgsql
@@ -149,16 +151,18 @@ pig repo set all docker -m       # 加上 Docker，使用中国镜像
 
 ### repo rm {#repo-rm}
 
-移除仓库定义。
+预览或移除仓库定义。
 
 ```bash
-pig repo rm                      # 把全部定义移到备份目录
-pig repo rm pgdg                 # 删除 pgdg 模块的文件
-pig repo rm node pigsty -u       # 删除两个模块并刷新元数据
+pig repo rm pgdg --plan          # 查看准备删除的文件路径
+pig repo rm pgdg                 # 在终端确认后删除
+pig repo rm node pigsty -yu      # 在脚本里删除两个模块并刷新缓存
+pig repo rm                      # 把当前定义移入备份目录
 ```
 
-不带参数时，`repo rm` 把所有仓库文件移到备份目录，与 `repo set` 的备份相同。带模块名时，只删除这些模块的文件；
-`all` 指的是 `node`、`infra`、`pgsql` 三个模块的文件，而不是主机上的全部文件。删除一个本来就没配置的模块也算成功。
+带模块名时，EL 上删除对应的 `.repo`，Debian 和 Ubuntu 上删除对应的 `.list`，直接删除前没有备份。`all` 选中 `node`、`pgsql`、`infra` 三个模块。目标本来就不存在也算成功。如果同名 Deb822 `.sources` 文件仍在，输出会给出它的路径。
+
+JSON 和 YAML 模式执行具名删除时需要 `-y`。缺少确认会以状态码 7 退出，并给出保留原参数的预览和执行命令。无参数的 `repo rm` 与 `repo set` 一样自动备份，已有同名备份会被覆盖。用 `pig repo rm --plan` 可逐一查看来源和目的路径。
 
 ### repo update {#repo-update}
 
@@ -173,10 +177,6 @@ pig repo update
 PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml)。
 其中每个仓库都写明了支持的操作系统版本、架构，以及各地区的 URL。`--region` 选择对应地区的 URL，
 某个仓库没有该地区的 URL 时退回 `default`。
-
-`pig repo add click --region china -u` 为 ClickHouse 配置清华 TUNA 和阿里云两个入口。
-APT 的镜像列表优先使用清华，清华会重定向到 ClickHouse。DNF 的 `baseurl` 列表优先使用阿里云。
-从备站刷新后，新装机器可能选到旧版。固定安装某个版本时，所用镜像必须有对应的包。
 
 要修改仓库定义，把自己的目录放到 `~/.pig/repo.yml`，格式参照上面的文件。该文件存在时，PIG 用它代替内置目录。
 在同一操作系统版本、同一架构上可用的仓库必须各用一个名称。
@@ -200,6 +200,10 @@ pig repo reload
 
 该命令会覆盖 `~/.pig/repo.yml`。有本地修改的话先备份；删除该文件即可回到当前 PIG 版本内置的目录。
 
+EL 上使用 v1.11.0 的用户应先升级 PIG 二进制，再重载公共目录。旧程序读取当前目录时，可能把字面量 `${admin_ip}` 写进本地源 URL，或漏写 TimescaleDB 校验元数据所需的公钥。
+
+升级后，重载旧目录缓存即可移除 ClickHouse 服务端源条目。清理主机上已有的 `click.repo` 或 `click.list`，先执行 `pig repo rm click --plan` 核对路径，再执行 `pig repo rm click -y`。PostgreSQL 扩展 `pg_clickhouse` 仍在扩展目录中。
+
 ## 签名密钥 {#repo-key}
 
 开发版执行 `pig repo add pgsql -u` 时，会先准备 Pigsty 和 PGDG 各自的公钥，再写入源文件并刷新索引。
@@ -210,7 +214,7 @@ pig repo reload
 | Debian、Ubuntu 系统仓库 | PIG 通常写入 `/usr/share/keyrings/` 下的发行版归档密钥环。追加内置系统源时，若保留的源具有相同 URI 和 suite，PIG 沿用其指向同一密钥环的路径。旧源使用 APT 默认信任库时，两条定义都省略 `signed-by`。 |
 | 其他在线 APT 源 | `signed-by` 指向 `/etc/apt/keyrings/pig/` 下对应发布方的公钥。APT 验证 Release 签名，再依据校验和验证索引和软件包。 |
 | 在线 RPM 源 | `gpgcheck=1` 校验 RPM 包签名，`gpgkey` 指向 `/etc/pki/rpm-gpg/pig/` 下的公钥，由 DNF 或 Yum 使用。 |
-| EL 上的 TimescaleDB、ClickHouse | 两家上游采用 `repo_gpgcheck=1` 和 `gpgcheck=0`。DNF 验证元数据签名，再按元数据校验包摘要。GitLab 同时开启两项校验，分别提供元数据与软件包签名公钥。 |
+| EL 上的 TimescaleDB | 上游采用 `repo_gpgcheck=1` 和 `gpgcheck=0`。DNF 验证元数据签名，再按元数据校验包摘要。GitLab 同时开启两项校验，分别提供元数据与软件包签名公钥。 |
 | `pigsty-local` 与 `repo boot` | 离线流程生成无签名索引。选择这个源意味着信任本地软件包或提供它的内网服务。 |
 {.full-width}
 
@@ -226,7 +230,7 @@ APT 遇到网络错误也可能返回成功。如果需要让这类错误触发�
 可以调整该源的签名配置。需要接管整台主机的仓库时，可用 `repo set` 统一替换。
 
 **自定义目录。** 例如 `key: pgdg-apt` 会引用内置的 PGDG APT 公钥。自有密钥可通过 APT 的 `meta.signed-by` 或 EL 的
-`meta.gpgkey` 指定，每条定义任选一种方式。APT 沙箱用户（默认为 `_apt`）需要能读取公钥，并能遍历各级父目录。
+`meta.gpgkey` 指定，每条定义任选一种方式。APT 的 `meta.signed-by` 支持绝对路径密钥环文件和 40 位十六进制 OpenPGP 指纹。末尾的 `!` 要求签名密钥精确匹配。输入可用逗号或空格分隔，写入时保留顺序，指纹转为大写，各项用逗号连接。同一 URI 和 suite 如有多条定义，签名项顺序需一致。APT 沙箱用户（默认为 `_apt`）需要能读取公钥，并能遍历各级父目录。
 EL 上的多把公钥可用空格或逗号分隔。DNF 或 Yum 在校验元数据或软件包时，将公钥导入相应的密钥库。
 旧目录中没有声明公钥的条目，如果仓库名和默认上游 URL 与内置定义匹配，会继承对应的签名策略，显式关闭校验的条目除外。
 如需免签，省略 `key` 并配置原生信任选项。
