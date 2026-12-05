@@ -111,8 +111,8 @@ How the target is chosen:
   `PGHOST` and `PGPORT` in the environment.
 - `clone` selects the server with `--port`. `fork` uses `--src-data` and `--src-port`; `-D` also
   sets the fork source.
-- Without `-v`, PIG reads `PG_VERSION` from the data directory, then falls back to the default
-  PostgreSQL installation it finds.
+- Commands such as `start` and `stop` read `PG_VERSION` to select the binaries when `-v` is omitted.
+  `init` uses the detected default installation even when replacing an existing cluster. Pass `-v` to select the new cluster's major.
 
 PIG runs the PostgreSQL tools as the database OS user and resolves relative paths from your current
 directory before switching; see [Running as the database user](/cmd/#run-as-dbsu).
@@ -127,7 +127,7 @@ Create a new data directory with `initdb`. PIG picks the defaults:
 - Encoding is `UTF8`. PostgreSQL 17 and later use the built-in `C.UTF-8` locale; earlier versions
   use the system `C.UTF-8` locale, or `C` when it is missing. For another locale or encoding, run
   `initdb` yourself.
-- The target must be empty or creatable by the database OS user. Create it in advance when its
+- For a first initialization, the target must be empty or creatable by the database OS user. Create it in advance when its
   parent is not writable by that user, for example
   `sudo install -d -m 700 -o postgres -g postgres /pg/data-demo`.
 
@@ -135,25 +135,23 @@ Create a new data directory with `initdb`. PIG picks the defaults:
 pig pg init                      # initialize /pg/data
 pig pg init -v 18 -D /data/pg18  # PostgreSQL 18 in another directory
 pig pg init -K                   # without data checksums
-pig pg init -- --waldir=/wal     # extra initdb arguments go after --
-pig pg init -f                   # wipe an existing directory and initialize again
+pig pg init -- --waldir=/wal     # use a prepared, empty WAL directory
+pig pg init -v 18 -D /data/pg18 --force  # replace this stopped cluster with PG 18
 ```
 
 | Option | Short | Description |
 |:---|:---|:---|
 | `--no-data-checksums` | `-K` | Disable data checksums |
-| `--force` | `-f` | Remove an existing data directory, then initialize |
+| `--force` | `-f` | Replace a stopped cluster whose data directory contains `PG_VERSION` |
 | `--yes` | `-y` | Skip the confirmation for `--force` |
 {.full-width}
 
-Encoding, locale, and checksum options cannot be passed after `--`; they would override the
-defaults above.
+PIG reserves initdb’s data directory, encoding, locale and checksum options. It also reserves `--show`, `--sync-only`, `--version` and `--help`. Supplying these after `--` fails before initialization.
 
 > [!WARNING]
-> `--force` deletes the existing data directory. PIG asks first and refuses when PostgreSQL is
-> running there, or when it cannot tell whether it is. If the extra `initdb` arguments may carry
-> secrets, such as `-c NAME=VALUE`, PIG does not echo a retry command; repeat your original command
-> with `--yes` placed before `--`.
+> Have a recoverable backup before using `--force`. The database OS user must be able to remove and recreate the data directory in its parent. If PGDATA is a mount point or its parent is unwritable, recursive removal can delete cluster files before it reports failure.
+>
+> After confirmation, PIG verifies that the instance is stopped and checks the supplied `initdb` options and server settings as the database OS user. Use an absolute external WAL path that this user can create, or an existing empty, writable directory. Keep `--pwfile` in a readable, nonempty regular file outside PGDATA so it survives removal. If initialization fails after deletion, restore from backup. When retrying with sensitive arguments such as `-c NAME=VALUE`, add `--yes` before `--` in the original command.
 
 ### pg start {#pg-start}
 
@@ -358,8 +356,9 @@ Check the dry run first.
 ### pg clone {#pg-clone}
 
 Copy one database inside the same instance with `CREATE DATABASE ... TEMPLATE`, for example to
-give a developer a copy of production data on the same server. PostgreSQL 15 and later copy with
-`STRATEGY FILE_COPY`. On PostgreSQL 18 with `file_copy_method = clone` and a copy-on-write
+give a developer a copy of production data on the same server. Cloning requires PostgreSQL 14
+or later. On 15 and later PIG uses `STRATEGY FILE_COPY`. On 18 and later with
+`file_copy_method = clone` and a copy-on-write
 filesystem, the copy is a block-sharing clone. To copy the whole instance, use [`pg fork`](#pg-fork).
 
 ```bash
@@ -378,6 +377,8 @@ pig pg clone meta meta_dev --owner dev --port 5433
 | `--plan` | | Show the plan without cloning |
 | `--yes` | `-y` | Skip confirmation |
 {.full-width}
+
+Use plain database names for the source, destination and `--conn-db`. The CLI rejects connection URLs and names containing `=` before producing a plan.
 
 PostgreSQL cannot copy a database that has open sessions, so PIG terminates the sessions on the
 source database immediately before copying. Run it when that interruption is acceptable; PIG
@@ -520,7 +521,7 @@ restored backup. Throw it away when you are done.
 ```bash
 pig pg fork dev --plan       # show the copy method and target first
 pig pg fork dev              # copy /pg/data to /pg/data-dev, leave it stopped
-pig pg fork dev --start      # copy and start on the first free port from 15432
+pig pg fork start dev        # start the copy on its assigned port
 pig pg psql -D /pg/data-dev  # connect to the fork
 pig pg fork list             # list forks with port, state, and age
 pig pg fork rm dev --stop    # stop and delete it

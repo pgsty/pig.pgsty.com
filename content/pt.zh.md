@@ -72,7 +72,7 @@ PIG 参数必须写在原生命令之前。原生命令名一出现，后面的�
 |:---|:---|:---|
 | `--config-file` | `-c` | Patroni 或 patronictl 配置文件 |
 | `--dbsu` | | 执行 patronictl 的操作系统用户（默认取 `$PIG_DBSU`，否则 `postgres`）；没有 `-U` 简写 |
-| `--dcs-url` | `-d` | 覆盖 DCS 地址（别名 `--dcs`） |
+| `--dcs-url` | `-d` | 覆盖 DCS 地址（别名 `--dcs`），显式传空值会报错 |
 | `--insecure` | `-k` | 允许不校验证书的 TLS 连接 |
 {.full-width}
 

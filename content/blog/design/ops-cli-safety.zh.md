@@ -43,7 +43,7 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
 
 ## 契约 {#contract}
 
-恢复或清理备份时必须确定唯一的 stanza。配置含多个 stanza 时，`pb restore`、`pb expire`、`pb delete` 和 `pitr` 均要求显式指定 `--stanza`。执行建议只引用已确定的目标。过期预览只输出识别出的备份、WAL 和历史记录标识，遇到未知删除记录或警告时标为部分摘要。强制初始化会在删除 PGDATA 前检查用户传入的服务端参数和外部 WAL 目录。删除后初始化失败时，文本和结构化结果都会提示从备份恢复旧集群。 [恢复目标选择和备份过期预览](https://github.com/pgsty/pig/commit/c05bcc32491e97ac8e03aa063b32b81af93a47cc) · [初始化预检](https://github.com/pgsty/pig/commit/d3a774bd80a9595cfc151af5381b5c19da2a40a2)
+恢复或清理备份时必须确定唯一的 stanza。配置含多个 stanza 时，`pb restore`、`pb expire`、`pb delete` 和 `pitr` 均要求显式指定 `--stanza`。未能从多个 stanza 中确定目标时，计划不提供执行命令。过期预览只输出识别出的备份、WAL 和历史记录标识，遇到未知删除记录或警告时标为部分摘要。强制初始化会在删除 PGDATA 前检查用户传入的服务端参数和外部 WAL 目录。删除后初始化失败时，文本和结构化结果都会提示从备份恢复旧集群。 [恢复目标选择和备份过期预览](https://github.com/pgsty/pig/commit/c05bcc32491e97ac8e03aa063b32b81af93a47cc) · [初始化预检](https://github.com/pgsty/pig/commit/d3a774bd80a9595cfc151af5381b5c19da2a40a2)
 
 2026-11-27 修订（Implemented）要求强制初始化绑定已检查的目录，并在删除前验证 `initdb` 可运行。回放命令记录选定的数据库操作系统用户和端口。pgBackRest 的结构化诊断报告错误类别和原生退出码。PITR 在恢复文件前失败时也会说明 Patroni 是否已停止。
 

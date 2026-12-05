@@ -29,7 +29,7 @@ them onto a server is harder than it should be:
 - **Installing is not enabling.** Some extensions must be preloaded through
   `shared_preload_libraries` and need a restart before `CREATE EXTENSION` works.
 
-The development catalog lists [{{< param pgext_count >}} extensions](/ext/#catalog-count). It
+The bundled catalog lists [{{< param pgext_count >}} extensions](/ext/#catalog-count). It
 records, for each extension, the package name on every supported platform, the PostgreSQL versions
 it is built for, and what it needs at runtime. The packages themselves come from PGDG and from the
 Pigsty repositories, which build the extensions PGDG lacks for the same set of platforms.
@@ -80,15 +80,13 @@ check its [output, preview, and confirmation options](/cmd/#automation).
 
 ## Linux compatibility {#linux-compatibility}
 
-The development branch targets PostgreSQL **15 to 19**. [PIG v1.11.0](/release/pig-1.11.0/)
-targeted **14 to 18**, with 19 in beta. The table covers the development branch on **x86_64** and
-**aarch64**. Package operations normally use the active PostgreSQL installation and fall back to 18. See [version selection](/ext/#select-a-postgresql-installation) for kernel-specific defaults.
+PIG v{{< param source_version >}} supports PostgreSQL **15 to 19** on the platforms below, on **x86_64** and **aarch64**. For the PostgreSQL 14–18 matrix, see the [v1.11 manual](/v1.11/intro/#linux-compatibility). Package operations normally use the active PostgreSQL installation and fall back to 18. See [version selection](/ext/#select-a-postgresql-installation) for kernel-specific defaults.
 
 | OS code | Distribution | Version |
 |:---|:---|:---|
 | `el8` | RHEL, Rocky Linux, AlmaLinux | 8 (no PostgreSQL 19: PGDG does not build it) |
-| `el9` | RHEL, Rocky Linux, AlmaLinux | 9 |
-| `el10` | RHEL, Rocky Linux, AlmaLinux | 10 |
+| `el9` | RHEL, Rocky Linux, AlmaLinux | 9.7 or later for PGDG packages |
+| `el10` | RHEL, Rocky Linux, AlmaLinux | 10.1 or later for PGDG packages |
 | `d12` | Debian | 12 |
 | `d13` | Debian | 13 |
 | `u22` | Ubuntu | 22.04 LTS |

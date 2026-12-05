@@ -53,13 +53,14 @@ individual repositories.
 {.full-width .wide .expand}
 
 Optional modules add third-party repositories: `extra` (PGDG non-free, TimescaleDB, Citus),
-`beta` (PGDG testing repository for the development branch's PostgreSQL 20 target), `percona` (Percona PostgreSQL with pg_tde), `groonga`
+`beta` (PGDG testing repository for PostgreSQL 20), `percona` (Percona PostgreSQL with pg_tde), `groonga`
 (PGroonga), `llvm`, `nginx`, `docker`, `grafana`, `haproxy`, `redis`, `mongo`, `mysql`, `kube`,
 and `gitlab`.
 
 Not every repository exists on every platform; for example, PGDG publishes no PostgreSQL 19
 packages for EL 8. PIG keeps only what applies to the host's OS release and architecture. Run
-`pig repo list` to see the result for your host.
+`pig repo list` to see the result for your host. The supported PGDG baseline for EL 9 is 9.7 or later, and for EL 10 it is 10.1 or later (OpenSSL 3.5).
+On EL 8–10, the bundled EPEL definition excludes `pgbouncer` so it can come from the PostgreSQL repositories. For historical Debian 11 installations, `pgdg` uses the signed `bullseye-pgdg` archive, which receives no further package updates. Installations that need older system libraries also need matching [Debian archives](https://archive.debian.org/).
 
 ## Add or replace {#trust-and-configuration-ownership}
 
@@ -146,7 +147,7 @@ pig repo add local -I 192.0.2.10 -u  # use the HTTP repository on the admin node
 | `-I, --admin-ip` | IPv4 address substituted for `${admin_ip}` in repository URLs. Defaults to `127.0.0.1` |
 {.full-width}
 
-In the development version, `--admin-ip` selects the built-in `local` module’s HTTP server
+`--admin-ip` selects the built-in `local` module’s HTTP server
 on port 80 on EL, Debian and Ubuntu.
 The default address refers to the machine running PIG. For an offline bundle on disk, use
 [`repo boot`](#repo-boot). Both commands write the same `local.repo` or `local.list` file.
@@ -203,12 +204,31 @@ Use `${admin_ip}` in an intranet URL to make it configurable with `-I`. A fixed 
 `file:` URL uses the address in the catalog. This also applies to older EL catalogs that
 specify `file:///www/pigsty`.
 
-On EL, two settings affect which packages you get:
+The bundled EL repositories use these DNF settings when selecting packages.
 
 - PGDG, Pigsty, and the `nginx`, `percona`, `mysql`, and `redis` repositories set
   `module_hotfixes=1`, so DNF module streams in AppStream do not hide their packages.
 - The `appstream` repository in `node` excludes `postgresql*` and `libpq*`, so the distribution's
   own PostgreSQL never competes with the PGDG packages.
+- The managed EPEL repository excludes `pgbouncer`.
+
+On EL 8–10, DNF prefers the lower number when enabled repositories offer the same package.
+
+| DNF priority | Built-in repositories |
+| --- | --- |
+| 1 | `pigsty-local` when enabled |
+| 10 | `pigsty-pgsql` |
+| 20 | `pigsty-infra` |
+| 40 | `pgdg-common` and the stable PGDG major repositories available on the host |
+| 99 (DNF default) | Distribution repositories, EPEL, and optional repositories such as PGDG extras, nonfree and beta |
+
+Set `meta.priority` on a site repository to place it between two rows. For example, 15 precedes
+INFRA, 30 precedes PGDG, and 60 precedes the distribution. A site source already set to 15 moves
+ahead of INFRA when its priority changes from 12 to 20. On EL 10 this order also selects the PGDG
+server under `/usr/pgsql-18` when the distribution's own AppStream is enabled at 99.
+
+To apply the new priorities to an existing node, update any custom catalog in use and run
+`pig repo add pgsql infra --region <region>` with the node's region.
 
 ### repo reload {#repo-reload}
 
@@ -230,8 +250,7 @@ After upgrading, reload an old catalog cache to pick up the removal of the Click
 ## Signing keys {#repo-key}
 
 `pig repo add pgsql -u` prepares the Pigsty and PGDG keys before writing the sources and
-refreshing the indexes. This policy applies to the development version. The original Pigsty-only
-policy shipped in [v1.9.0](/release/pig-1.9.0/) and its APT reconciliation in [v1.11.0](/release/pig-1.11.0/).
+refreshing the indexes.
 
 | Source | Verification |
 |:---|:---|
@@ -252,9 +271,7 @@ even when it was the only repository selected for replacement.
 APT can also return success after a network error. To make such errors trigger rollback, set
 `APT::Update::Error-Mode "any";` in the APT configuration before running `repo set`.
 
-**Upgrading an existing installation.** Run `pig repo add pgsql -u` again after upgrading PIG.
-If another Pig-managed module contains the same APT release with the old trust settings, select
-the overlapping modules together, for example `pig repo add infra pigsty pgsql -u`. For a
+**Upgrading an existing installation.** After upgrading PIG, re-add the modules already configured on the host. When `infra`, `pigsty` and `pgsql` share an APT release, update them together with `pig repo add infra pigsty pgsql -u`. A host using only `pgsql` can run `pig repo add pgsql -u`. For a
 conflict in an administrator-managed file, PIG reports its path. Align that source’s signing
 policy, or use `repo set` when you intend to replace all sources.
 

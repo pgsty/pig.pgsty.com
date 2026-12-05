@@ -45,24 +45,24 @@ stanza；PostgreSQL 通过 pgBackRest 归档 WAL。Pigsty 会把这三样都配�
 repo1-path=/pg/backup
 repo1-retention-full=2
 
-[pg-meta]
-pg1-path=/pg/data
+[lab]
+pg1-path=/pg/data-lab
 ```
 
 ```ini
 # postgresql.conf（修改 archive_mode 需要重启）
 archive_mode = on
-archive_command = 'pgbackrest --stanza=pg-meta archive-push %p'
+archive_command = 'pgbackrest --stanza=lab archive-push %p'
 ```
 
 仓库类型等其他配置见 [pgBackRest 用户指南](https://pgbackrest.org/user-guide.html)。
 然后创建 stanza、确认归档正常，再做一次全量备份：
 
 ```bash
-pig pb create          # 在仓库中初始化 stanza
-pig pb check           # 确认 WAL 归档与仓库访问正常
-pig pb backup full     # 第一次全量备份
-pig pb info            # 查看备份集与已归档的 WAL 范围
+pig pb create -s lab            # 初始化 stanza
+pig pb check -s lab             # 检查 WAL 归档
+pig pb backup full -s lab -r 1  # 在 repo1 中做第一次全量备份
+pig pb info -s lab -r 1         # 核对该备份及已归档 WAL 的范围
 ```
 
 ## 全局参数 {#global-options}
@@ -77,9 +77,7 @@ pig pb info            # 查看备份集与已归档的 WAL 范围
 | `--dbsu` | `-U` | 数据库操作系统用户，默认取 `$PIG_DBSU`，再退回 `postgres` |
 {.full-width}
 
-不带 `-s` 时，PIG 使用配置文件中第一个名称不以 `global` 开头的小节。如果文件里定义了多个
-stanza，PIG 会给出警告但仍使用第一个，所以这种情况请显式指定 `-s`。`pb delete` 从不猜测：
-存在多个 stanza 时必须指定 `-s`。
+只有一个 stanza 时，PIG 自动选用。有多个 stanza 时，`pb restore`、`pb expire` 和 `pb delete` 需要用 `-s 名称` 指定目标。若省略，JSON 或 YAML 预览仍会以 0 退出，但选择 stanza 的前置条件标为 `blocked`。恢复和过期清理预览不提供执行命令，删除预览会列出各 stanza 的单独预览命令。其他需要单个 stanza 的命令会提示并选用第一个。
 
 有多个仓库时，用 `-r` 指定备份到哪里、查看哪个仓库：
 
@@ -152,10 +150,30 @@ repo1-retention-full=2
 repo1-retention-diff=4
 ```
 
+省略 `-r` 时，即使结构化计划的 `affects` 显示 `repo1`，pgBackRest 也可能清理所有已配置的仓库。[示例配置](#quick-start)中 repo1 位于 `/pg/backup`，`lab` stanza 的 `pg1-path=/pg/data-lab`。在同一 Bash 会话中查看备份、预览和执行，始终选定同一仓库和 stanza。
+
 ```bash
-pig pb expire --plan                       # 试运行：看看会删掉什么
-pig pb expire                              # 按保留策略清理
-pig pb expire --set 20250101-120000F -y    # 删除指定备份集
+cfg=/etc/pgbackrest/pgbackrest.conf
+dbsu=postgres
+stanza=lab
+repo=1
+backup=(-c "$cfg" -s "$stanza" -r "$repo" -U "$dbsu")
+pig pb info "${backup[@]}"
+label=20250101-120000F  # 换成上一步选定的备份标签
+pig pb expire "${backup[@]}" --set "$label" --plan -o json
+```
+
+结构化计划的 `dry_run_output` 列出识别出的删除项。试运行状态为 `partial` 时，摘要省略了警告或未识别的记录。文本预览受控制台日志级别影响。要看完整明细，用同一数据库系统用户、配置文件、stanza、仓库和备份集执行原生试运行。诊断可能含私有路径和配置值，仅在本机终端查看。
+
+```bash
+sudo -H -u "$dbsu" -- pgbackrest --config="$cfg" --stanza="$stanza" --repo="$repo" \
+  --set="$label" --dry-run --log-level-console=info expire
+```
+
+核对删除项后，执行同一备份集的清理，并按提示确认。
+
+```bash
+pig pb expire "${backup[@]}" --set "$label"
 ```
 
 | 参数 | 简写 | 说明 |
@@ -165,8 +183,7 @@ pig pb expire --set 20250101-120000F -y    # 删除指定备份集
 | `--yes` | `-y` | 跳过 `--set` 所需的确认 |
 {.full-width}
 
-`--set` 需要确认，因为基于该备份集的增量和差异备份会一并删除。WAL 保留策略仍然生效。
-具体规则见 [`pgbackrest expire`](https://pgbackrest.org/command.html#command-expire)。
+按保留策略清理时，从两条 PIG 清理命令中去掉 `--set "$label"`，从原生试运行中去掉 `--set="$label"`。按策略执行会直接清理，无需确认。按标签清理还会删除依赖该备份集的备份，WAL 保留策略仍生效。[pgBackRest 过期清理规则](https://pgbackrest.org/command.html#command-expire)
 
 ## 恢复 {#restore-commands}
 
@@ -177,24 +194,35 @@ pig pb expire --set 20250101-120000F -y    # 删除指定备份集
 
 | 步骤 | `pig pitr` | `pig pb restore` |
 |:---|:---|:---|
-| 停止目标目录上的 Patroni | Patroni 在运行时自动停止 | Patroni 在运行时拒绝执行 |
+| 本机 systemd 的 `patroni` 服务 | 原地恢复时会停止运行中的服务 | 服务运行时拒绝原地恢复 |
 | 停止 PostgreSQL | 自动停止，失败会重试 | 必须事先停止 |
 | 用 pgBackRest 恢复文件 | 是 | 是 |
 | 启动 PostgreSQL | 自动启动，除非指定 `--no-restart` | 由你启动 |
 | 验证、提升、恢复 Patroni | 由你执行，PIG 打印好命令 | 由你执行 |
 {.full-width}
 
-服务启停已经由你掌控时（比如写在脚本里，或者是单机实例），用 `pb restore`；其他情况用
-[`pig pitr`](/zh/pitr/)。
+服务启停由你负责时可用 `pb restore`。原地恢复前，先确认本机 `patroni` 服务管理的是哪个实例。PIG 只检查服务状态，不核对它实际管理的数据目录。[Patroni 与 PITR](/zh/pitr/#before-recovery)
+
+以下恢复上面开启了 `hot_standby` 的单机实例 `lab`。选择备份与 WAL 覆盖的时间，在计划中核对 stanza、仓库和数据目录，再停库。
 
 ```bash
-pig pb restore -d                               # 最新状态：回放全部已归档 WAL
-pig pb restore -t "2025-01-01 12:00:00+08"      # 停在某个时间点
-pig pb restore -I                               # 备份一致后立即停止
-pig pb restore -b 20251225-120000F -d           # 从指定备份集开始
-pig pb restore -d --plan                        # 只看计划，不做任何改动
-pig pb restore -d -- --delta                    # 复用已有目录中校验一致的文件
+cfg=/etc/pgbackrest/pgbackrest.conf
+dbsu=postgres
+data=/pg/data-lab
+backup=(-c "$cfg" -s lab -r 1 -U "$dbsu")
+target='2025-01-15 09:30:00+08'
+pig pb info "${backup[@]}"
+pig pb restore "${backup[@]}" -D "$data" -t "$target" --plan -- --delta
 ```
+
+```bash
+pig pg stop -U "$dbsu" -D "$data" &&
+  pig pb restore "${backup[@]}" -D "$data" -t "$target" -- --delta &&
+  pig pg start -U "$dbsu" -D "$data" &&
+  pig pg psql -U "$dbsu" -D "$data"
+```
+
+本例在目标处暂停。等 `pg_get_wal_replay_pause_state()` 返回 `paused`，核对数据。需要恢复写入时，再执行 `pig pg promote -U "$dbsu" -D "$data"` 提升实例。[恢复后操作](/zh/pitr/#post-recovery-actions)
 
 | 参数 | 简写 | 说明 |
 |:---|:---|:---|
@@ -205,7 +233,7 @@ pig pb restore -d -- --delta                    # 复用已有目录中校验一
 | `--lsn` | | 恢复到指定 LSN |
 | `--xid` | | 恢复到指定事务 ID |
 | `--set` | `-b` | 起始备份集，需与恢复目标同时使用 |
-| `--data` | `-D` | 目标数据目录，默认依次取 `pg1-path`、`$PGDATA`、`/pg/data` |
+| `--data` | `-D` | 目标数据目录，默认取[从主配置文件解析的目录](#paths-and-privileges)。 |
 | `--exclusive` | `-X` | 停在目标之前，而不是之后 |
 | `--target-action` | | 到达目标后：`pause`、`promote` 或 `shutdown` |
 | `--target-timeline` | `-T` | 时间线：`latest`、`current`、数字或 `0xHEX` |
@@ -220,18 +248,6 @@ pig pb restore -d -- --delta                    # 复用已有目录中校验一
 PIG 会把完整时间戳截到整秒。需要更精确的恢复位置时，可用命名还原点或 LSN。
 参阅[时间格式](/zh/pitr/#time-format)和 [`--` 之后的 pgBackRest 参数](/zh/pitr/#native-restore-options)。
 恢复会覆盖目标目录，因此[需要确认](/zh/cmd/#plan-and-confirm)。
-
-以下示例恢复 `/pg/data` 上开启了 `hot_standby` 的单机实例。先看计划，再停库、恢复和启动。
-提升前等回放状态达到 `paused`，再核对恢复的数据。[恢复结果的验证方法](/zh/pitr/#post-recovery-actions)
-
-```bash
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan -- --delta  # 先看计划
-pig pg stop -D /pg/data
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" -- --delta
-pig pg start -D /pg/data
-pig pg psql -D /pg/data         # 检查回放暂停状态和恢复的数据
-pig pg promote -D /pg/data      # 数据无误后提升为可写主库
-```
 
 ## Stanza 管理 {#stanza-management-commands}
 
@@ -344,10 +360,12 @@ pig pb log tail        # 跟踪日志（别名 t、f、follow）
 | 设置 | 默认值 |
 |:---|:---|
 | 配置文件 | `/etc/pgbackrest/pgbackrest.conf` |
-| stanza | 配置文件中第一个非 `global` 小节 |
+| stanza | 自动选用唯一的 stanza。恢复、清理和删除时若有多个，须用 `-s` 指定。 |
 | 日志目录 | `log-path`，否则 `/pg/log/pgbackrest` |
-| 恢复数据目录 | `--data`，否则依次取 `pg1-path`、`$PGDATA`、`/pg/data` |
+| 恢复数据目录 | 依次取 `--data`、所选 stanza 中的第一条 PostgreSQL 路径、`$PGDATA`、`/pg/data` |
 {.full-width}
+
+PIG 只从 pgBackRest 主配置文件探测 stanza 和目录，按文件顺序取所选 stanza 中第一条 `pgN-path`（也接受 `pg-path`）。请在主文件的相应 stanza 中把本机 `pg1-path` 放在其他实例路径之前。如果用 `-s` 选定的 stanza 只在 `conf.d` 里配置了路径，PIG 可能回退到 `$PGDATA` 或 `/pg/data`。恢复时用 `-D` 指定已核实的目录，并核对计划。
 
 pgBackRest 以[数据库操作系统用户](/zh/cmd/#run-as-dbsu)身份运行，该用户需要能读取配置文件，
 并能访问数据目录和备份仓库。相对路径的 `-c` 与 `-D` 以当前目录为基准解析。PIG 没有封装的

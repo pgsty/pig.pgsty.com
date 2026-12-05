@@ -23,7 +23,7 @@ pig version
 ```
 
 中国大陆以外请使用 `https://repo.pigsty.io/pig`。脚本会安装与主机匹配的 RPM 或 DEB 包。
-其他安装方式见[安装](/zh/install/)。
+如果 `pig version` 显示 1.11，请继续阅读 [v1.11 快速上手](/v1.11/zh/start/)。其他安装方式见[安装](/zh/install/)。
 
 ## 检查主机 {#check-environment}
 

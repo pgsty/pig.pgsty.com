@@ -41,7 +41,7 @@ and agents read results. Commands without a page of their own, such as `pig inst
 | Option | Purpose |
 |:---|:---|
 | `-o, --output FORMAT` | `text` (default), `json`, `yaml`, or `json-pretty`; see [scripts and agents](#automation) |
-| `-H, --home PATH` | Pigsty installation directory, used by `sty`, `inventory`, and `do` |
+| `-H, --home PATH` | Pigsty home for deployment lookup. Set the installation destination separately with `pig sty init -p PATH` |
 | `-i, --inventory PATH` | Pigsty inventory file; see [source selection](/inventory/#source-selection) |
 | `--log-level LEVEL` | `debug`, `info` (default), `warn`, `error`, `fatal`, or `panic` |
 | `--log-path PATH` | Write logs to a file instead of the terminal |
@@ -130,7 +130,7 @@ Check the output mode when scripting these commands:
 
 On success, `code` is `0`. A PIG error uses six digits (`MMCCNN`). The middle pair identifies
 the error category. For example, `100101` denotes an argument error (category `01`) and maps to
-process exit status `2`. Forwarded patronictl commands return patronictl's exit status.
+process exit status `2`. An unsupported output format such as `-o xml` exits 1 before a structured result is available. Forwarded patronictl commands return patronictl's exit status.
 
 ### Discover commands {#discover-commands}
 
@@ -145,7 +145,7 @@ pig pitr -o json --help | jq '.schema | {name, type, risk, confirm, os_user, ide
 {"name": "pig pitr", "type": "action", "risk": "critical", "confirm": "required", "os_user": "root", "idempotent": false}
 ```
 
-In development builds, JSON and YAML help mark repeatable operands with `args[].variadic`. An operand marked `after_dash: true` follows a literal `--`, as in `pig pb restore -d -- --delta`. The `required_unless` field names the flag that replaces a positional requirement, as in `pig pg fork --list`.
+JSON and YAML help mark repeatable operands with `args[].variadic`. An operand marked `after_dash: true` follows a literal `--`, as in `pig pb restore -d -- --delta`. The `required_unless` field names the flag that replaces a positional requirement, as in `pig pg fork --list`.
 
 | Field | Values |
 |:---|:---|
@@ -185,6 +185,8 @@ pig install postgresql18 -n    # -n: no translation, use the name as is
 Pigsty module aliases such as `node` and `infra` expand to the package lists Pigsty installs on
 those hosts.
 
+An install plan exits with an error when the platform has no supported package manager.
+
 When you save an install plan, its `command` keeps the `-v`, `-p`, `-n`, and `-y` options you
 supplied. The install action shows the native package-manager arguments for that request.
 Both execution and `--plan` check the requested package name and the expanded native operands.
@@ -193,7 +195,7 @@ and is rejected. A version prefix can end in `-`. For example, `bash=5.2.15-` is
 as the single argument `bash=5.2.15-*`. With `-n`, each operand retains its boundaries and `$v`
 stays literal.
 
-On the development branch, if PIG recognizes a target but cannot translate it to a package name for the selected OS and major, the whole request exits 6. For example, on EL 8 or Debian 11, `pig install -v 19 pg19-server htop` reports the unavailable target before invoking the package manager, in both plan and execution modes. When a name resolves, `--plan` shows the package that APT or DNF will request. Use `pig ext avail NAME` to check the catalog snapshot. The enabled repositories determine what can actually be installed.
+If PIG recognizes a target but cannot translate it to a package name for the selected OS and major, the whole request exits 6. For example, on EL 8 or Debian 11, `pig install -v 19 pg19-server htop` reports the unavailable target before invoking the package manager, in both plan and execution modes. When a name resolves, `--plan` shows the package that APT or DNF will request. Use `pig ext avail NAME` to check the catalog snapshot. The enabled repositories determine what can actually be installed.
 
 ## pig context {#pig-context}
 
@@ -243,11 +245,11 @@ PIG keeps its state in `~/.pig/`:
 | File | Content |
 |:---|:---|
 | `config.yml` | Optional defaults such as `inventory` and `home`; `PIGSTY_INVENTORY` and `PIGSTY_HOME` override them |
-| `extension.csv` | Extension catalog downloaded by `pig ext reload`; used instead of the embedded copy |
+| `extension.csv` | Custom extension catalog, with [upgrade handling for the v1.11.0 default cache](/ext/#ext-reload) |
 | `repo.yml` | Repository catalog downloaded by `pig repo reload`; used instead of the embedded copy |
 {.full-width}
 
-A syntax error in `config.yml` stops every command that reads configuration. Fix or remove the file.
+`PIGSTY_CONFIG` selects an additional configuration file whose name must end in `.yml`. Its keys override matching keys in `~/.pig/config.yml`. `pig license add` writes to the user's `~/.pig/config.yml`. A command that needs configuration exits 8 if its configuration file cannot be loaded.
 
 ## Cheat sheet {#cheat-sheet}
 
@@ -307,8 +309,8 @@ pig pb expire --plan  # preview retention cleanup
 ### pig pitr {#pig-pitr}
 
 ```bash
-pig pitr -t "2026-11-27 09:30:00+08" --plan  # preview a point-in-time restore
-pig pitr -d                                  # restore to the latest available WAL
+pig pitr -s pg-meta -r 1 -t "2026-11-27 09:30:00+08" --plan -- --delta
+pig pitr -s pg-meta -r 1 -t "2026-11-27 09:30:00+08" -- --delta
 ```
 
 ### pig pe {#pig-pe}

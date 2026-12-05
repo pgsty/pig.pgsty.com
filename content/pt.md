@@ -77,7 +77,7 @@ remaining argument belongs to patronictl.
 |:---|:---|:---|
 | `--config-file` | `-c` | Patroni or patronictl configuration file |
 | `--dbsu` | | OS user that runs patronictl (default `$PIG_DBSU`, then `postgres`); there is no `-U` |
-| `--dcs-url` | `-d` | Override the DCS URL (`--dcs` is an alias) |
+| `--dcs-url` | `-d` | Override the DCS URL (`--dcs` is an alias). An explicitly empty value is rejected |
 | `--insecure` | `-k` | Allow TLS without certificate verification |
 {.full-width}
 

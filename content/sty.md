@@ -32,8 +32,7 @@ Run these steps on the controller:
    pig sty boot
    ```
 
-1. Generate `pigsty.yml` from a template. `-g` replaces the template's well-known demo passwords
-   with random ones; use it for anything other than a throwaway sandbox.
+1. Generate `pigsty.yml` from the stock template with random passwords. If a custom template already contains passwords you need to keep, omit `-g`.
 
    ```bash
    pig sty conf -g
@@ -187,7 +186,7 @@ pig sty conf full -g -O ha.yml  # write to another file
 | Option | Description |
 |:---|:---|
 | `-c`, `--conf` | Template name; same as the positional argument, use one or the other |
-| `-g`, `--generate` | Replace the template's demo passwords with random 24-character values |
+| `-g`, `--generate` | Generate 24-character random passwords for the [listed keys and placeholders](#structural-mutations), including keys with custom values |
 | `--ip` | Up to ten comma-separated IPv4 addresses for the template's placeholder IPs |
 | `-v`, `--version` | PostgreSQL major version: `15` to `19`, or `20` for the beta |
 | `-r`, `--region` | Repository region, such as `default`, `china`, or `europe` |
@@ -226,8 +225,8 @@ unchanged.
 |-------|-----------------|
 | `--ip A,B,...` | Replaces the placeholders `10.10.10.10`, `10.10.10.11`, ... `10.10.10.19` in order |
 | no `--ip` | Uses the controller's IPv4 address for `10.10.10.10`; asks when there are several, and fails under `-n` or structured output |
-| `-g` | Sets random values for `grafana_admin_password`, `pg_admin_password`, `pg_monitor_password`, `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `minio_secret_key`, `etcd_root_password`, and the documented `DBUser.*`, `S3User.*`, and `Vibe.Coding` placeholder passwords |
-| `-v N` | Sets the PostgreSQL major version and locale. For PG 20, conf adds `beta` to global repository module lists containing `pgsql`. |
+| `-g` | Sets random values for `grafana_admin_password`, `pg_admin_password`, `pg_monitor_password`, `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `minio_secret_key`, `etcd_root_password`, `mysql_root_password`, `mysql_monitor_password`, `mysql_cluster_password`, and the documented `DBUser.*`, `S3User.*`, and `Vibe.Coding` placeholder passwords |
+| `-v N` | Sets the PostgreSQL major version. Explicit locale settings take precedence over generated defaults. Templates that omit the global major inherit PG 18 for package alias rewrites. For PG 20, conf adds `beta` to global repository module lists containing `pgsql`. |
 | `-r` / `-m` | Writes `all.vars.region`; `china` also turns on the template's Docker and pip mirrors |
 | `--domain NAME` | Replaces the exact `i.pigsty` token, not names that merely contain it |
 | `-x` | Writes `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY` into `all.vars.proxy_env` |

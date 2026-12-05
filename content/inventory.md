@@ -55,9 +55,7 @@ Every PIG command that reads the Inventory, including [`pig sty deploy`](/sty/#s
 | 5 | `pigsty.yml` | Pigsty directory |
 {.full-width}
 
-The Pigsty directory comes from the global `-H, --home`, then `PIGSTY_HOME`, then `home` in `~/.pig/config.yml`, then
-`~/pigsty`. `~/` is expanded in every source. If the selected source is missing or invalid, PIG reports the
-error instead of trying the next entry, so you never act on a different file by accident.
+Select the Pigsty directory with `-H, --home`, `PIGSTY_HOME`, or the `home` configuration key, in that order. Each accepts `~/` and resolves relative paths from the caller's working directory. PIG searches `~/pigsty` only when all three are unset. An explicit `-i` can select a file outside that directory.
 
 The commands on this page work on a static YAML file. Ansible also accepts a directory or an
 executable as an inventory; [`pig do`](/do/) passes those through to Ansible, while
@@ -211,7 +209,9 @@ pig inv cmdb disable             # switch back to pigsty.yml
 > `--plan`, ask for confirmation before replacing data, and require `--yes` in scripts; see [plans
 > and confirmation](/cmd/#plan-and-confirm).
 
-The development version reads the declarations back before committing a `load`. It checks each group’s
+`dump` keeps long plain strings on one YAML line. It parses the generated file and checks that the declaration matches the CMDB before writing it.
+
+PIG reads the declarations back before committing a `load`. It checks each group’s
 membership and the host keys in the dynamic inventory’s variable map. A failed check rolls back the
 replacement. New databases support an inventory with only global variables and zero hosts. If an older
 CMDB fails its first load or an empty group prevents Ansible from seeing other hosts, migrate the

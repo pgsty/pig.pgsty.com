@@ -77,8 +77,9 @@ SELECT version, installed FROM pg_available_extension_versions WHERE name = 'vec
 {.full-width}
 
 两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。软件包操作优先使用当前的 `pg_config`，通常回退到 18。
+刚装好 PG 19 时，如果它的 `pg_config` 还没进 `PATH`，用 `pig ext add vector -v 19` 指定目标。要让后续命令默认使用 PG 19，按 [ext link](#ext-link) 的步骤启用它。
 
-开发分支中，请求包含 `pgtde` 或 `pg_tde` 时，同一批未固定版本的包共用一个大版本。显式 `-v` 或 `-p` 优先，其次是活动安装。两者都没有时，EL 9/10、Debian 12/13 和 Ubuntu 22.04/24.04/26.04 默认用 19，也可以选 18。EL 8 只提供 18。当前目录没有 Debian 11 的 PGTDE 包。脚本可用 `-v` 固定目标。
+请求包含 `pgtde` 或 `pg_tde` 时，同一批未固定版本的包共用一个大版本。显式 `-v` 或 `-p` 优先，其次是活动安装。两者都没有时，EL 9/10、Debian 12/13 和 Ubuntu 22.04/24.04/26.04 默认用 19，也可以选 18。EL 8 只提供 18。当前目录没有 Debian 11 的 PGTDE 包。脚本可用 `-v` 固定目标。
 
 PGDG 的 `pg_config` 在 EL 上位于 `/usr/pgsql-18/bin/pg_config`，在 Debian / Ubuntu 上位于
 `/usr/lib/postgresql/18/bin/pg_config`。
@@ -143,6 +144,8 @@ pig ext avail                    # 本机操作系统和架构上的全部扩展
 
 从 v1.11.0 升级时，PG 14 移出内置矩阵，PG 19 进入常规支持范围。未指定版本且未探测到活动安装时，通用默认值仍为 PG 18。PG 20 属于显式选择的测试版本。
 
+`clickhouse` 是原生包名。运行 `pig install clickhouse` 时，系统包管理器在已启用的仓库中查找它。
+
 ## 安装与卸载 {#install-and-remove}
 
 ### ext add {#ext-add}
@@ -200,7 +203,7 @@ PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedg
 #### 分类别名 {#category-aliases}
 
 分类别名会安装某个目录分类下、在本机操作系统和架构上有目标 PostgreSQL 版本软件包的全部扩展。
-contrib 模块不包括在内，服务端已经自带。
+contrib 模块不包括在内，服务端已经自带。在 PG 15–19 上按名称请求 contrib 模块时，PIG 会核对目录中声明的适用大版本。例如 `pg_plan_advice` 要求 PG 19。
 
 刷新目录后，再运行一次 `--plan` 就能看到最新的分类包清单。
 
@@ -229,6 +232,8 @@ pig ext rm pg18-contrib --plan   # 卸载整个 contrib 包（仅 EL）
 ```
 
 `pgtde` 内核组安装或导入 `pgtde-N` 和 `pgtde-N-contrib` 两个包，扩展名 `pg_tde` 只选中内核包。卸载整组时，先用 `pig ext rm pgtde -v 19 --plan` 预览，18 版改用 `-v 18`。卸载请求里出现 `pg_tde` 就会被拒绝。
+
+清理旧的 `openhalodb-14` 安装时，用系统包管理器预览对这个精确包名的卸载，并核对会被一同移除的依赖。当前 OpenHalo 别名指向 PG 19。
 
 OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入。卸载内核需要使用 `openhalo`、`openhalodb`、`openhalo19` 或 `openhalo-19`。请求中出现 `openhalodb-19` 或 `aux_mysql` 会拦下整批卸载，`--yes` 也一样。
 
@@ -314,7 +319,7 @@ pig ext import -d /srv/repo postgis          # 下载到其他目录
 
 请在与目标主机相同的操作系统版本和架构上执行。下载完成后，按[离线仓库](/zh/repo/#offline-repository)中的步骤建索引、打包。
 
-PIG 先解析整批请求，再创建目标目录并启动下载。遇到非法包名或只展开为分隔符的目录条目时，命令以退出码 2 结束。如果所有名称都无法解析出当前平台的包名，退出码为 6。开发分支会在下载前检查 PGTDE 和 OpenHalo。所选平台没有对应的内核包时，整批导入以退出码 6 结束。显式指定内核不支持的大版本时，退出码为 2。
+PIG 先解析整批请求，再创建目标目录并启动下载。遇到非法包名或只展开为分隔符的目录条目时，命令以退出码 2 结束。如果所有名称都无法解析出当前平台的包名，退出码为 6。PIG 会在下载前检查 PGTDE 和 OpenHalo。所选平台没有对应的内核包时，整批导入以退出码 6 结束。显式指定内核不支持的大版本时，退出码为 2。
 
 预检通过后，如果只有部分名称无法识别或没有可用包，PIG 会下载其余软件包，列出已下载的包和失败的名称，并以退出码 1 结束。下载中途失败可能在目录里留下不完整的文件。
 
@@ -349,10 +354,10 @@ pig ext link none                # 删除链接和 profile 脚本
 pig ext reload
 ```
 
-`~/.pig/extension.csv` 存在时 PIG 使用它，否则使用内嵌目录。删除该文件即可回到当前 PIG 版本自带的目录。
+PIG 会识别原样保留的 v1.11.0 默认缓存，改用内嵌目录解析 PG 19 别名。定制过的缓存仍优先生效。刷新前先备份，再用实际运行 PIG 的账号执行 `pig ext reload`。删除缓存文件也可恢复使用内嵌目录。
 刷新只影响元数据，已安装的软件包不受影响。
 
-从旧版 PIG 升级到开发版时，若缓存中的 `pg_tde` 条目还指向原来的 Percona 系统包或旧版 PG 18 源码包，CLI 会在读取时采用内嵌的 PGTDE 元数据。
+从旧版 PIG 升级时，若缓存中的 `pg_tde` 条目还指向原来的 Percona 系统包或旧版 PG 18 源码包，CLI 会在读取时采用内嵌的 PGTDE 元数据。
 
 ## 设计记录 {#design-records}
 

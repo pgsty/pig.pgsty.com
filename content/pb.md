@@ -47,24 +47,24 @@ pgBackRest. Pigsty configures all three. On a hand-built host, a minimal setup l
 repo1-path=/pg/backup
 repo1-retention-full=2
 
-[pg-meta]
-pg1-path=/pg/data
+[lab]
+pg1-path=/pg/data-lab
 ```
 
 ```ini
 # postgresql.conf (changing archive_mode needs a restart)
 archive_mode = on
-archive_command = 'pgbackrest --stanza=pg-meta archive-push %p'
+archive_command = 'pgbackrest --stanza=lab archive-push %p'
 ```
 
 See the [pgBackRest user guide](https://pgbackrest.org/user-guide.html) for repository types
 and other settings. Then create the stanza, check that archiving works, and take a full backup:
 
 ```bash
-pig pb create       # initialize the stanza in the repository
-pig pb check        # confirm WAL archiving and repository access
-pig pb backup full  # first full backup
-pig pb info         # list backups and the archived WAL range
+pig pb create -s lab            # initialize the stanza
+pig pb check -s lab             # check WAL archiving
+pig pb backup full -s lab -r 1  # take the first full backup in repo1
+pig pb info -s lab -r 1         # inspect that backup and the WAL range
 ```
 
 ## Global options {#global-options}
@@ -79,9 +79,7 @@ These options apply to every `pig pb` subcommand:
 | `--dbsu` | `-U` | Database OS user; default `$PIG_DBSU`, then `postgres` |
 {.full-width}
 
-Without `-s`, PIG uses the first section of the config file whose name does not start with
-`global`. If the file defines several stanzas, PIG warns and still uses the first one, so pass
-`-s` explicitly. `pb delete` never guesses: with several stanzas it requires `-s`.
+A single configured stanza is selected automatically. With several stanzas, pass `-s NAME` to `pb restore`, `pb expire`, and `pb delete`. If you omit it, a JSON or YAML preview exits 0 with a `blocked` stanza-selection precondition. Restore and expire give no execution command. Delete offers a preview for each stanza. Other commands that need one stanza warn and select the first.
 
 With more than one repository, `-r` selects where to back up or what to inspect:
 
@@ -157,10 +155,30 @@ repo1-retention-full=2
 repo1-retention-diff=4
 ```
 
+Without `-r`, pgBackRest can expire backups across all configured repositories, even if the structured plan lists `repo1` in `affects`. The [example config](#quick-start) uses repo1 at `/pg/backup` and stanza `lab` with `pg1-path=/pg/data-lab`. Use one Bash session and select that repository and stanza for inspection, preview and execution.
+
 ```bash
-pig pb expire --plan                     # dry run: what would be removed
-pig pb expire                            # apply the retention policy
-pig pb expire --set 20250101-120000F -y  # delete one backup set
+cfg=/etc/pgbackrest/pgbackrest.conf
+dbsu=postgres
+stanza=lab
+repo=1
+backup=(-c "$cfg" -s "$stanza" -r "$repo" -U "$dbsu")
+pig pb info "${backup[@]}"
+label=20250101-120000F  # replace with the label selected above
+pig pb expire "${backup[@]}" --set "$label" --plan -o json
+```
+
+The structured plan lists recognized removals in `dry_run_output`. A `partial` dry-run status means warnings or unrecognized records were omitted. The text preview uses the configured console log level. For full details, repeat the native dry run as the same database OS user with the same config, stanza, repository and backup set. Inspect its diagnostics only in a local terminal. They can contain private paths and configuration values.
+
+```bash
+sudo -H -u "$dbsu" -- pgbackrest --config="$cfg" --stanza="$stanza" --repo="$repo" \
+  --set="$label" --dry-run --log-level-console=info expire
+```
+
+After reviewing the removals, run the matching command and confirm at the prompt.
+
+```bash
+pig pb expire "${backup[@]}" --set "$label"
 ```
 
 | Option | Short | Description |
@@ -170,9 +188,7 @@ pig pb expire --set 20250101-120000F -y  # delete one backup set
 | `--yes` | `-y` | Skip the confirmation that `--set` requires |
 {.full-width}
 
-`--set` asks for confirmation because it also deletes the incremental and differential backups
-built on that set. WAL retention still applies. See
-[`pgbackrest expire`](https://pgbackrest.org/command.html#command-expire) for the exact rules.
+For retention-policy cleanup, remove `--set "$label"` from both PIG expiration commands and `--set="$label"` from the native dry run. Policy cleanup proceeds without a confirmation prompt. Expiring a specific set also removes its dependent backups, and WAL retention still applies. [pgBackRest expiration rules](https://pgbackrest.org/command.html#command-expire)
 
 ## Restore commands {#restore-commands}
 
@@ -184,24 +200,35 @@ much you want PIG to do:
 
 | Step | `pig pitr` | `pig pb restore` |
 |:---|:---|:---|
-| Stop Patroni on the target directory | Automatic if it is active | Refuses while Patroni is active there |
+| Local `patroni` systemd unit | Stops an active unit for an in-place restore | Refuses an in-place restore while the unit is active |
 | Stop PostgreSQL | Stops it, with retries | Must already be stopped |
 | Restore files with pgBackRest | Yes | Yes |
 | Start PostgreSQL | Automatic unless `--no-restart` | You start it |
 | Verify, promote, resume Patroni | You, with printed commands | You |
 {.full-width}
 
-Use `pb restore` when you control the service lifecycle yourself, such as in a script or on a
-standalone instance. Otherwise use [`pig pitr`](/pitr/).
+Use `pb restore` when you control the service lifecycle yourself. For an in-place restore, check which instance the local `patroni` unit manages. PIG checks the unit's state without verifying which data directory it serves. [Patroni and PITR](/pitr/#before-recovery)
+
+For the standalone `lab` instance above with `hot_standby=on`, choose a time covered by its backups and WAL. Verify the stanza, repository and data directory in the plan before stopping the instance.
 
 ```bash
-pig pb restore -d                           # latest: replay all archived WAL
-pig pb restore -t "2025-01-01 12:00:00+08"  # stop at a point in time
-pig pb restore -I                           # stop once the backup is consistent
-pig pb restore -b 20251225-120000F -d       # start from a specific backup set
-pig pb restore -d --plan                    # show the plan, change nothing
-pig pb restore -d -- --delta                # reuse matching files in place
+cfg=/etc/pgbackrest/pgbackrest.conf
+dbsu=postgres
+data=/pg/data-lab
+backup=(-c "$cfg" -s lab -r 1 -U "$dbsu")
+target='2025-01-15 09:30:00+08'
+pig pb info "${backup[@]}"
+pig pb restore "${backup[@]}" -D "$data" -t "$target" --plan -- --delta
 ```
+
+```bash
+pig pg stop -U "$dbsu" -D "$data" &&
+  pig pb restore "${backup[@]}" -D "$data" -t "$target" -- --delta &&
+  pig pg start -U "$dbsu" -D "$data" &&
+  pig pg psql -U "$dbsu" -D "$data"
+```
+
+For this pause target, wait for `pg_get_wal_replay_pause_state()` to return `paused` and check the recovered rows. When the instance should become writable, run `pig pg promote -U "$dbsu" -D "$data"`. [Post-recovery steps](/pitr/#post-recovery-actions)
 
 | Option | Short | Description |
 |:---|:---|:---|
@@ -212,7 +239,7 @@ pig pb restore -d -- --delta                # reuse matching files in place
 | `--lsn` | | Recover to an LSN |
 | `--xid` | | Recover to a transaction ID |
 | `--set` | `-b` | Backup set to start from; combine with a target |
-| `--data` | `-D` | Target data directory; default `pg1-path`, then `$PGDATA`, then `/pg/data` |
+| `--data` | `-D` | Target data directory. Defaults to the [directory resolved from the main config](#paths-and-privileges). |
 | `--exclusive` | `-X` | Stop just before the target instead of after it |
 | `--target-action` | | At the target: `pause`, `promote`, or `shutdown` |
 | `--target-timeline` | `-T` | Timeline: `latest`, `current`, a number, or `0xHEX` |
@@ -229,19 +256,6 @@ requirement applies to the [`pig pitr` workflow](/pitr/#backup-and-target-option
 PIG truncates full timestamps to whole seconds. Use a named restore point or an LSN for finer
 control. See [time formats](/pitr/#time-format) and [pgBackRest options after `--`](/pitr/#native-restore-options).
 Restore [asks for confirmation](/cmd/#plan-and-confirm) because it overwrites the target directory.
-
-For a standalone instance at `/pg/data` with `hot_standby=on`, preview the restore, stop the
-instance, then restore and start it. Before promoting, wait for the replay state to reach
-`paused` and check the recovered data. [How to verify recovery](/pitr/#post-recovery-actions)
-
-```bash
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" --plan -- --delta  # review first
-pig pg stop -D /pg/data
-pig pb restore -D /pg/data -t "2025-01-01 12:00:00+08" -- --delta
-pig pg start -D /pg/data
-pig pg psql -D /pg/data       # check the pause state and the recovered rows
-pig pg promote -D /pg/data    # make it writable once the data is right
-```
 
 ## Stanza management commands {#stanza-management-commands}
 
@@ -357,10 +371,12 @@ pig pb log tail    # follow (aliases: t, f, follow)
 | Setting | Default |
 |:---|:---|
 | Config file | `/etc/pgbackrest/pgbackrest.conf` |
-| Stanza | First non-`global` section of the config file |
+| Stanza | The single configured stanza. For restore, expire, and delete, specify `-s` when there are several. |
 | Log directory | `log-path`, then `/pg/log/pgbackrest` |
-| Restore data directory | `--data`, then `pg1-path`, `$PGDATA`, `/pg/data` |
+| Restore data directory | `--data`, then the first PostgreSQL path in the selected stanza, then `$PGDATA`, then `/pg/data` |
 {.full-width}
+
+PIG reads only the main pgBackRest config for stanza and path discovery. In the selected stanza it takes the first `pgN-path` (or `pg-path`) in file order. Put the local `pg1-path` first in that stanza in the main file. A stanza supplied with `-s` whose path exists only in `conf.d` can fall back to `$PGDATA` or `/pg/data`. Pass the verified target with `-D` and check the plan before restoring.
 
 pgBackRest runs as the [database OS user](/cmd/#run-as-dbsu), which must be able to read the
 config file and reach the data directory and repository. Relative `-c` and `-D` paths are

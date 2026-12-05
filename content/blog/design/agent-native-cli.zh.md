@@ -44,7 +44,7 @@ v1.1.0 引入了全局输出选择、稳定结果对象、执行计划与 `pig c
 
 ## 契约 {#contract}
 
-PIG 自有命令的用法错误在文本、JSON、YAML 三种输出下均退出 2，配置加载失败均退出 8，后者的系统错误码为 `990701`。软件包安装预检失败时，计划和执行都以非零状态退出，包括主机平台没有受支持的包管理器的情形。 [退出码](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [安装计划](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
+未知命令或选项在文本、JSON、YAML 三种输出下均退出 2。配置初始化失败退出 8，系统错误码为 `990701`。不支持的输出格式会在输出初始化前以 1 退出。软件包安装预检失败时，计划和执行都以非零状态退出，包括主机平台没有受支持的包管理器的情形。 [退出码](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [安装计划](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
 
 长期有效的契约是：
 

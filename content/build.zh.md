@@ -114,7 +114,7 @@ pig build repo --beta            # 同时添加 PostgreSQL 20 测试仓库
 | `-m`, `--mirror` | 使用内置的 `china` 区域仓库定义 |
 {.full-width}
 
-在参数里写模块名会替换默认集合。开发分支的 `--beta` 选用面向 PostgreSQL 20 的 PGDG 测试仓库。安装或构建 20 需要该平台已有相应的软件包。仓库定义覆盖 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04；
+在参数里写模块名会替换默认集合。`--beta` 选用面向 PostgreSQL 20 的 PGDG 测试仓库。安装或构建 20 需要该平台已有相应的软件包。仓库定义覆盖 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04；
 `el8` 上 PGDG 既没有 PostgreSQL 19 也没有 20，那里只能构建 15–18。
 
 ## build tool {#build-tool}
@@ -181,7 +181,7 @@ pig build get citus -m           # 优先尝试 pigsty.cc 镜像
 
 ### PGTDE 与按大版本构建的内核 {#versioned-kernels}
 
-开发分支的 `pig build pkg pgtde --pg 19` 按 PG 19 的校验清单取源码，准备内核依赖，再执行 `make pgtde-19`。18 版用 `--pg 18`。在提供 PG 19 包的平台上，省略版本时默认构建 19。EL 8 默认构建 18。扩展名 `pg_tde` 也会选中这套内核配方。
+`pig build pkg pgtde --pg 19` 按 PG 19 的校验清单取源码，准备内核依赖，再执行 `make pgtde-19`。18 版用 `--pg 18`。在提供 PG 19 包的平台上，省略版本时默认构建 19。EL 8 默认构建 18。扩展名 `pg_tde` 也会选中这套内核配方。
 
 两版一起构建用 `pig build pkg pgtde-18 pgtde-19`，只取 19 版源码用 `pig build get pgtde-19`。每个内核目标对应一个大版本。pgEdge（15–18）和 OrioleDB（16–18）默认构建 18，Babelfish（17–18）默认构建 17。下载源码、安装构建依赖和执行 Make 都使用同一大版本。其他独立 Make 配方使用自身的目标名，省略 `--pg`。
 
@@ -304,8 +304,8 @@ pig build pgrx --pg 19           # 仅 Rust/pgrx 扩展需要
 pig build pkg EXTENSION --pg 19
 ```
 
-构建 PostgreSQL 19 请使用 EL 9/10、Debian 或 Ubuntu。等 PGDG 为你的平台发布 PostgreSQL 20 软件包后，
-可在开发分支上给 `build repo` 和 `build tool` 加 `--beta`。pgrx 扩展还需用 `--beta` 初始化 pgrx，
+构建 PostgreSQL 19 请使用 EL 9/10、Debian 12/13 或 Ubuntu 22.04/24.04/26.04。等 PGDG 为你的平台发布 PostgreSQL 20 软件包后，
+可给 `build repo` 和 `build tool` 加 `--beta`。pgrx 扩展还需用 `--beta` 初始化 pgrx，
 然后给 `build pkg` 传 `--pg 20`。
 
 ## 故障排查 {#troubleshooting}

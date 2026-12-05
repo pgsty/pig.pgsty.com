@@ -46,12 +46,13 @@ pig repo set                     # 备份全部定义，写入 node + infra + pg
 | `local` | Pigsty 内网仓库 | 管理节点通过 HTTP 在 `/pigsty/` 提供软件包 |
 {.full-width .wide .expand}
 
-可选模块用于添加第三方仓库：`extra`（PGDG non-free、TimescaleDB、Citus）、`beta`（开发分支为 PostgreSQL 20 预留的 PGDG 测试仓库）、
+可选模块用于添加第三方仓库：`extra`（PGDG non-free、TimescaleDB、Citus）、`beta`（PostgreSQL 20 的 PGDG 测试仓库）、
 `percona`（带 pg_tde 的 Percona PostgreSQL）、`groonga`（PGroonga）、`llvm`、`nginx`、`docker`、`grafana`、`haproxy`、
 `redis`、`mongo`、`mysql`、`kube`、`gitlab`。
 
 并非每个仓库在所有平台上都存在，例如 PGDG 没有为 EL 8 发布 PostgreSQL 19 软件包。PIG 只保留适用于本机操作系统版本和架构的仓库，
-用 `pig repo list` 查看本机的结果。
+用 `pig repo list` 查看本机的结果。EL 9 的 PGDG 仓库从 9.7 起支持，EL 10 从 10.1 起支持，对应 OpenSSL 3.5。
+EL 8–10 的内置 EPEL 定义排除 `pgbouncer`，以便从 PostgreSQL 仓库安装。Debian 11 的历史安装使用 PGDG 官方签名的 `bullseye-pgdg` 归档，该归档已停止更新。需要旧版系统库的主机还应配置匹配的 [Debian 归档](https://archive.debian.org/)。
 
 ## 追加还是替换 {#trust-and-configuration-ownership}
 
@@ -133,7 +134,7 @@ pig repo add local -I 192.0.2.10 -u  # 使用管理节点上的 HTTP 仓库
 | `-I, --admin-ip` | 仓库 URL 中 `${admin_ip}` 对应的 IPv4 地址，默认 `127.0.0.1` |
 {.full-width}
 
-在开发版中，EL、Debian 和 Ubuntu 的内置 `local` 模块都通过 HTTP 访问 80 端口上的仓库，可用 `--admin-ip` 指定地址。
+EL、Debian 和 Ubuntu 的内置 `local` 模块都通过 HTTP 访问 80 端口上的仓库，可用 `--admin-ip` 指定地址。
 默认地址指运行 PIG 的这台机器。要使用磁盘上的离线包，请用 [`repo boot`](#repo-boot)。
 两个命令写入同一个 `local.repo` 或 `local.list` 文件。
 
@@ -184,10 +185,27 @@ PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig
 内网仓库 URL 里写 `${admin_ip}` 就能用 `-I` 指定地址。写明的 HTTP 地址或 `file:` 路径按目录原值使用，
 包括旧 EL 目录里的 `file:///www/pigsty`。
 
-在 EL 上，有两项设置会影响你装到哪些包：
+在 EL 上，内置仓库通过以下 DNF 设置选择软件包。
 
 - PGDG、Pigsty 以及 `nginx`、`percona`、`mysql`、`redis` 仓库设置了 `module_hotfixes=1`，AppStream 中的 DNF 模块流不会屏蔽它们的包。
 - `node` 模块中的 `appstream` 仓库排除了 `postgresql*` 和 `libpq*`，发行版自带的 PostgreSQL 不会与 PGDG 的包冲突。
+- 托管的 EPEL 仓库排除 `pgbouncer`。
+
+在 EL 8–10 上，多个已启用仓库提供同名包时，DNF 优先选择数值较小的仓库。
+
+| DNF 优先级 | 内置仓库 |
+| --- | --- |
+| 1 | 按需启用的 `pigsty-local` |
+| 10 | `pigsty-pgsql` |
+| 20 | `pigsty-infra` |
+| 40 | `pgdg-common` 和当前平台可用的稳定版 PGDG 大版本仓库 |
+| 99（DNF 默认值） | 发行版源、EPEL，以及 PGDG extras、nonfree、beta 等可选仓库 |
+
+站点可以用 `meta.priority` 插入自建源。例如，15 排在 INFRA 前面，30 排在 PGDG 前面，60 排在发行版源前面。
+已有站点源若设为 15，INFRA 从 12 调为 20 后，该站点源就会优先于 INFRA。
+在 EL 10 上，即使同时启用优先级为 99 的发行版 AppStream，PG18 服务端也会取自 PGDG，与扩展共用 `/usr/pgsql-18`。
+
+已有节点要应用新权重，请先更新正在使用的自定义目录，再按该节点的地区执行 `pig repo add pgsql infra --region <region>`。
 
 ### repo reload {#repo-reload}
 
@@ -206,8 +224,7 @@ EL 上使用 v1.11.0 的用户应先升级 PIG 二进制，再重载公共目录
 
 ## 签名密钥 {#repo-key}
 
-开发版执行 `pig repo add pgsql -u` 时，会先准备 Pigsty 和 PGDG 各自的公钥，再写入源文件并刷新索引。
-此前只处理 Pigsty 公钥的策略随 [v1.9.0](/zh/release/pig-1.9.0/) 发布，APT 信任选项协调随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。
+执行 `pig repo add pgsql -u` 时，会先准备 Pigsty 和 PGDG 各自的公钥，再写入源文件并刷新索引。
 
 | 来源 | 校验方式 |
 |:---|:---|
@@ -225,8 +242,7 @@ PIG 检查启用的 APT 源是否有信任冲突，跳过已禁用的 Deb822 条
 APT 遇到网络错误也可能返回成功。如果需要让这类错误触发回滚，请在执行 `repo set` 前将
 `APT::Update::Error-Mode "any";` 写入 APT 配置。
 
-**升级已有主机。** 升级 PIG 后重新运行 `pig repo add pgsql -u`。如果多个 PIG 模块为同一个 APT Release 留下了旧的信任选项，
-一次选中涉及的模块，例如 `pig repo add infra pigsty pgsql -u`。若冲突来自管理员维护的源，PIG 会指出文件路径。
+**升级已有主机。** 升级 PIG 后，重新添加主机上已配置的模块。如果 `infra`、`pigsty`、`pgsql` 共用一个 APT Release，一次执行 `pig repo add infra pigsty pgsql -u`。只配置了 `pgsql` 的主机可执行 `pig repo add pgsql -u`。若冲突来自管理员维护的源，PIG 会指出文件路径。
 可以调整该源的签名配置。需要接管整台主机的仓库时，可用 `repo set` 统一替换。
 
 **自定义目录。** 例如 `key: pgdg-apt` 会引用内置的 PGDG APT 公钥。自有密钥可通过 APT 的 `meta.signed-by` 或 EL 的

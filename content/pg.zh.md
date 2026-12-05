@@ -104,7 +104,7 @@ pig pg fork dev --start
   socket；确认不了就直接报错，不会连到别的实例上。不给 `-D` 时，它们的连接方式和直接运行
   `psql` 一样，环境里的 `PGHOST`、`PGPORT` 照常生效。
 - `clone` 用 `--port` 选择服务器；`fork` 用 `--src-data` 和 `--src-port`，`-D` 同样会设置复制源。
-- 不给 `-v` 时，PIG 先读数据目录里的 `PG_VERSION`，再退回到探测到的默认 PostgreSQL 安装。
+- 省略 `-v` 时，`start`、`stop` 等命令会读取 `PG_VERSION` 来选择程序。`init` 即使覆盖旧集群，也会使用探测到的默认安装。用 `-v` 指定新集群的大版本。
 
 PIG 以数据库系统用户身份运行 PostgreSQL 工具，相对路径在切换用户之前按你的当前目录解析，
 详见[以数据库用户执行](/zh/cmd/#run-as-dbsu)。
@@ -118,30 +118,30 @@ PIG 以数据库系统用户身份运行 PostgreSQL 工具，相对路径在切�
 - 启用数据校验和，用 `-K` 关闭。
 - 编码为 `UTF8`。PostgreSQL 17 及以上使用内置的 `C.UTF-8` locale；更早的版本使用系统的
   `C.UTF-8` locale，系统没有时用 `C`。需要其他 locale 或编码，请直接运行 `initdb`。
-- 目标目录必须为空，或者能由数据库系统用户创建。如果父目录对该用户不可写，先建好目录，例如
+- 首次初始化时，目标目录必须为空，或者能由数据库系统用户创建。如果父目录对该用户不可写，先建好目录，例如
   `sudo install -d -m 700 -o postgres -g postgres /pg/data-demo`。
 
 ```bash
 pig pg init                       # 初始化 /pg/data
 pig pg init -v 18 -D /data/pg18   # 在另一个目录初始化 PostgreSQL 18
 pig pg init -K                    # 不启用数据校验和
-pig pg init -- --waldir=/wal      # 额外的 initdb 参数放在 -- 之后
-pig pg init -f                    # 清空已有目录后重新初始化
+pig pg init -- --waldir=/wal      # 使用已准备好的空 WAL 目录
+pig pg init -v 18 -D /data/pg18 --force  # 将这个已停止的集群重建为 PG 18
 ```
 
 | 选项 | 简写 | 说明 |
 |:---|:---|:---|
 | `--no-data-checksums` | `-K` | 关闭数据校验和 |
-| `--force` | `-f` | 删除已有数据目录后再初始化 |
+| `--force` | `-f` | 替换已停止且数据目录中有 `PG_VERSION` 的集群 |
 | `--yes` | `-y` | 配合 `--force` 时跳过确认 |
 {.full-width}
 
-编码、locale 和校验和相关的参数不能放在 `--` 之后，它们会覆盖上面的默认设置。
+数据目录、编码、locale 和校验和选项由 PIG 管理。`--show`、`--sync-only`、`--version` 和 `--help` 也属于保留选项。把这些参数放在 `--` 之后会在初始化前报错。
 
 > [!WARNING]
-> `--force` 会删除已有的数据目录。PIG 会先请你确认；如果该目录上有 PostgreSQL 在运行，
-> 或者无法判断是否在运行，则拒绝执行。如果额外的 `initdb` 参数可能带有敏感值（例如
-> `-c NAME=VALUE`），PIG 不会回显重试命令，请在原命令的 `--` 之前加上 `--yes` 再执行一次。
+> 使用 `--force` 前先确认备份可恢复。数据库系统用户必须能在父目录中删除并重建数据目录。如果 PGDATA 是挂载点，或父目录不可写，递归删除可能已经删掉集群文件才报错。
+>
+> 确认后，PIG 核实实例已停止，再以数据库系统用户身份检查传给 `initdb` 的参数和服务端设置。外部 WAL 目录须使用绝对路径，该用户要能创建目录，或写入已有的空目录。`--pwfile` 应指向 PGDATA 之外可读、非空的普通文件，以免密码文件随旧目录一起删除。删除后初始化失败，须从备份恢复。使用 `-c NAME=VALUE` 等可能含敏感值的参数重试时，在原命令的 `--` 前加上 `--yes`。
 
 ### pg start {#pg-start}
 
@@ -339,7 +339,7 @@ pig pg kill -s idle --watch 5 -x  # 每 5 秒执行一次
 ### pg clone {#pg-clone}
 
 用 `CREATE DATABASE ... TEMPLATE` 在同一个实例内复制一个数据库，比如给开发人员一份生产数据的
-副本。PostgreSQL 15 及以上使用 `STRATEGY FILE_COPY`。在 PostgreSQL 18 上，如果设置了
+副本。此命令要求 PostgreSQL 14 或更高版本。15 及以上使用 `STRATEGY FILE_COPY`。在 18 及以上版本，如果设置了
 `file_copy_method = clone` 且文件系统支持写时复制，复制会以共享数据块的方式完成。要复制整个实例，
 请用 [`pg fork`](#pg-fork)。
 
@@ -359,6 +359,8 @@ pig pg clone meta meta_dev --owner dev --port 5433
 | `--plan` | | 只看计划，不复制 |
 | `--yes` | `-y` | 跳过确认 |
 {.full-width}
+
+源库、目标库和 `--conn-db` 都接受普通库名。生成计划前会拒绝连接 URL 和包含 `=` 的名称。
 
 PostgreSQL 无法复制仍有会话连接的数据库，所以 PIG 会在复制前一刻终止源库上的所有会话。请在
 可以接受这次中断时执行；PIG 会先展示计划并请你确认。
@@ -494,7 +496,7 @@ fork 是本机实例的一份完整物理副本，放在新的数据目录里，
 ```bash
 pig pg fork dev --plan            # 先看复制方式和目标位置
 pig pg fork dev                   # 把 /pg/data 复制到 /pg/data-dev，不启动
-pig pg fork dev --start           # 复制后在 15432 起的第一个空闲端口上启动
+pig pg fork start dev             # 在分配给副本的端口上启动
 pig pg psql -D /pg/data-dev       # 连接这个副本
 pig pg fork list                  # 列出副本及其端口、状态和存在时长
 pig pg fork rm dev --stop         # 停止并删除

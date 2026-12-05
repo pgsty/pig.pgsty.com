@@ -52,8 +52,7 @@ pig inv check -p ssh --sudo              # 控制节点能否登录各主机并�
 | 5 | `pigsty.yml` | Pigsty 目录 |
 {.full-width}
 
-Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME`、`~/.pig/config.yml` 中的 `home`、`~/pigsty`。各来源中的 `~/`
-都会展开。选中的来源不存在或无效时，PIG 直接报错，不会顺延到下一项，避免在你不知情时改错文件。
+Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME` 和配置项 `home`。三者都支持 `~/`，相对路径从当前工作目录解析。只有都未指定时才查找 `~/pigsty`。要使用部署目录以外的清单，可以用 `-i` 指定文件。
 
 本页的命令只处理静态 YAML 文件。Ansible 还接受目录或可执行脚本形式的配置清单：[`pig do`](/zh/do/)
 会把它们原样交给 Ansible，而 [`pig sty deploy`](/zh/sty/#sty-deploy) 要求必须是普通文件。
@@ -195,7 +194,9 @@ pig inv cmdb disable                     # 切回 pigsty.yml
 > 需要保留的数据请先备份。两者都可以用 `--plan` 预览，替换数据前会要求确认，脚本中需加 `--yes`，
 > 见[计划与确认](/zh/cmd/#plan-and-confirm)。
 
-开发版在提交 `load` 前回读写入的声明，并核对动态清单中的组成员和主机变量表的主机集合。
+`dump` 会把长的普通字符串完整写在一行，解析生成的 YAML，确认声明与 CMDB 等价后再写入文件。
+
+PIG 在提交 `load` 前回读写入的声明，并核对动态清单中的组成员和主机变量表的主机集合。
 回读失败会回滚本次替换，保留原有声明。新库可从只有全局变量、零台主机的清单开始使用。
 如果旧库在首次导入时失败，或一个空组导致所有主机都读不出来，可给现有库单独迁移 `pigsty.inventory` 视图。
 按配套 Pigsty 源码的 `files/migration/cmdb-inventory/README.md` 保存旧视图、执行迁移，再用 `pig inv cmdb check` 复核。在已有库上执行 `cmdb init` 会替换整个模式。只使用静态 YAML 的部署无需迁移。 [迁移脚本与回滚步骤](https://github.com/pgsty/pigsty/tree/c9f6bbfd613112f7ac14c3f46c7315ce520b6fbb/files/migration/cmdb-inventory)

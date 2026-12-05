@@ -26,7 +26,7 @@ PIG 是 PostgreSQL 扩展的包管理器，也是在 Linux 上运维 PostgreSQL 
 - 装上不等于能用。有些扩展必须写进 `shared_preload_libraries` 并重启，`CREATE EXTENSION`
   才能成功。
 
-开发分支的目录收录了 [{{< param pgext_count >}} 个扩展](/zh/ext/#catalog-count)。每个扩展在各平台上的包名、
+内置目录收录了 [{{< param pgext_count >}} 个扩展](/zh/ext/#catalog-count)。每个扩展在各平台上的包名、
 为哪些 PostgreSQL 版本构建、运行时需要什么，都记在里面。
 软件包本身来自 PGDG 和 Pigsty 仓库，后者为同一批平台补齐了 PGDG 没有的扩展。
 
@@ -73,14 +73,13 @@ pgBackRest、patronictl 等标准工具，并且熟悉 Pigsty 的约定：数据
 
 ## Linux 兼容性 {#linux-compatibility}
 
-开发分支面向 PostgreSQL 15 至 19。[PIG v1.11.0](/zh/release/pig-1.11.0/) 面向 14 至 18，19 当时处于 Beta 测试。
-下表列出开发分支覆盖的发行版，x86_64 与 aarch64 两种架构都有。软件包操作通常选用当前活动的 PostgreSQL 安装，找不到时回退到 18。特定内核的默认值见[版本选择](/zh/ext/#select-a-postgresql-installation)。
+PIG v{{< param source_version >}} 支持 PostgreSQL 15 至 19。下表中的发行版均支持 x86_64 和 aarch64。PostgreSQL 14 至 18 的兼容性见 [v1.11 手册](/v1.11/zh/intro/#linux-compatibility)。软件包操作通常选用当前活动的 PostgreSQL 安装，找不到时回退到 18。特定内核的默认值见[版本选择](/zh/ext/#select-a-postgresql-installation)。
 
 | OS 代码 | 发行版 | 版本 |
 |:---|:---|:---|
 | `el8` | RHEL、Rocky Linux、AlmaLinux | 8（无 PostgreSQL 19，PGDG 未构建） |
-| `el9` | RHEL、Rocky Linux、AlmaLinux | 9 |
-| `el10` | RHEL、Rocky Linux、AlmaLinux | 10 |
+| `el9` | RHEL、Rocky Linux、AlmaLinux | PGDG 包要求 9.7 或更高版本 |
+| `el10` | RHEL、Rocky Linux、AlmaLinux | PGDG 包要求 10.1 或更高版本 |
 | `d12` | Debian | 12 |
 | `d13` | Debian | 13 |
 | `u22` | Ubuntu | 22.04 LTS |

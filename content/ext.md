@@ -85,8 +85,9 @@ Package operations use the PostgreSQL major to resolve package names. You can se
 {.full-width}
 
 Use one or the other. `ext status` and `ext scan` need an installed PostgreSQL. `ext avail` can show the catalog matrix across majors. Package operations use the active `pg_config` when available and normally fall back to 18.
+After installing PG 19, use `pig ext add vector -v 19` until its `pg_config` is on `PATH`. To make PG 19 active for subsequent commands, follow [ext link](#ext-link).
 
-On the development branch, a request containing `pgtde` or `pg_tde` selects one major for all unversioned operands. An explicit `-v` or `-p` takes precedence over the active installation. With neither, PGTDE defaults to 19 on EL 9/10, Debian 12/13 and Ubuntu 22.04/24.04/26.04, and to 18 on EL 8. Both majors are available on the listed PG 19 platforms. Debian 11 has no PGTDE package in this catalog. Pass `-v` in scripts to fix the target.
+A request containing `pgtde` or `pg_tde` selects one major for all unversioned operands. An explicit `-v` or `-p` takes precedence over the active installation. With neither, PGTDE defaults to 19 on EL 9/10, Debian 12/13 and Ubuntu 22.04/24.04/26.04, and to 18 on EL 8. Both majors are available on the listed PG 19 platforms. Debian 11 has no PGTDE package in this catalog. Pass `-v` in scripts to fix the target.
 
 PGDG installs `pg_config` at `/usr/pgsql-18/bin/pg_config` on EL and
 `/usr/lib/postgresql/18/bin/pg_config` on Debian and Ubuntu.
@@ -160,6 +161,8 @@ major the extension does not support; an empty cell means there is no package fo
 
 When upgrading from v1.11.0, PG 14 leaves the embedded matrix and PG 19 enters the stable window. The general default remains PG 18 when there is no explicit target or active installation. PG 20 is an opt-in testing target.
 
+`clickhouse` is a native package name. With `pig install clickhouse`, the host package manager looks it up in the enabled repositories.
+
 ## Install and remove {#install-and-remove}
 
 ### ext add {#ext-add}
@@ -220,7 +223,7 @@ Ubuntu 22.04/24.04/26.04. Select the installed kernel with `-p /usr/halo-19/bin/
 
 A category alias installs every extension in one catalog category that has a package for the
 target PostgreSQL on this OS and architecture. Contrib modules are left out; the server already
-provides them.
+provides them. For an explicit contrib module name on PG 15–19, PIG checks the majors declared by its catalog entry. For example, `pg_plan_advice` requires PG 19.
 
 After a catalog refresh, run `--plan` again to see the packages in the updated category.
 
@@ -253,6 +256,8 @@ pig ext rm pg18-contrib --plan   # remove the whole contrib bundle (EL only)
 ```
 
 The `pgtde` group installs or imports `pgtde-N` and `pgtde-N-contrib`. The extension name `pg_tde` selects only the kernel package. To remove the group, preview `pig ext rm pgtde -v 19 --plan` (or use `-v 18`). A removal request containing `pg_tde` is blocked.
+
+For a legacy `openhalodb-14` installation, preview removal of that exact package with the native package manager and check its dependent packages. The current OpenHalo aliases target PG 19.
 
 OpenHalo accepts the physical name `openhalodb-19` for installation and import. Removing its kernel requires `openhalo`, `openhalodb`, `openhalo19` or `openhalo-19`. Including `openhalodb-19` or `aux_mysql` blocks the whole removal, even with `--yes`.
 
@@ -351,7 +356,7 @@ index and pack the directory as described in [Offline repository](/repo/#offline
 
 PIG resolves the full request before creating the destination directory or starting a package
 download. PIG exits 2 if a package name is invalid or a catalog entry expands to separators alone.
-If none of the requested names resolve to a package for this platform, PIG exits 6. On the development branch, PIG checks PGTDE and OpenHalo before downloading any packages. If the platform lacks the selected kernel, the whole import exits 6. Explicitly requesting a major the kernel does not support exits 2.
+If none of the requested names resolve to a package for this platform, PIG exits 6. PIG checks PGTDE and OpenHalo before downloading any packages. If the platform lacks the selected kernel, the whole import exits 6. Explicitly requesting a major the kernel does not support exits 2.
 
 Once these checks pass, if only some names are unknown or unavailable, PIG downloads the available packages, lists the
 downloads and failed names, and exits 1. A failed download can leave partial files behind.
@@ -389,11 +394,11 @@ Download the latest extension catalog from repo.pigsty.io, falling back to repo.
 pig ext reload
 ```
 
-PIG reads `~/.pig/extension.csv` when it exists and its embedded catalog otherwise. Delete the file to
+PIG uses its embedded catalog in place of an unmodified v1.11.0 default cache so PG 19 aliases resolve after an upgrade. A customized cache takes precedence. Back it up before running `pig ext reload` as the account that uses it. Delete the file to
 go back to the catalog shipped with your PIG version. Reloading changes metadata only; installed
 packages are untouched.
 
-When upgrading from an older PIG release, the development CLI recognizes cached `pg_tde` entries that point to Percona system packages or the old PG 18 source bundle. It uses the bundled PGTDE metadata when loading those entries.
+When upgrading from an older PIG release, PIG recognizes cached `pg_tde` entries that point to Percona system packages or the old PG 18 source bundle. It uses the bundled PGTDE metadata when loading those entries.
 
 ## Design records {#design-records}
 

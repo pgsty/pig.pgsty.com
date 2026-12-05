@@ -32,8 +32,7 @@ Grafana 之间同步 Pigsty 自带的监控仪表盘。
    pig sty boot
    ```
 
-1. 从模板生成 `pigsty.yml`。`-g` 会把模板里公开的演示密码换成随机密码，除了用完即弃的沙箱，
-   都应该加上。
+1. 从内置模板生成带随机密码的 `pigsty.yml`。如果自定义模板里有需要保留的密码，请省略 `-g`。
 
    ```bash
    pig sty conf -g
@@ -173,7 +172,7 @@ pig sty conf full -g -O ha.yml         # 写到另一个文件
 | 参数 | 说明 |
 |:---|:---|
 | `-c`, `--conf` | 模板名，与位置参数等价，二选一 |
-| `-g`, `--generate` | 把模板中的演示密码替换为 24 位随机值 |
+| `-g`, `--generate` | 为[指定的键和占位符](#structural-mutations)生成 24 位随机密码，已有的自定义键值也会被替换 |
 | `--ip` | 最多十个逗号分隔的 IPv4 地址，依次替换模板中的占位 IP |
 | `-v`, `--version` | PostgreSQL 大版本：`15` 至 `19`，或 Beta 版 `20` |
 | `-r`, `--region` | 仓库区域，如 `default`、`china`、`europe` |
@@ -209,8 +208,8 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 |------|------------|
 | `--ip A,B,...` | 依次替换占位 IP `10.10.10.10`、`10.10.10.11` …… `10.10.10.19` |
 | 不带 `--ip` | 用控制节点的 IPv4 地址替换 `10.10.10.10`；有多个地址时询问，在 `-n` 或结构化输出下报错 |
-| `-g` | 为 `grafana_admin_password`、`pg_admin_password`、`pg_monitor_password`、`pg_replication_password`、`patroni_password`、`haproxy_admin_password`、`minio_secret_key`、`etcd_root_password`，以及文档中列出的 `DBUser.*`、`S3User.*`、`Vibe.Coding` 占位密码生成随机值 |
-| `-v N` | 设置 PostgreSQL 大版本和对应的 locale。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
+| `-g` | 为 `grafana_admin_password`、`pg_admin_password`、`pg_monitor_password`、`pg_replication_password`、`patroni_password`、`haproxy_admin_password`、`minio_secret_key`、`etcd_root_password`、`mysql_root_password`、`mysql_monitor_password`、`mysql_cluster_password`，以及文档中列出的 `DBUser.*`、`S3User.*`、`Vibe.Coding` 占位密码生成随机值 |
+| `-v N` | 设置 PostgreSQL 大版本，保留模板显式指定的 locale。模板省略全局大版本时，按默认 PG 18 改写相应的包别名。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
 | `-r` / `-m` | 写入 `all.vars.region`；`china` 还会启用模板里预置的 Docker 与 pip 镜像 |
 | `--domain NAME` | 只替换完整的 `i.pigsty`，不碰仅包含这个字符串的其他域名 |
 | `-x` | 把 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 写入 `all.vars.proxy_env` |

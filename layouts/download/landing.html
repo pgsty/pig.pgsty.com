@@ -156,7 +156,7 @@ pig --version</code></pre>
               </div>
               <div class="method-grid method-grid--single">
                 <div class="method-main">
-                  <p>{{ if $zh }}<code>pig</code> 位于 <a href="{{ $pigstyDocs }}/docs/repo/infra/" target="_blank" rel="noopener">pigsty-infra</a> 仓库。把仓库加进系统之后，安装与后续升级都走 <code>apt</code> / <code>dnf</code>，与其它系统软件一致。{{ else }}<code>pig</code> lives in the <a href="{{ $pigstyDocs }}/docs/repo/infra/" target="_blank" rel="noopener">pigsty-infra</a> repository. After you add the repository, installs and upgrades go through <code>apt</code> / <code>dnf</code> like any other system package.{{ end }}</p>
+                  <p>{{ if $zh }}先按<a href="{{ relLangURL "install/" }}#repository-installation">安装指南</a>校验 Pigsty 公钥，启用签名的 Infra 仓库，再用系统包管理器安装 PIG。{{ else }}Follow the <a href="{{ relLangURL "install/" }}#repository-installation">installation guide</a> to verify the Pigsty key and enable the signed Infra repository. Then install PIG with the system package manager.{{ end }}</p>
                   <div class="download-subtabs" data-download-tabs>
                     <div class="download-tablist download-tablist--sub" role="tablist" aria-label="{{ if $zh }}包管理器{{ else }}Package manager{{ end }}">
                       <button type="button" role="tab" id="tab-repo-apt" aria-controls="repo-apt" aria-selected="true" data-download-tab="repo-apt">APT · Debian / Ubuntu</button>
@@ -165,28 +165,14 @@ pig --version</code></pre>
                     <section role="tabpanel" id="repo-apt" aria-labelledby="tab-repo-apt">
                       <div class="download-code">
                         <div class="download-code-head"><span><i class="fas fa-terminal" aria-hidden="true"></i> shell</span><button type="button" data-copy-command aria-label="{{ if $zh }}复制 APT 命令{{ else }}Copy APT commands{{ end }}"><i class="far fa-copy" aria-hidden="true"></i><b>{{ if $zh }}复制{{ else }}Copy{{ end }}</b></button></div>
-                        <pre><code>sudo tee /etc/apt/sources.list.d/pigsty-infra.list &gt;/dev/null &lt;&lt;EOF
-deb [trusted=yes] {{ $mirror }}/apt/infra generic main
-EOF
-
-sudo apt update
-sudo apt install -y pig</code></pre>
+                        <pre><code>sudo apt-get update
+sudo apt-get install pig</code></pre>
                       </div>
                     </section>
                     <section role="tabpanel" id="repo-dnf" aria-labelledby="tab-repo-dnf" hidden>
                       <div class="download-code">
                         <div class="download-code-head"><span><i class="fas fa-terminal" aria-hidden="true"></i> shell</span><button type="button" data-copy-command aria-label="{{ if $zh }}复制 DNF 命令{{ else }}Copy DNF commands{{ end }}"><i class="far fa-copy" aria-hidden="true"></i><b>{{ if $zh }}复制{{ else }}Copy{{ end }}</b></button></div>
-                        <pre><code>sudo tee /etc/yum.repos.d/pigsty-infra.repo &gt;/dev/null &lt;&lt;-'EOF'
-[pigsty-infra]
-name=Pigsty Infra for $basearch
-baseurl={{ $mirror }}/yum/infra/$basearch
-enabled=1
-gpgcheck=0
-module_hotfixes=1
-EOF
-
-sudo dnf makecache
-sudo dnf install -y pig</code></pre>
+                        <pre><code>sudo dnf install pig</code></pre>
                       </div>
                     </section>
                   </div>
@@ -194,7 +180,6 @@ sudo dnf install -y pig</code></pre>
                     <a class="btn btn-primary" href="{{ relLangURL "repo/" }}"><i class="fas fa-warehouse" aria-hidden="true"></i> pig repo</a>
                     <a class="btn btn-line" href="{{ $pigstyDocs }}/docs/repo/" target="_blank" rel="noopener">{{ if $zh }}Pigsty 仓库文档{{ else }}Pigsty repository docs{{ end }} ↗</a>
                   </div>
-                  <div class="security-note"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>{{ if $zh }}这些配置通过 <code>gpgcheck=0</code> / <code>trusted=yes</code> 关闭该仓库的签名校验。密钥与校验配置见 <a href="{{ relLangURL "repo/" }}#repo-key">仓库参考</a>。{{ else }}These definitions disable signature checks for this repository. See the <a href="{{ relLangURL "repo/" }}#repo-key">repository reference</a> for signing-key configuration.{{ end }}</span></div>
                 </div>
               </div>
             </section>

@@ -7,13 +7,9 @@ categories: [参考]
 tags: [pitr, pgbackrest]
 ---
 
-有人执行了不带 `WHERE` 的 `DELETE`，或者 09:30 上线了一个有问题的数据迁移。只要有 pgBackRest
-备份和持续的 WAL 归档，就能把 PostgreSQL 恢复到它们覆盖范围内的任意时刻。原地恢复时，如果实例由
-本机 Patroni 管理，先停 Patroni，再停 PostgreSQL。接下来用所选恢复参数执行 `pgbackrest restore`，
-启动 PostgreSQL，确认数据无误后再让实例恢复可写。
+有人执行了不带 `WHERE` 的 `DELETE`，或者 09:30 上线的数据迁移出了问题。有 pgBackRest 备份和连续的 WAL 归档，就能把 PostgreSQL 恢复到它们覆盖的任意时刻。
 
-`pig pitr` 先校验目标参数，检查 stanza 和备份，并请你确认。原地恢复后，默认启动 PostgreSQL。
-由你核对恢复的数据，决定何时提升实例或重新启动 Patroni。
+`pig pitr` 校验目标、stanza 和备份，然后请求确认。原地恢复时，如果本机的 `patroni` systemd 单元在运行，PIG 会先停止它，再停止 PostgreSQL、恢复文件，并默认启动 PostgreSQL。由你核对数据，决定何时提升实例或重新启动 Patroni。
 
 ## 恢复之前 {#before-recovery}
 
@@ -27,7 +23,7 @@ tags: [pitr, pgbackrest]
 
 | 步骤 | `pig pitr` | `pig pb restore` |
 |:---|:---|:---|
-| 停止目标目录上的 Patroni | Patroni 在运行时自动停止 | Patroni 在运行时拒绝执行 |
+| 本机 `patroni` systemd 单元 | 原地恢复时，单元在运行就停止它 | 原地恢复时，单元在运行就拒绝执行 |
 | 停止 PostgreSQL | 自动停止，失败会重试 | 必须事先停止 |
 | 用 pgBackRest 恢复文件 | 是 | 是 |
 | 启动 PostgreSQL | 自动启动，除非指定 `--no-restart` | 由你启动 |
@@ -37,20 +33,27 @@ tags: [pitr, pgbackrest]
 如果服务启停已经写在脚本或运维手册里，用 [`pig pb restore`](/zh/pb/#pb-restore)。
 
 > [!WARNING]
-> 恢复会覆盖目标数据目录，该实例上恢复目标之后的所有修改都会丢失。`pig pitr` 只停止本机的
-> Patroni 服务；在集群中，其他成员会继续运行，并可能在本实例离线期间选出新的主库。动手之前，
-> 先想清楚恢复后的实例如何重新加入集群、应用连接指向哪里。如果只是想查看旧数据而不影响正在
-> 运行的实例，请使用[旁路恢复](#managed-directory-and-side-restore)。
+> 原地恢复会覆盖目标数据目录，该实例会丢失恢复目标之后的变更。PIG 只检查本机 `patroni` 单元状态，不核对它管理哪个 PGDATA。确认前先查明正在运行的单元确属目标实例。其他集群成员会继续运行，并可能选出新主库。应事先确定该成员如何重新加入集群、应用连接到哪里。在运行中的主机上查看历史数据可用[旁路恢复](#managed-directory-and-side-restore)。
 
 ## 快速上手 {#quick-start}
 
-把受管数据目录恢复到某个时间点，时间戳换成你的恢复目标：
+从 repo1 将 `lab` stanza 恢复到受管目录。在 Bash 中按实际配置设置以下变量，选择备份和归档 WAL 覆盖的时间。
 
 ```bash
-pig pb info                                                  # 确认备份与 WAL 范围
-pig pitr -t "2025-01-15 09:30:00+08" --plan -- --delta       # 查看执行计划
-pig pitr -t "2025-01-15 09:30:00+08" -- --delta              # 恢复并启动 PostgreSQL
-pig pg psql -D /pg/data                                      # 检查恢复后的数据
+cfg=/etc/pgbackrest/pgbackrest.conf
+dbsu=postgres
+data=/pg/data-lab
+backup=(-c "$cfg" -s lab -r 1 -U "$dbsu")
+target='2025-01-15 09:30:00+08'
+pig pb info "${backup[@]}"
+pig pitr "${backup[@]}" -D "$data" -t "$target" --plan -- --delta
+```
+
+核对计划中的 stanza、仓库、数据目录，确认是原地恢复，再在同一终端执行。
+
+```bash
+pig pitr "${backup[@]}" -D "$data" -t "$target" -- --delta &&
+  pig pg psql -U "$dbsu" -D "$data"
 ```
 
 `--delta` 让 pgBackRest 保留现有目录中校验和与备份一致的文件，减少需要复制的数据量。
@@ -80,7 +83,7 @@ PostgreSQL 到达目标后会关机。[恢复后操作](#post-recovery-actions) 
 
 | 参数 | 简写 | 说明 |
 |:---|:---|:---|
-| `--set` | `-b` | 起始备份集，取自 `pig pb info` 中的标签；默认由 pgBackRest 选择 |
+| `--set` | `-b` | 起始备份标签，从所选 stanza 和仓库的 `pig pb info` 结果中选取。默认由 pgBackRest 选择。 |
 | `--target-action` | | 到达目标后：`pause`（pgBackRest 默认）、`promote` 或 `shutdown` |
 | `--target-timeline` | `-T` | 沿哪条时间线恢复：`latest`、`current`、数字或 `0xHEX` |
 | `--exclusive` | `-X` | 停在目标之前，而不是之后 |
@@ -111,22 +114,22 @@ PostgreSQL 到达目标后会关机。[恢复后操作](#post-recovery-actions) 
 
 | 参数 | 简写 | 默认值 |
 |:---|:---|:---|
-| `--stanza` | `-s` | 配置文件中的第一个 stanza；有多个时请显式指定 |
+| `--stanza` | `-s` | 主配置文件只有一个 stanza 时自动选用，有多个时必须指定 |
 | `--config` | `-c` | `/etc/pgbackrest/pgbackrest.conf` |
 | `--repo` | `-r` | 由 pgBackRest 选择 |
 | `--dbsu` | `-U` | `$PIG_DBSU`，否则 `postgres` |
-| `--data` | `-D` | stanza 的 `pg1-path`，否则依次取 `$PGDATA`、`/pg/data` |
+| `--data` | `-D` | [受管目录](#managed-directory-and-side-restore)，依次取主配置中解析出的路径、`$PGDATA`、`/pg/data` |
 {.full-width .wide .expand}
 
 相对路径的 `-c` 与 `-D` 以当前目录为基准解析。
 
 ### 原生恢复参数 {#native-restore-options}
 
-额外的 `pgbackrest restore` 参数放在 `--` 之后：
+额外的 `pgbackrest restore` 参数放在 `--` 之后。下列两种计划沿用[快速上手的变量](#quick-start)。
 
 ```bash
-pig pitr -d -- --delta
-pig pitr -d -- --tablespace-map=ts1=/data/ts1
+pig pitr "${backup[@]}" -D "$data" -d --plan -- --delta
+pig pitr "${backup[@]}" -D "$data" -d --plan -- --delta --tablespace-map=ts1=/data/ts1
 ```
 
 `--delta`、`--tablespace-map`、`--link-map`、`--link-all` 等恢复参数会原样传递。会改变计划
@@ -152,9 +155,9 @@ stanza 与配置（`--stanza`、`--config*`）、仓库（`--repo` 及所有 `--
 
 ## 受管目录与旁路恢复 {#managed-directory-and-side-restore}
 
-默认情况下，`pig pitr` 恢复的是受管数据目录：依次取 stanza 的 `pg1-path`、`$PGDATA`、`/pg/data`。
-该目录要么已经包含初始化过的实例，要么是属于数据库操作系统用户的空目录。`-D` 指向的路径如果
-（比如经过符号链接）解析到同一个目录，仍然按受管目录处理。
+PIG 只从 pgBackRest 主配置文件查找受管目录，按文件顺序取所选 stanza 中第一条 `pgN-path` 或 `pg-path`。请在主文件的相应 stanza 中把本机 `pg1-path` 放在其他实例路径之前。如果路径只写在 `conf.d` 中，即使显式传了 `-s`，PIG 仍可能回退到 `$PGDATA`，再到 `/pg/data`。
+
+`-D` 指定实际恢复目录。如果该路径解析后与受管目录相同（包括经过符号链接），PIG 就按原地恢复处理。该目录应包含已初始化的实例，或是属于数据库操作系统用户的空目录。请在计划中核对目录和恢复方式。
 
 `-D` 解析到其他目录时，就是旁路恢复。PIG 要求指定 `--no-restart`，本机 Patroni 可继续运行。
 在源实例目录之外新建一个属于数据库操作系统用户的空目录。目录属主检查会调用 GNU `stat -c`，
@@ -166,11 +169,21 @@ WAL 归档。备份开始后新建的表空间不受该映射约束。如果回�
 [pgBackRest 恢复选项](https://pgbackrest.org/command.html#command-restore)
 
 ```bash
-drill=$(sudo -u postgres mktemp -d /tmp/pg-restore.XXXXXX)
-side="$drill/data"
-sudo -u postgres mkdir -m 700 "$side" "$drill/tablespaces"
-pig pitr -t "2025-01-15 09:29:00+08" -D "$side" --no-restart --plan -- --tablespace-map-all="$drill/tablespaces" --archive-mode=off
-pig pitr -t "2025-01-15 09:29:00+08" -D "$side" --no-restart -- --tablespace-map-all="$drill/tablespaces" --archive-mode=off
+dbsu=postgres
+backup=(-c /etc/pgbackrest/pgbackrest.conf -s lab -r 1 -U "$dbsu")
+target='2025-01-15 09:30:00+08'
+drill=$(sudo -u "$dbsu" mktemp -d /tmp/pg-restore.XXXXXX)
+side="${drill:?}/data"
+sudo -u "$dbsu" mkdir -m 700 "$side" "$drill/tablespaces"
+pig pitr "${backup[@]}" -D "$side" -t "$target" --no-restart --plan -- \
+  --tablespace-map-all="$drill/tablespaces" --archive-mode=off
+```
+
+确认计划将 `$side` 识别为旁路恢复目录后再执行。
+
+```bash
+pig pitr "${backup[@]}" -D "$side" -t "$target" --no-restart -- \
+  --tablespace-map-all="$drill/tablespaces" --archive-mode=off
 ```
 
 启动前确认副本有自己独立的 `postgresql.conf` 和 `postgresql.auto.conf`。如果源实例把配置放在别处，
@@ -179,8 +192,8 @@ pig pitr -t "2025-01-15 09:29:00+08" -D "$side" --no-restart -- --tablespace-map
 示例使用 5433 端口和副本专用的 Unix 套接字。[PostgreSQL 文件位置](https://www.postgresql.org/docs/current/runtime-config-file-locations.html)
 
 ```bash
-printf "\ndata_directory = '%s'\n" "$side" | sudo -u postgres tee -a "$side/postgresql.conf" >/dev/null
-sudo -u postgres tee -a "$side/postgresql.auto.conf" >/dev/null <<EOF
+printf "\ndata_directory = '%s'\n" "$side" | sudo -u "$dbsu" tee -a "$side/postgresql.conf" >/dev/null
+sudo -u "$dbsu" tee -a "$side/postgresql.auto.conf" >/dev/null <<EOF
 
 port = 5433
 hot_standby = on
@@ -197,18 +210,17 @@ EOF
 和 `postgres -D "$side" -C archive_mode`。确认前者指向副本目录、后者为 `off` 后再启动。
 
 ```bash
-pig pg start -D "$side"
-pig pg psql -D "$side"           # 检查恢复状态并读取旧数据
+pig pg start -U "$dbsu" -D "$side" &&
+  pig pg psql -U "$dbsu" -D "$side"
 ```
 
-对于到点暂停的恢复，等 `pg_get_wal_replay_pause_state()` 返回 `paused` 后再复制数据。
-用完后执行 `pig pg stop -D "$side"` 停止旁路实例。
+到点暂停时，等 `pg_get_wal_replay_pause_state()` 返回 `paused` 后再复制数据。用完后执行 `pig pg stop -U "$dbsu" -D "$side"` 停止副本。
 
 ## 执行流程 {#execution-flow}
 
 1. 校验参数、配置文件、目标目录、stanza 状态与备份；指定了 `--set` 时确认该备份集存在。
 2. 显示执行计划并请求确认，指定 `--yes` 时跳过。
-3. 恢复受管目录时，如果本机 Patroni 服务在运行，先停止它。
+3. 原地恢复时，如果本机 `patroni` systemd 单元在运行，先停止它。旁路恢复时该单元可继续运行。
 4. 停止 Patroni 后，先等 PostgreSQL 自行退出。如果目标目录上的 PostgreSQL 仍在运行，
    则请求快速关闭，失败时重试。指定 `--force-stop` 时，
    会退而使用立即关闭，最后使用 `kill -9`。
@@ -218,38 +230,50 @@ pig pg psql -D "$side"           # 检查恢复状态并读取旧数据
    PIG 只检查服务已启动。请连接数据库，检查 WAL 回放是否已在目标处暂停。
 7. 打印后续步骤需要的命令。
 
-在确认提示处拒绝，不会有任何改动。之后的步骤失败时，PIG 会说明停在了哪一步、留下了什么状态：
+在确认提示处拒绝，实例保持原状。执行早期失败时，返回结果可能只有错误信息。
 
-- 如果停止 Patroni 或 PostgreSQL 失败，此时恢复尚未开始。重试前检查本机服务，并用 `pig pg status -D <目标目录>` 核对实例状态。
-- 恢复失败：数据目录可能只恢复了一部分。查看 `pig pb log`，排除问题后重新执行 `pig pitr`。
-- 启动失败或超时：已恢复的文件保持原样，查看 PostgreSQL 日志。
+- 如果停止 Patroni 或 PostgreSQL 失败，文件恢复尚未开始。原地恢复时，在本机用 `systemctl is-active patroni` 和 `pig pg status -U "$dbsu" -D "$data"` 核对服务和实例状态。旁路恢复时，用 `pig pg status -U "$dbsu" -D "$side"` 核对副本状态。
+- 如果文件恢复失败，目录可能只恢复了一部分。在本机查看该 stanza 的 pgBackRest 日志，排除原因后用相同参数重新预览恢复。
+- 如果启动失败或超时，已恢复的文件仍在目标目录中。在本机查看 PostgreSQL 日志。
 
-只要 Patroni 是由 PIG 停止的，无论哪种情况它都会保持停止，不会拉起恢复了一半的实例。
-确认数据无误后再启动它。
+PIG 停止的 Patroni 单元会保持停止。请按[集群重新接纳该成员的安排](#post-recovery-actions)决定何时启动它。
 
 ## 更多示例 {#more-examples}
 
+以下各例分别预览一种恢复方式，沿用[快速上手的变量](#quick-start)。
+
 ```bash
-# 备份能达到的最新状态
-pig pitr -d -- --delta
+# 恢复到归档 WAL 的末尾
+pig pitr "${backup[@]}" -D "$data" -d --plan -- --delta
 
-# 最新备份刚达到一致的时刻
-pig pitr -I -- --delta
+# 恢复到所选备份刚达到一致的时刻
+pig pitr "${backup[@]}" -D "$data" -I --plan -- --delta
 
-# 从指定备份集开始
-pig pitr -d -b 20251225-120000F -- --delta
+# 从指定备份集开始（将标签换成该仓库中的实际标签）
+label=20250101-120000F
+pig pitr "${backup[@]}" -D "$data" -d -b "$label" --plan -- --delta
 
-# 只恢复文件，检查之后再自行启动 PostgreSQL
-pig pitr -d --no-restart -- --delta
+# 恢复文件后保持停库
+pig pitr "${backup[@]}" -D "$data" -d --no-restart --plan -- --delta
 
-# 到达目标后自动提升
-pig pitr -t "2025-01-15 09:30:00+08" --target-action=promote -- --delta
+# 回放到指定时间后自动提升
+pig pitr "${backup[@]}" -D "$data" -t "$target" --target-action=promote --plan -- --delta
 ```
 
 ## 用命名还原点验证恢复结果 {#verify-a-restore-point}
 
-在隔离主机上准备一个可丢弃的单机实例，使用专属的 pgBackRest stanza。以下假设 stanza 名为 `lab`，其
-`pg1-path` 指向这个测试实例。先执行 `pig pb backup full --stanza lab` 并等备份完成，再在测试库的 `psql` 中执行：
+在隔离主机上准备一个可丢弃的单机实例，开启 `hot_standby`。在主配置文件的 `lab` stanza 中设置 `pg1-path=/pg/data-lab`。在 Bash 中向 repo1 做一次全量备份，成功后连接该实例的 `postgres` 数据库。
+
+```bash
+cfg=/etc/pgbackrest/pgbackrest.conf
+dbsu=postgres
+data=/pg/data-lab
+backup=(-c "$cfg" -s lab -r 1 -U "$dbsu")
+pig pb backup full "${backup[@]}" &&
+  pig pg psql -U "$dbsu" -D "$data" postgres
+```
+
+在此会话写入标记并切换 WAL。
 
 ```sql
 BEGIN;
@@ -264,26 +288,32 @@ SELECT marker FROM pitr_drill ORDER BY marker;
 SELECT pg_switch_wal();
 ```
 
-此时查询应同时返回 `after` 和 `before`。执行 `pig pb check --stanza lab` 并确认 WAL 归档成功。重复演练时请使用新的测试实例和还原点名称。
-在隔离主机上核对计划中的目标数据目录，然后执行恢复：
+查询应同时返回 `after` 和 `before`。切换 WAL 后，用 `\q` 退出 `psql`，检查归档并预览恢复。重复演练时请换用新的实例和还原点名称。
 
 ```bash
-pig pitr --stanza lab --name pig_drill_cut --target-action=pause --plan -- --delta
-pig pitr --stanza lab --name pig_drill_cut --target-action=pause -- --delta
+pig pb check -c "$cfg" -s lab -U "$dbsu" &&
+  pig pitr "${backup[@]}" -D "$data" --name pig_drill_cut --target-action=pause --plan -- --delta
 ```
 
-重新连接同一个数据库，等 `pg_get_wal_replay_pause_state()` 返回 `paused`。
+确认计划的目标是隔离主机上的 `/pg/data-lab`，再执行恢复并重新连接同一数据库。
+
+```bash
+pig pitr "${backup[@]}" -D "$data" --name pig_drill_cut --target-action=pause -- --delta &&
+  pig pg psql -U "$dbsu" -D "$data" postgres
+```
+
+等 `pg_get_wal_replay_pause_state()` 返回 `paused`。
 此时 `SELECT marker FROM pitr_drill ORDER BY marker;` 应该只返回 `before` 一行，稍后提交的 `after` 应已消失。
 Pigsty 多节点集群的恢复步骤见[集群恢复手册](https://pigsty.cc/docs/pgsql/backup/restore/)。
 
 ## 恢复后操作 {#post-recovery-actions}
 
-提升会结束恢复并开启一条新的时间线，此后实例无法再继续回放。所以先验证，再提升：
+原地恢复后，沿用[恢复计划](#quick-start)中核实的数据目录、数据库操作系统用户和备份参数。[旁路恢复](#managed-directory-and-side-restore)请按该节步骤单独启动副本。
 
-1. 连接恢复后的实例：
+1. 连接恢复后的实例。若指定了 `--no-restart`，准备好开始回放时，先执行 `pig pg start -U "$dbsu" -D "$data"`。
 
    ```bash
-   pig pg psql -D /pg/data
+   pig pg psql -U "$dbsu" -D "$data"
    ```
 
 2. 如果目标动作是暂停，等 `replay_state` 返回 `paused` 后，再检查要验证的表和数据。
@@ -293,21 +323,30 @@ Pigsty 多节点集群的恢复步骤见[集群恢复手册](https://pigsty.cc/d
           CASE WHEN pg_is_in_recovery() THEN pg_get_wal_replay_pause_state() END AS replay_state;
    ```
 
-3. 数据无误后，把它提升为可写主库：
+3. 回放已暂停、数据已核实且需要恢复写入时，再提升实例。提升会结束恢复并开启新时间线。使用 `--default` 或 `--target-action=promote` 完成恢复后，实例已经可写。
 
    ```bash
-   pig pg promote -D /pg/data
+   pig pg promote -U "$dbsu" -D "$data"
    ```
 
-4. 在 Patroni 集群中，按恢复前定好的方案处理该成员，然后用 `pig pt start` 启动 Patroni。
+4. 如果本机 `patroni` 单元确实管理该实例，等到集群重新接纳该成员的方案要求启动时，再执行 `pig pt start`。
 
-5. 用 `pig pb backup full` 做一次新的全量备份，让以后的恢复从新的时间线开始。
+5. 在恢复后的可写主库上，核对 stanza 的本机 `pg1-path` 与 `$data` 一致。在同一仓库创建新的全量备份，并核对备份标签。
+
+   ```bash
+   pig pb backup full "${backup[@]}" &&
+     pig pb info "${backup[@]}"
+   ```
 
 ## 结构化输出 {#structured-output}
 
-`pig pitr -d --plan -o json` 以 JSON 返回执行计划。使用 `-o json` 或 `-o yaml` 执行时不会提示确认，
-必须指定 `--yes`，见[自动化](/zh/cmd/#automation)。成功的结果会给出请求的和实际使用的数据目录、
-是否为旁路恢复，并在 `next_actions` 中列出后续命令。
+使用[快速上手的变量](#quick-start)输出 JSON 格式的恢复计划。
+
+```bash
+pig pitr "${backup[@]}" -D "$data" -t "$target" --plan -o json -- --delta
+```
+
+以 `-o json` 或 `-o yaml` 执行时必须指定 `--yes`。成功结果会列出请求的和实际使用的数据目录、是否为旁路恢复，并在 `next_actions` 中给出后续命令。使用这些命令前，给验证和提升命令补齐本次恢复的数据目录和数据库操作系统用户，给备份命令补齐原配置文件、stanza、仓库和数据库操作系统用户。[自动化](/zh/cmd/#automation)
 
 ## 设计记录 {#design-record}
 

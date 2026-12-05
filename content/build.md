@@ -121,7 +121,7 @@ pig build repo --beta  # also add the PostgreSQL 20 testing repository
 | `-m`, `--mirror` | Use the bundled `china` repository definitions |
 {.full-width}
 
-Module names given as arguments replace the default set. On the development branch `--beta` selects the PGDG testing repository for PostgreSQL 20. Installing or building for 20 requires published packages for your platform. The repository definition exists on EL 9/10,
+Module names given as arguments replace the default set. `--beta` selects the PGDG testing repository for PostgreSQL 20. Installing or building for 20 requires published packages for your platform. The repository definition exists on EL 9/10,
 Debian 12/13, and Ubuntu 22.04/24.04/26.04. On `el8`, PGDG publishes neither PostgreSQL 19 nor 20,
 so builds there cover PostgreSQL 15–18.
 
@@ -193,7 +193,7 @@ and `libpgfeutils`. For example, `pgedge` downloads both the PostgreSQL and Spoc
 
 ### PGTDE and versioned kernel recipes {#versioned-kernels}
 
-On the development branch, `pig build pkg pgtde --pg 19` fetches the files listed in the PG 19 checksum manifest, prepares the PGTDE dependencies and runs `make pgtde-19`. Use `--pg 18` for the PG 18 recipe. With no selector, PGTDE builds 19 on platforms that supply PG 19 packages and 18 on EL 8. The extension spelling `pg_tde` selects the same kernel build.
+`pig build pkg pgtde --pg 19` fetches the files listed in the PG 19 checksum manifest, prepares the PGTDE dependencies and runs `make pgtde-19`. Use `--pg 18` for the PG 18 recipe. With no selector, PGTDE builds 19 on platforms that supply PG 19 packages and 18 on EL 8. The extension spelling `pg_tde` selects the same kernel build.
 
 To build both, run `pig build pkg pgtde-18 pgtde-19`. To fetch only the PG 19 sources, use `pig build get pgtde-19`. Each versioned kernel goal takes one major. pgEdge (15–18) and OrioleDB (16–18) default to 18. Babelfish (17–18) defaults to 17. Source downloads, build dependencies and Make all use that same major. For other standalone Make goals, omit `--pg` and use the recipe's own target name.
 
@@ -320,8 +320,8 @@ pig build pgrx --pg 19  # only for Rust/pgrx extensions
 pig build pkg EXTENSION --pg 19
 ```
 
-Use EL 9/10, Debian, or Ubuntu for PostgreSQL 19. Once PGDG publishes PostgreSQL 20 packages for
-your platform, the development branch can request them with `--beta` on `build repo` and
+Use EL 9/10, Debian 12/13, or Ubuntu 22.04/24.04/26.04 for PostgreSQL 19. Once PGDG publishes PostgreSQL 20 packages for
+your platform, request them with `--beta` on `build repo` and
 `build tool`. For pgrx extensions, initialize pgrx with `--beta` as well, then pass `--pg 20` to `build pkg`.
 
 ## Troubleshooting {#troubleshooting}

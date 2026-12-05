@@ -48,7 +48,7 @@ Three tempting approaches were rejected:
 
 ## Contract {#contract}
 
-PIG reports the same shell status for a CLI usage error (2) or a configuration load failure (8) in text, JSON and YAML. The corresponding system configuration error is `990701`. A failed package-install preflight makes both the plan and the execution exit unsuccessfully, including when no package manager supports the host. [Exit codes](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [Install plans](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
+Unknown commands and flags exit 2 in text, JSON and YAML. Configuration initialization failures exit 8. An unsupported output format exits 1 before output initialization. The corresponding system configuration error is `990701`. A failed package-install preflight makes both the plan and the execution exit unsuccessfully, including when no package manager supports the host. [Exit codes](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [Install plans](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
 
 The durable contract is:
 

@@ -8,8 +8,7 @@ categories: [Task]
 tags: [install, repo]
 ---
 
-PIG is a single executable with no runtime dependencies. The current version is
-**v{{< param version >}}**; the [download page](/download/) lists every release file.
+PIG is a single executable with no runtime dependencies. The installer and the [download page](/download/) provide the latest published release, v{{< param version >}}. Run `pig version` to check which manual to use. The [v1.11 installation guide](/v1.11/install/) pins its commands to v1.11.0.
 
 | Method | Choose it when |
 |:---|:---|

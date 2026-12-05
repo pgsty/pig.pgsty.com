@@ -39,7 +39,7 @@ Agent 如何读取结果。`pig install`、`pig context` 这类没有独立页�
 | 选项 | 用途 |
 |:---|:---|
 | `-o, --output FORMAT` | `text`（默认）、`json`、`yaml` 或 `json-pretty`，见[脚本与 Agent](#automation) |
-| `-H, --home PATH` | Pigsty 安装目录，`sty`、`inventory`、`do` 会用到 |
+| `-H, --home PATH` | 查找部署时使用的 Pigsty 主目录。安装目的地单独用 `pig sty init -p 路径` 指定 |
 | `-i, --inventory PATH` | Pigsty 配置清单文件，见[配置源选择](/zh/inventory/#source-selection) |
 | `--log-level LEVEL` | `debug`、`info`（默认）、`warn`、`error`、`fatal` 或 `panic` |
 | `--log-path PATH` | 日志写入文件而不是终端 |
@@ -119,7 +119,7 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 {.full-width}
 
 成功时 `code` 为 `0`。PIG 错误码有六位（`MMCCNN`），中间两位标识错误类别。
-例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。转发给 patronictl 的命令使用其原生退出码。
+例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。`-o xml` 等不支持的输出格式会在生成结构化结果前以 1 退出。转发给 patronictl 的命令使用其原生退出码。
 
 ### 发现命令 {#discover-commands}
 
@@ -134,7 +134,7 @@ pig pitr -o json --help | jq '.schema | {name, type, risk, confirm, os_user, ide
 {"name": "pig pitr", "type": "action", "risk": "critical", "confirm": "required", "os_user": "root", "idempotent": false}
 ```
 
-在开发版的 JSON 和 YAML 帮助中，`args[].variadic` 表示该参数可重复。`after_dash: true` 表示原生选项必须放在 `--` 后，例如 `pig pb restore -d -- --delta`。`required_unless` 给出可替代位置参数的选项，例如 `pig pg fork --list` 省略副本名。
+在 JSON 和 YAML 帮助中，`args[].variadic` 表示该参数可重复。`after_dash: true` 表示原生选项必须放在 `--` 后，例如 `pig pb restore -d -- --delta`。`required_unless` 给出可替代位置参数的选项，例如 `pig pg fork --list` 省略副本名。
 
 | 字段 | 取值 |
 |:---|:---|
@@ -172,10 +172,12 @@ pig install postgresql18 -n      # -n：不翻译，按原名安装
 
 `node`、`infra` 等 Pigsty 模块别名会展开为 Pigsty 在这类节点上安装的软件包列表。
 
+当前平台没有受支持的包管理器时，安装计划会以非零状态退出。
+
 保存安装计划时，`command` 字段会保留你指定的 `-v`、`-p`、`-n` 和 `-y`。安装动作列出这次请求传给系统包管理器的参数。
 执行和 `--plan` 都会校验请求中的包名和展开后传给包管理器的参数。包名不能以 `-` 开头。Debian 上，包名末尾的 `-` 表示卸载，因此会被拒绝。版本前缀可以以 `-` 结尾，例如 `bash=5.2.15-` 会作为单个参数 `bash=5.2.15-*` 传给 APT。使用 `-n` 时，每个参数保留原有边界，`$v` 按字面保留。
 
-开发分支中，若 PIG 识别了目标，却无法为所选系统和大版本解析出包名，整批请求以退出码 6 结束。例如，在 EL 8 或 Debian 11 上运行 `pig install -v 19 pg19-server htop`，预览与执行都会在调用包管理器前报出不可用的目标。解析成功时，`--plan` 展示 APT 或 DNF 将要请求的包名。用 `pig ext avail NAME` 可查看目录快照中的可用性，实际可安装的包取决于本机启用的仓库。
+若 PIG 识别了目标，却无法为所选系统和大版本解析出包名，整批请求以退出码 6 结束。例如，在 EL 8 或 Debian 11 上运行 `pig install -v 19 pg19-server htop`，预览与执行都会在调用包管理器前报出不可用的目标。解析成功时，`--plan` 展示 APT 或 DNF 将要请求的包名。用 `pig ext avail NAME` 可查看目录快照中的可用性，实际可安装的包取决于本机启用的仓库。
 
 ## pig context {#pig-context}
 
@@ -225,11 +227,11 @@ PIG 的状态保存在 `~/.pig/`：
 | 文件 | 内容 |
 |:---|:---|
 | `config.yml` | 可选默认值，如 `inventory`、`home`；环境变量 `PIGSTY_INVENTORY`、`PIGSTY_HOME` 优先 |
-| `extension.csv` | `pig ext reload` 下载的扩展目录，取代内置副本 |
+| `extension.csv` | 可定制的扩展目录。升级时会[识别 v1.11.0 的默认缓存](/zh/ext/#ext-reload) |
 | `repo.yml` | `pig repo reload` 下载的仓库目录，取代内置副本 |
 {.full-width}
 
-`config.yml` 有语法错误时，所有读取配置的命令都会失败。修正或删除该文件即可。
+`PIGSTY_CONFIG` 指定额外的配置文件，文件名必须以 `.yml` 结尾，其中的同名配置项会覆盖 `~/.pig/config.yml` 中的值。`pig license add` 写入当前用户的 `~/.pig/config.yml`。需要配置的命令若无法加载配置文件，以退出码 8 结束。
 
 ## 速查 {#cheat-sheet}
 
@@ -289,8 +291,8 @@ pig pb expire --plan             # 预览按保留策略的清理
 ### pig pitr {#pig-pitr}
 
 ```bash
-pig pitr -t "2026-11-27 09:30:00+08" --plan   # 预览时间点恢复
-pig pitr -d                                   # 恢复到最新可用的 WAL
+pig pitr -s pg-meta -r 1 -t "2026-11-27 09:30:00+08" --plan -- --delta
+pig pitr -s pg-meta -r 1 -t "2026-11-27 09:30:00+08" -- --delta
 ```
 
 ### pig pe {#pig-pe}
