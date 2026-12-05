@@ -17,6 +17,13 @@ Documentation pages live at the **site root** — `/install/`, `/repo/`,
 documentation overview page, and the sidebar tree is built from the top-level
 pages by front-matter `weight`.
 
+The current manual lives in `content/`. Hugo mounts it as the default edition, v1.12.
+The `v1.11/` directory contains the bilingual manual from [the v1.11.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/038631f63197a0cc9953b8024d0e90b2089d4a85/content)
+for [PIG v1.11.0](https://github.com/pgsty/pig/tree/v1.11.0). Its version, Pigsty version and catalog
+count are pinned in the v1.11 cascade in `hugo.yaml`. Its installation examples select that release.
+The version menu switches between matching pages, such as `/zh/pg/` and `/v1.11/zh/pg/`.
+Blog posts, design records and release notes are shared across editions.
+
 ```text
 content/
   _index.md            # landing page metadata (the page itself is layouts/index.html)
@@ -183,7 +190,7 @@ keep local overrides limited to PIG-specific behavior.
 
 ## Local development
 
-Install standard Hugo 0.169.0 or newer, the Go version in `go.mod`, and Git.
+Use standard Hugo with native content versioning (tested with 0.171.0), the Go version in `go.mod`, and Git.
 OINK vendors its runtime assets.
 
 Debug against the latest sibling OINK checkout with an inline Hugo Module
@@ -229,7 +236,8 @@ language-local search indexes consumed by the shared OINK command palette.
 - Command transcripts are real executions against the current `pig` binary;
   do not invent output.
 - Version numbers come from site params, not prose:
-  `{{< param version >}}` is the `pig` version,
+  `{{< param version >}}` selects the published PIG binaries,
+  `{{< param source_version >}}` identifies the current manual's source version,
   `{{< param pigsty_version >}}` is the embedded Pigsty version, and
   `{{< param pgext_count >}}` is the catalog entry count, including SQL utilities and retained records. Keep them in
   sync with `internal/config/config.go` in the `pig` repository.

@@ -5,6 +5,7 @@ linkTitle: 博客
 description: 文章、设计注记、发布注记与项目动态
 weight: 40
 type: blog
+version_shared: true
 sidebar_root_for: self
 sidebar_root_link_self: true
 # 根下拉里已经有「博客」这一项，文档树里不必再出现一次。

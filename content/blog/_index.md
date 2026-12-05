@@ -5,6 +5,7 @@ linkTitle: Blog
 description: Articles, design notes, release notes, and project news
 weight: 40
 type: blog
+version_shared: true
 sidebar_root_for: self
 sidebar_root_link_self: true
 # 根下拉里已经有「博客」这一项，文档树里不必再出现一次。

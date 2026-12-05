@@ -14,7 +14,7 @@
 {{ cond $zh "LLMS 索引：" "LLMS index: " }}[llms.txt]({{ $llmsURL }})
 
 {{ with .RenderShortcodes | strings.TrimSpace -}}
-{{ . }}
+{{ partial "content/markdown-links.html" (dict "page" $ "body" .) }}
 {{ end }}
 
 ## {{ cond $zh "文档索引" "Documentation index" }}

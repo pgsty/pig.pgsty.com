@@ -38,7 +38,7 @@
 
 ## {{ cond $zh "站点语言" "Site locales" }}
 
-{{ range hugo.Sites -}}
+{{ range where hugo.Sites "Version.Name" .Site.Version.Name -}}
 {{- $url := .Home.Permalink -}}
 {{- with .Home.OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
 - [{{ .Home.Language.Label }}]({{ $url }})

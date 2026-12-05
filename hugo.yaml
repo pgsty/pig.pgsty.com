@@ -5,6 +5,10 @@ baseURL: https://pig.pgsty.com/
 title: PIG - PostgreSQL package manager
 defaultContentLanguage: en
 defaultContentLanguageInSubdir: false
+defaultContentVersion: v1.12
+versions:
+  v1.12: {weight: 1}
+  v1.11: {weight: 2}
 enableRobotsTXT: true
 enableGitInfo: true
 hasCJKLanguage: true
@@ -21,9 +25,24 @@ pagination:
 #=======================================#
 module:
   proxy: direct
+  mounts:
+    - {source: content, target: content, sites: {matrix: {versions: [v1.12]}}}
+    - {source: v1.11, target: content, sites: {matrix: {versions: [v1.11]}}}
   imports:
     - path: github.com/pgsty/oink
       disable: false
+
+#=======================================#
+# Archive metadata from the v1.11.0 release documentation (038631f).
+# The historical manual uses these page parameters in prose and commands.
+#=======================================#
+cascade:
+  - target: {sites: {matrix: {versions: [v1.11]}}}
+    params:
+      version_status: archived
+      version: 1.11.0
+      pigsty_version: 4.6.0
+      pgext_count: 625
 
 #=======================================#
 # Languages and navigation
@@ -312,8 +331,7 @@ params:
   # footer_center_info: '[浙ICP备15016890号-2](https://beian.miit.gov.cn/)'
   footer_center_info: 'Built with [OINK](https://oink.pgsty.com/)'
 
-  archived_version: false
-  url_latest_version: https://pig.pgsty.com
+  version_home: /docs
 
   # GitHub Discussions 评论（giscus）。讨论区开在站点仓库 pgsty/pig.pgsty.com 下，
   # 与 silo.pgsty.com 的做法一致：产品仓库的 Discussions 留给用户提问，

@@ -4,6 +4,7 @@ linkTitle: Release
 description: Release notes for every pig version
 weight: 40
 type: blog
+version_shared: true
 icon: fa-solid fa-tags
 sidebar_root_for: self
 sidebar_root_link_self: true

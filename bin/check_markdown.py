@@ -219,15 +219,18 @@ def main() -> int:
     argument_parser = argparse.ArgumentParser()
     argument_parser.add_argument("content", nargs="?", default="content", type=pathlib.Path)
     argument_parser.add_argument("public", nargs="?", default="public", type=pathlib.Path)
+    argument_parser.add_argument("--archive", action="append", default=[], type=pathlib.Path,
+                                 help="also check the Markdown sources of an archived manual")
     args = argument_parser.parse_args()
-    content = args.content.resolve()
+    source_dirs = [path.resolve() for path in [args.content, *args.archive]]
     public = args.public.resolve()
-    if not content.is_dir():
-        argument_parser.error(f"content directory does not exist: {content}")
+    for path in source_dirs:
+        if not path.is_dir():
+            argument_parser.error(f"content directory does not exist: {path}")
     if not public.is_dir():
         argument_parser.error(f"rendered site directory does not exist: {public}")
 
-    source_files = sorted(content.rglob("*.md"))
+    source_files = sorted(path for directory in source_dirs for path in directory.rglob("*.md"))
     html_files = sorted(public.rglob("*.html"))
     failures: list[str] = []
     for path in source_files:

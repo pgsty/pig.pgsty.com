@@ -4,6 +4,7 @@ linkTitle: 发布
 description: pig 每个版本的发布注记
 weight: 40
 type: blog
+version_shared: true
 icon: fa-solid fa-tags
 sidebar_root_for: self
 sidebar_root_link_self: true

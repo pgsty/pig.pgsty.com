@@ -38,19 +38,12 @@ ROOT_DOC_SLUGS = (
     "pb",
     "pitr",
 )
+MANUAL_ROOTS = ("/", "/zh/", "/v1.11/", "/v1.11/zh/")
+ARCHIVE_HOMES = {"/v1.11/": "/v1.11/docs/", "/v1.11/zh/": "/v1.11/zh/docs/"}
 REQUIRED_ROUTES = {
-    "/",
-    "/docs/",
-    "/blog/",
-    "/design/",
-    "/release/",
-    "/zh/",
-    "/zh/docs/",
-    "/zh/blog/",
-    "/zh/design/",
-    "/zh/release/",
-    *(f"/{slug}/" for slug in ROOT_DOC_SLUGS),
-    *(f"/zh/{slug}/" for slug in ROOT_DOC_SLUGS),
+    *(root + page for root in MANUAL_ROOTS for page in ("", "docs/", "download/")),
+    *(f"{root}{slug}/" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS),
+    *(f"{root}{slug}/" for root in ("/", "/zh/") for slug in ("blog", "design", "release")),
 }
 FORBIDDEN_ROUTE_PREFIXES = (
     "/blog/release/",
@@ -59,18 +52,12 @@ FORBIDDEN_ROUTE_PREFIXES = (
     "/zh/blog/design/",
 )
 REQUIRED_OUTPUTS = {
-    "index.md",
-    "llms.txt",
-    "docs/index.md",
+    *(root[1:] + name for root in MANUAL_ROOTS for name in ("index.md", "llms.txt", "docs/index.md")),
+    *(f"{root[1:]}{slug}/index.md" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS),
     "design/index.md",
     "release/index.md",
-    "zh/index.md",
-    "zh/llms.txt",
-    "zh/docs/index.md",
     "zh/design/index.md",
     "zh/release/index.md",
-    *(f"{slug}/index.md" for slug in ROOT_DOC_SLUGS),
-    *(f"zh/{slug}/index.md" for slug in ROOT_DOC_SLUGS),
 }
 
 
@@ -164,10 +151,13 @@ def main() -> int:
     rendered_routes = {route_for_file(public, path) for path in html_files}
     for route in sorted(REQUIRED_ROUTES - rendered_routes):
         failures[f"missing required route {route}"].append("site contract")
+    for route, overview in ARCHIVE_HOMES.items():
+        home = documents.get((public / route.lstrip("/") / "index.html").resolve())
+        if home and home.redirect_target != overview:
+            failures[f"archive home {route} must open {overview}"].append("site contract")
+    nested_doc_routes = {f"{root}docs/{slug}/" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS}
     for route in sorted(rendered_routes):
-        if route in {
-            f"/docs/{slug}/" for slug in ROOT_DOC_SLUGS
-        } or route in {f"/zh/docs/{slug}/" for slug in ROOT_DOC_SLUGS}:
+        if route in nested_doc_routes:
             failures[f"forbidden /docs/ document route {route}"].append("site contract")
         if route.startswith(FORBIDDEN_ROUTE_PREFIXES):
             failures[f"forbidden /blog/ release route {route}"].append("site contract")
@@ -196,6 +186,8 @@ def main() -> int:
                     target_document = parse_document(existing)
                     documents[existing] = target_document
                 if target_document.redirect_target:
+                    if not fragment and ARCHIVE_HOMES.get(route) == target_document.redirect_target:
+                        continue
                     failures[
                         f"non-canonical redirect target {route} -> {target_document.redirect_target}"
                     ].append(source_route)
