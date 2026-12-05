@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-04
+lastmod: 2026-12-05
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-02-12<br>
-> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-04 的采集、输出和输入校验修订已实现，待发布。<br>
+> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-05 的采集、输出和输入校验修订已实现，待发布。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 
@@ -43,6 +43,8 @@ v1.1.0 引入了全局输出选择、稳定结果对象、执行计划与 `pig c
 3. **设计一个万能结果模式。** 软件包事务、恢复计划、指标和环境快照拥有不同的稳定语义，强行拍平只会丢失信息。
 
 ## 契约 {#contract}
+
+PIG 自有命令的用法错误在文本、JSON、YAML 三种输出下均退出 2，配置加载失败均退出 8，后者的系统错误码为 `990701`。软件包安装预检失败时，计划和执行都以非零状态退出，包括主机平台没有受支持的包管理器的情形。 [退出码](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [安装计划](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
 
 长期有效的契约是：
 

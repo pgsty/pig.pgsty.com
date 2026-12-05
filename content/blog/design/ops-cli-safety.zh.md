@@ -2,7 +2,7 @@
 title: "危险操作只有一套语法：PIG 运维 CLI 安全契约"
 linkTitle: "运维 CLI 安全"
 date: 2026-07-02
-lastmod: 2026-12-04
+lastmod: 2026-12-05
 description: "PIG 如何分离底层原语与编排器、显式表达破坏性意图，并防止别名或结构化输出改变操作含义。"
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-07-02<br>
 > **状态：** `pg`、`pb`、`pt`、`pitr` 已于 v1.5.0 交付；2026-08-29 的 `do` 与 `build proxy` 修订随 [v1.8.1](/zh/release/pig-1.8.1/) 发布，2026-10-16 至 2026-10-17 的验收修订随 [v1.10.0](/zh/release/pig-1.10.0/) 发布。2026-11-10 的移除修订与 2026-11-11 的执行修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) 实现，并随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。<br>
-> **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 和 2026-12-04 的修订已实现（Implemented，尚未发版），实现提交见[验证章节](#verification)。<br>
+> **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 至 2026-12-05 的修订已实现（Implemented，尚未发版），实现提交见[验证章节](#verification)。<br>
 > **当前参考：** [`pig pg`](/zh/pg/)、[`pig pb`](/zh/pb/)、[`pig pitr`](/zh/pitr/)、[`pig do`](/zh/do/)、[`pig build`](/zh/build/)、[`pig repo`](/zh/repo/) 与 [`pig ext`](/zh/ext/)<br>
 > **范围：** PIG 实现的运维命令；透明上游命令继续采用上游的确认与退出行为。
 
@@ -42,6 +42,8 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
   只拒绝 libpq 连接串语法，并在生成命令时保留位置参数边界。
 
 ## 契约 {#contract}
+
+恢复或清理备份时必须确定唯一的 stanza。配置含多个 stanza 时，`pb restore`、`pb expire`、`pb delete` 和 `pitr` 均要求显式指定 `--stanza`。执行建议只引用已确定的目标。过期预览只输出识别出的备份、WAL 和历史记录标识，遇到未知删除记录或警告时标为部分摘要。强制初始化会在删除 PGDATA 前检查用户传入的服务端参数和外部 WAL 目录。删除后初始化失败时，文本和结构化结果都会提示从备份恢复旧集群。 [恢复目标选择和备份过期预览](https://github.com/pgsty/pig/commit/c05bcc32491e97ac8e03aa063b32b81af93a47cc) · [初始化预检](https://github.com/pgsty/pig/commit/d3a774bd80a9595cfc151af5381b5c19da2a40a2)
 
 2026-11-27 修订（Implemented）要求强制初始化绑定已检查的目录，并在删除前验证 `initdb` 可运行。回放命令记录选定的数据库操作系统用户和端口。pgBackRest 的结构化诊断报告错误类别和原生退出码。PITR 在恢复文件前失败时也会说明 Patroni 是否已停止。
 

@@ -2,7 +2,7 @@
 title: "Target PostgreSQL Versions for Category Aliases"
 linkTitle: "Category Alias Target Versions"
 date: 2026-11-06
-lastmod: 2026-11-29
+lastmod: 2026-12-05
 description: "Use the requested PostgreSQL major when dynamic category aliases select extension packages."
 tags: [catalog, ext, install]
 weight: 97
@@ -85,9 +85,7 @@ metadata was corrected.
 
 ## Consequences {#impact}
 
-`pig ext add pgsql-gis -v 14 --plan` and `pig ext add pg14-gis --plan` now select the same PG14
-matrix. PG14/15 no longer inherit the PG18-only Tiger Geocoder entry. The corrected pgaudit catalog
-rows produce `pgaudit_14` and `pgaudit_15` on EL, and the PostGIS 3.7 catalog rows produce
+With the v1.10.4 catalog, `pig ext add pgsql-gis -v 14 --plan` and `pig ext add pg14-gis --plan` selected the same PG14 matrix. The PG 15–19 catalog has no PG14 category packages, so both forms now resolve to an empty set. With rows for PG14/15, the historical pgaudit rules produced `pgaudit_14` and `pgaudit_15` on EL. The PostGIS 3.7 catalog rows produce
 `postgis37_N` plus the independent address-standardizer and PG16+ Tiger Geocoder packages where
 the matrix says they are available.
 

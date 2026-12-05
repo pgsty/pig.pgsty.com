@@ -2,7 +2,7 @@
 title: "编辑声明，保留文档：无损 Pigsty Inventory"
 linkTitle: "无损 Inventory"
 date: 2026-07-18
-lastmod: 2026-11-12
+lastmod: 2026-12-05
 description: "为什么 pig inventory 将 YAML 语义与源字节分离，让局部编辑能够保留注释、顺序、锚点与格式。"
 tags: [inventory, sty]
 weight: 50
@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-07-18<br>
 > **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布；2026-10-16 至 2026-10-17 的验收修订已随 [pig v1.10.0](/zh/release/pig-1.10.0/) 发布。<br>
-> **最新修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。<br>
+> **最新修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。多行编辑和导出校验已在 1.12.0 候选版本中实现。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
 
@@ -40,6 +40,8 @@ Pigsty Inventory 是长期存在的运维资产，包含拓扑、调优、凭据
 - **允许替换所有节点类型。** 锚点、别名、标签与块标量需要比普通映射和标量更严格的处理。
 
 ## 契约 {#contract}
+
+显式指定的 Pigsty home 始终指向选定的部署，即使目录尚不存在。命令行、环境变量和配置文件中的 `~/` 都按当前用户家目录展开。编辑器按物理行定位折叠的普通标量，支持 CRLF。删除紧凑列表映射的首键若会连同列表标记一起删掉，编辑器会拒绝。CMDB 导出将长的普通字符串写在一行，并重新解析生成的 YAML，验证与原声明等价。 [部署目录解析](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [YAML 编辑与导出](https://github.com/pgsty/pig/commit/87d671b20151e2b51724f02ce07bd2c041d174b6)
 
 - 拒绝重复键与多文档 YAML；
 - selector 只定位一个无歧义的声明片段；

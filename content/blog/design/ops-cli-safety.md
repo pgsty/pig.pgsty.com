@@ -2,7 +2,7 @@
 title: "One Grammar for Dangerous Work: PIG's Operations CLI Safety Contract"
 linkTitle: "Operations CLI Safety"
 date: 2026-07-02
-lastmod: 2026-12-04
+lastmod: 2026-12-05
 description: "How PIG separates primitives from orchestrators, makes destructive intent explicit, and prevents aliases or structured output from changing operational meaning."
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -12,7 +12,7 @@ draft: false
 
 > **Decision date:** 2026-07-02<br>
 > **Status:** Released for `pg`, `pb`, `pt`, and `pitr` by v1.5.0; the 2026-08-29 `do` and `build proxy` refinements shipped in [v1.8.1](/release/pig-1.8.1/), and the 2026-10-16 to 2026-10-17 acceptance refinements shipped in [v1.10.0](/release/pig-1.10.0/). The 2026-11-10 removal and 2026-11-11 execution refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) shipped in [v1.11.0](/release/pig-1.11.0/).<br>
-> **Latest refinement:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the 2026-11-27 and 2026-12-04 refinements are Implemented and await release. Implementation commits are listed under [verification](#verification).<br>
+> **Latest refinement:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the refinements from 2026-11-27 through 2026-12-05 are Implemented and await release. Implementation commits are listed under [verification](#verification).<br>
 > **Current reference:** [`pig pg`](/pg/), [`pig pb`](/pb/), [`pig pitr`](/pitr/), [`pig do`](/do/), [`pig build`](/build/), [`pig repo`](/repo/), and [`pig ext`](/ext/)<br>
 > **Scope:** PIG-owned operational commands; transparent upstream commands retain upstream confirmation and exit behavior.
 
@@ -51,6 +51,8 @@ rendering used different definitions of success.
   the positional boundary when generating commands.
 
 ## Contract {#contract}
+
+Recovery and backup deletion require an unambiguous stanza. With several stanzas, `pb restore`, `pb expire`, `pb delete` and `pitr` require `--stanza` before execution. Only a resolved target may appear in an execution suggestion. Expiration previews mark unrecognized removals or warnings as partial and report only recognized backup, WAL and history identifiers. Forced PostgreSQL initialization checks user-supplied server settings and the external WAL directory before removing PGDATA. If initialization later fails after removal, both text and structured results tell the operator to restore the previous cluster from backup. [Stanza selection and expiration](https://github.com/pgsty/pig/commit/c05bcc32491e97ac8e03aa063b32b81af93a47cc) · [Initialization preflight](https://github.com/pgsty/pig/commit/d3a774bd80a9595cfc151af5381b5c19da2a40a2)
 
 The 2026-11-27 refinement (Implemented) binds forced initialization to the inspected directory and a runnable `initdb`. Replay commands record the selected database user and ports. Structured pgBackRest diagnostics report classified failures and native exit status. PITR identifies a stopped Patroni even when recovery ends before the restore step.
 

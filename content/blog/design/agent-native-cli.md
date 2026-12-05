@@ -2,7 +2,7 @@
 title: "From Human-Friendly to Agent-Native: PIG's CLI Contract"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-04
+lastmod: 2026-12-05
 description: "How PIG separates terminal text, structured results, execution plans, and environment context."
 tags: [cli]
 weight: 10
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-02-12<br>
-> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The collection, output, and input validation refinements through 2026-12-04 are Implemented and await release.<br>
+> **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The collection, output, and input validation refinements through 2026-12-05 are Implemented and await release.<br>
 > **Current reference:** [`pig` command overview](/cmd/)<br>
 > **Scope:** PIG-owned commands and their machine-consumption contract; opaque passthrough commands keep their native interface.
 
@@ -47,6 +47,8 @@ Three tempting approaches were rejected:
    context snapshots have different stable data; flattening them loses meaning.
 
 ## Contract {#contract}
+
+PIG reports the same shell status for a CLI usage error (2) or a configuration load failure (8) in text, JSON and YAML. The corresponding system configuration error is `990701`. A failed package-install preflight makes both the plan and the execution exit unsuccessfully, including when no package manager supports the host. [Exit codes](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [Install plans](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
 
 The durable contract is:
 

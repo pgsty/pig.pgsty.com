@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-12-03
+lastmod: 2026-12-05
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -25,8 +25,7 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
 （`PostgresLatestMajorVersion() = 19`）解耦。在未探测到本地 PostgreSQL 安装且未显式传入 `-v`
 时，这些命令通常选择 PostgreSQL 18。PGTDE 使用当前平台的内核默认版本。
 
-保留已退役大版本（`10–14`）的显式操作能力，包括软件包安装、扩展管理、动态分类别名、本地实例探测与
-核心包误删保护，但不在内置软件源清单中继续保留 EOL 的 `pgdg14` 仓库定义。
+保留已退役大版本（`10–14`）的显式软件包安装、扩展管理、本地实例探测与核心包误删保护。退役大版本的动态分类别名需要定制或历史目录仍保留对应声明。内嵌 EL 软件源目录已移除 `pgdg14`。
 
 ## 背景 {#context}
 
@@ -62,6 +61,8 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
   上安全保持为空模块。
 
 ## 契约 {#contract}
+
+PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.1，对应 OpenSSL 3.5。在活跃的 PostgreSQL 大版本范围内，PIG 按名称选择 contrib 模块所属的服务端包或 contrib 包之前，会核对目录中声明的适用大版本。升级时，若默认扩展缓存与 v1.11.0 官方文件逐字节相同，PIG 使用内嵌目录。显式目录路径和定制缓存仍优先。 [contrib 与目录缓存选择](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
 
 - **版本分层与平台边界（`internal/pgver`，于 `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1` 自 `cli/ext` 收拢）：**
   - `ActiveMajors` 为 `[19, 18, 17, 16, 15]`。
@@ -160,6 +161,6 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 
 ## 当前状态 {#status}
 
-公开源码已包含 PG 19 生命周期调整。12 月 3 日复核时，最新正式 CLI 仍是 11 月 12 日发布的 v1.11.0，内嵌目录有 625 条。[公开源码](https://github.com/pgsty/pig/commit/9bf3093f8e10) · [正式发布](https://github.com/pgsty/pig/releases/tag/v1.11.0)
+1.12.0 候选版本的内嵌目录有 632 条记录，活跃大版本为 PG 15–19。截至 12 月 5 日，最新正式版是 v1.11.0，内嵌目录有 625 条。 [候选源码](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 正式版](https://github.com/pgsty/pig/releases/tag/v1.11.0)
 
 2026-12-03 分别下载两个端点的 CSV，去掉表头后计数，并对原始文件计算 SHA-256。中国镜像返回 632 条，与内嵌快照 `1b81ee63a58a002c432fe51bf1224ab7b546b3d2` 相同（`a49820db750156c1c8e7ad7882e2025e8d6f23219c111e03f5a6c620d212bd2d`）。其矩阵含 33,475 个可用、20 个缺失、3,465 个不适用单元。全球镜像返回 628 条（`8637a92514925dc20c7996265acfc2c8f73ab39fd587900d3abec81c65132996`）。[中国镜像目录](https://repo.pigsty.cc/ext/data/extension.csv) · [全球镜像目录](https://repo.pigsty.io/ext/data/extension.csv)

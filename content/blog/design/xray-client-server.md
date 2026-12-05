@@ -2,7 +2,7 @@
 title: "One-command Xray Clients and Servers"
 linkTitle: "Xray Client and Server"
 date: 2026-10-05
-lastmod: 2026-11-09
+lastmod: 2026-12-05
 description: "One-command VLESS, REALITY, and Vision client/server setup, stable server credentials, and verified proxy connectivity."
 tags: [build, cli, install]
 weight: 95
@@ -270,7 +270,7 @@ to `127.0.0.1:9443`. Repeated setup preserves existing listeners when `--listen`
 Configuration and service management remain explicit about role, OS, ownership,
 and external ingress.
 
-The implementation uses `cmd/build.go` and focused files under `cli/build`. It reuses the
+`cmd/build.go` registers the commands. The proxy implementation moved to `cli/proxy` in [commit `0d5db08`](https://github.com/pgsty/pig/commit/0d5db08). It reuses the
 existing plan, output, confirmation, privileged-write, and logging helpers.
 
 ## Verification and evolution {#verification}

@@ -2,7 +2,7 @@
 title: "Bind repository definitions to publisher signing keys"
 linkTitle: "Repository signing keys"
 date: 2026-12-02
-lastmod: 2026-12-04
+lastmod: 2026-12-05
 description: "Scope APT trust to each publisher, enable native RPM verification, and distribute reviewed certificates with PIG."
 tags: [repo, catalog]
 weight: 93
@@ -76,7 +76,7 @@ maintained by the distribution. [APT source options](https://manpages.debian.org
 ## Impact {#impact}
 
 The binary carries 37 armored certificate files. The two system keyring references add no
-certificate payload. A user can configure any of the 73 built-in online entries without
+certificate payload. A user can configure any built-in online entry without
 fetching a signing key. The two `pigsty-local` definitions cover offline or intranet use.
 
 Run `python3 bin/repo-keys.py` to check the release inputs offline. Maintainers can use

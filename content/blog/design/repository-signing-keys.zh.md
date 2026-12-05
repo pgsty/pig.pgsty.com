@@ -2,7 +2,7 @@
 title: "为仓库定义绑定发布方签名公钥"
 linkTitle: "仓库签名公钥"
 date: 2026-12-02
-lastmod: 2026-12-04
+lastmod: 2026-12-05
 description: "按发布方限定 APT 信任范围，启用 RPM 原生校验，并把经过复核的公钥随 PIG 一起交付。"
 tags: [repo, catalog]
 weight: 93
@@ -54,7 +54,7 @@ x86_64 与 AArch64 也可能使用不同公钥。仓库元数据需要标识具�
 
 ## 影响与维护 {#impact}
 
-PIG 打包 37 份 ASCII 公钥文件，另有两个条目引用系统密钥环。73 条内置在线仓库定义均可在配置时就地准备公钥。
+PIG 打包 37 份 ASCII 公钥文件，另有两个条目引用系统密钥环。所有内置在线仓库定义均可在配置时就地准备公钥。
 其余两条 `pigsty-local` 定义用于离线包或内网仓库。
 
 维护者运行 `python3 bin/repo-keys.py` 可离线检查全部证书。`python3 bin/repo-keys.py --refresh pgdg-apt` 会从登记的上游

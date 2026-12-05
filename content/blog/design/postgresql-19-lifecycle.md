@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-12-03
+lastmod: 2026-12-05
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -27,8 +27,9 @@ active major when no local PostgreSQL installation or explicit `-v` flag was pre
 PostgreSQL 18. PGTDE selects its platform-specific kernel default.
 
 Retain retired majors (`10–14`) as explicitly addressable legacy versions for package installation,
-extension management, dynamic category aliases, local installation discovery, and protected kernel
-removal, without keeping EOL repositories in the bundled repository definitions.
+extension management, local installation discovery and protected kernel removal. Dynamic category
+aliases for a retired major require rows in a custom or historical catalog. The bundled EL
+definitions have retired the `pgdg14` repository.
 
 ## Context {#context}
 
@@ -69,6 +70,8 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
   leaving `beta` safely empty on unsupported `el8` and `d11`.
 
 ## Contract {#contract}
+
+On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 respectively (OpenSSL 3.5). Within the active PostgreSQL window, PIG checks a contrib module’s declared majors before selecting its shared server or contrib package. On upgrade, the byte-identical v1.11.0 default extension cache yields to the embedded catalog. An explicit catalog path or a customized cache keeps precedence. [Contrib and cache selection](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
 
 - **Version tiers & platform bounds (`internal/pgver`, consolidated from `cli/ext` in `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1`):**
   - `ActiveMajors` is `[19, 18, 17, 16, 15]`.
@@ -204,6 +207,6 @@ A Debian 12 arm64 container ran local revision `91aafbff3888` offline with the o
 
 ## Current status {#status}
 
-The public source includes the PG 19 lifecycle changes. As checked on December 3, the latest tagged CLI was v1.11.0, released November 12 with 625 embedded catalog entries. [Public source](https://github.com/pgsty/pig/commit/9bf3093f8e10) · [Tagged release](https://github.com/pgsty/pig/releases/tag/v1.11.0)
+The 1.12.0 candidate embeds 632 catalog entries and supports PG 15–19 as active majors. As of December 5, the latest published CLI is v1.11.0, with 625 entries. [Candidate source](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 release](https://github.com/pgsty/pig/releases/tag/v1.11.0)
 
 On 2026-12-03, each catalog CSV was downloaded, counted without its header, and hashed as raw bytes. The China mirror returned 632 entries and matched the embedded snapshot at `1b81ee63a58a002c432fe51bf1224ab7b546b3d2` (SHA-256 `a49820db750156c1c8e7ad7882e2025e8d6f23219c111e03f5a6c620d212bd2d`). Its matrix contained 33,475 available, 20 missing and 3,465 not-applicable cells. The global mirror returned 628 entries (SHA-256 `8637a92514925dc20c7996265acfc2c8f73ab39fd587900d3abec81c65132996`). [China mirror catalog](https://repo.pigsty.cc/ext/data/extension.csv) · [Global mirror catalog](https://repo.pigsty.io/ext/data/extension.csv)

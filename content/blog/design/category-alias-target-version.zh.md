@@ -2,7 +2,7 @@
 title: "分类别名按目标 PostgreSQL 大版本解析"
 linkTitle: "分类别名目标版本"
 date: 2026-11-06
-lastmod: 2026-11-29
+lastmod: 2026-12-05
 description: "动态分类别名选择扩展软件包时，使用请求的 PostgreSQL 大版本。"
 tags: [catalog, ext, install]
 weight: 97
@@ -59,8 +59,8 @@ PG18 矩阵中存在的软件包，例如 Tiger Geocoder。编号形式 `pg14-gi
 
 ## 影响 {#impact}
 
-`pig ext add pgsql-gis -v 14 --plan` 与 `pig ext add pg14-gis --plan` 现在选择相同的 PG14 矩阵。PG14/15 不再继承
-PG18 独有的 Tiger Geocoder 条目。修正后的 pgaudit 目录行会让 EL 上的 PG14/15 解析为 `pgaudit_14` 和 `pgaudit_15`；
+在 v1.10.4 的目录中，`pig ext add pgsql-gis -v 14 --plan` 与 `pig ext add pg14-gis --plan` 选择相同的 PG14 矩阵。当前 PG 15–19 内嵌目录没有 PG14 分类包，两种写法均得到空集合。历史目录仍声明 PG14/15 时，EL 上的 pgaudit 分别解析为 `pgaudit_14` 和 `pgaudit_15`。
+
 PostGIS 3.7 目录行会在矩阵允许时解析为 `postgis37_N`，并分别解析地址标准化器和 PG16 以上的 Tiger Geocoder 软件包。
 
 这样更容易通过刷新目录更新行为，因为软件包专用名称已经回到目录中。用户仍需配置包含所选软件包的软件源，尤其是

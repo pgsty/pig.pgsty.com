@@ -2,7 +2,7 @@
 title: "一键配置 Xray 客户端与服务端"
 linkTitle: "Xray 客户端与服务端"
 date: 2026-10-05
-lastmod: 2026-11-09
+lastmod: 2026-12-05
 description: "以现有可工作的客户端与服务端为参考，为 build proxy 增加配套的 VLESS、REALITY 与 Vision 初始化能力。"
 tags: [build, cli, install]
 weight: 95
@@ -227,7 +227,7 @@ SNI map、接收 PROXY 头的网站后端，以及操作系统特定的服务注
 接口监听公网端口，PROXY protocol 后端默认监听 `127.0.0.1:9443`。重复设置未指定 `--listen` 时
 保留已有监听地址。配置与服务管理明确区分角色、操作系统、所有权和外部入口。
 
-实现保留在 `cmd/build.go` 与 `cli/build` 下的聚焦文件中，复用现有计划、输出、确认、特权写入
+命令在 `cmd/build.go` 中注册。代理实现在[提交 `0d5db08`](https://github.com/pgsty/pig/commit/0d5db08) 中迁入 `cli/proxy`，复用现有计划、输出、确认、特权写入
 与日志辅助函数。
 
 ## 验证与演进 {#verification}
