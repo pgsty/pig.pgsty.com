@@ -5,7 +5,7 @@ pig.pgsty.com —— PIG 官网（Hugo + Docsy，与 pigsty.cc / silo.pgsty.com 
 
 ## OINK build baseline
 
-The site pins OINK v1.8.0. Build with the installed Hugo and the Go toolchain declared in `go.mod`.
+The site pins OINK v1.9.0. Build with the installed Hugo and the Go toolchain declared in `go.mod`.
 CI installs the latest standard Hugo release. Keep build warnings visible and
 review them with `make check`. Leave `--panicOnWarning` and `HUGO_PANICONWARNING` off.
 
