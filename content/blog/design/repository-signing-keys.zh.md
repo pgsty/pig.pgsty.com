@@ -2,7 +2,7 @@
 title: "为仓库定义绑定发布方签名公钥"
 linkTitle: "仓库签名公钥"
 date: 2026-12-02
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "按发布方限定 APT 信任范围，启用 RPM 原生校验，并把经过复核的公钥随 PIG 一起交付。"
 tags: [repo, catalog]
 weight: 93
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-02<br>
-> **状态：** Implemented，开发版已验证到 `317b541`。<br>
+> **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考：** [仓库签名密钥](/zh/repo/#repo-key)<br>
 > **范围：** 在线仓库目录、公钥管理与已有仓库定义的迁移。
 
@@ -102,4 +102,4 @@ Linux 验收使用 `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath` �
 
 ## 当前状态 {#status}
 
-上述源码和原生验收对应当前开发版。已交付的版本见[发布记录](/zh/release/)。
+签名密钥的交付范围和升级步骤见 [v1.12.0 发布注记](/zh/release/pig-1.12.0/#repositories)。

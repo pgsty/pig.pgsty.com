@@ -2,7 +2,7 @@
 title: "先编译和校验，再提交：原生 sty conf 流水线"
 linkTitle: "原生 sty conf"
 date: 2026-02-18
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "pig sty conf 如何校验模板、修改配置、保护凭据，并原子写入 Inventory。"
 tags: [sty, inventory]
 weight: 15
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-02-18；生产契约于 2026-08-14 定稿。<br>
-> **状态：** 原生流水线已随 [pig v1.8.0](/zh/release/pig-1.8.0/) 发布；有序模板查找已在 [`ba771a5`](https://github.com/pgsty/pig/commit/ba771a587ec11a55dd43350cce4e9ce36586b308) 实现，2026-11-11 的区域修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现；两项修订均已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。1.12.0 候选版本已实现下述 locale 与大版本继承规则。<br>
+> **状态：** 原生流水线已随 [pig v1.8.0](/zh/release/pig-1.8.0/) 发布；有序模板查找已在 [`ba771a5`](https://github.com/pgsty/pig/commit/ba771a587ec11a55dd43350cce4e9ce36586b308) 实现，2026-11-11 的区域修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现；两项修订均已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。下述 locale 与大版本继承规则已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考：** [`pig sty conf`](/zh/sty/#sty-conf)<br>
 > **范围：** 从受信 Pigsty 模板生成一份经过校验的静态 Inventory，不是任意 YAML 转换器。
 

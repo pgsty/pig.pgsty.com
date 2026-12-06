@@ -2,7 +2,7 @@
 title: "Use the CMDB Pigsty Already Has"
 linkTitle: "Existing CMDB Boundary"
 date: 2026-07-18
-lastmod: 2026-12-04
+lastmod: 2026-12-06
 description: "Why PIG retired a new revision-store design and became a thin, guarded adapter to Pigsty's existing PostgreSQL CMDB."
 tags: [inventory, sty]
 weight: 60
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-07-18<br>
-> **Status:** Released in [v1.6.0](/release/pig-1.6.0/) as an experimental adapter. The earlier revision-store design is superseded.<br>
+> **Status:** Released in [v1.6.0](/release/pig-1.6.0/) as an experimental adapter. Transactional load verification shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). The earlier revision-store design is superseded.<br>
 > **Current reference:** [`pig inventory cmdb`](/inventory/)<br>
 > **Scope:** Exchanging declarations with Pigsty's existing CMDB, not designing another configuration database.
 
@@ -54,7 +54,7 @@ PIG responsible for a data model owned by another project.
 - `check` is read-only;
 - `init` replaces the `pigsty` and `pglog` schemas from the version-matched baseline and requires
   confirmation; back up an existing database first;
-- `load` requires explicit confirmation. The development version rereads the declarations and verifies
+- `load` requires explicit confirmation. PIG v1.12.0 rereads the declarations and verifies
   dynamic group and host memberships in the same transaction. A failed verification rolls back the replacement.
 - `dump` refuses an unexpected overwrite unless forced;
 - `enable` and `disable` edit only recognized Ansible Inventory source forms and write atomically;

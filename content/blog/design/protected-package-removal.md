@@ -2,7 +2,7 @@
 title: "Require Explicit Kernel Aliases for Protected Package Removal"
 linkTitle: "Protected Package Removal"
 date: 2026-11-11
-lastmod: 2026-12-03
+lastmod: 2026-12-06
 description: "A removal boundary based on the resolved package and the user's original operand, while retaining independent language-package removal."
 tags: [ext, catalog, cli]
 weight: 96
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-11<br>
-> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The major-pinned plan and APT operand tests are in local revisions `f19f8a127e12`, `b324b5b47c2a`, `8b4562aacdb8`, and `78fd1bf87c32`.<br>
+> **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned removal plans and APT operand validation shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Current reference:** [`pig ext rm`](/ext/#ext-rm)<br>
 > **Scope:** Package selection for `ext rm`; package-manager dependency simulation remains outside this scope.
 

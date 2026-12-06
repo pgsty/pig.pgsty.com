@@ -2,7 +2,7 @@
 title: "Let Patronictl Speak for Itself"
 linkTitle: "Patronictl Passthrough"
 date: 2026-07-21
-lastmod: 2026-11-29
+lastmod: 2026-12-06
 description: "Why pig pt stopped mirroring Patronictl's command tree and became a transparent launcher with only a few PIG-owned local helpers."
 tags: [patroni, cli]
 weight: 80
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-07-21<br>
-> **Status:** Implemented and released in [pig v1.6.0](/release/pig-1.6.0/). The 2026-11-29 source implements per-invocation target selection, plan redaction, and scoped follow-up commands.<br>
+> **Status:** Implemented and released in [pig v1.6.0](/release/pig-1.6.0/). Per-invocation target selection, plan redaction, and scoped follow-up commands shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Current reference:** [`pig pt`](/pt/)<br>
 > **Scope:** Patronictl-backed cluster commands plus PIG-owned configuration selection, settings sugar, service, status, and log helpers.
 

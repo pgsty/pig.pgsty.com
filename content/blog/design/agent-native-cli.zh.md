@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-02-12<br>
-> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-05 的采集、输出和输入校验修订已实现，待发布。<br>
+> **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-05 的采集、输出和输入校验修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 
@@ -85,7 +85,7 @@ Exporter 端口无效时，所有输出格式都在发起 HTTP 请求前返回�
 
 `build spec` 的 `os_user` 为 `current`。配方目录位于调用者的家目录，由调用者自行初始化。[构建参考](/zh/build/#build-spec)
 
-开发版的机器帮助省略零位置参数命令的 `args`，可重复的参数声明 `variadic`。对于必须经 `--` 转交的原生参数，帮助返回 `after_dash: true`。fork 的位置参数与 `--list` 或 `--dst-data` 互斥，`required_unless` 标识替代选项。
+PIG v1.12.0 的机器帮助省略零位置参数命令的 `args`，可重复的参数声明 `variadic`。对于必须经 `--` 转交的原生参数，帮助返回 `after_dash: true`。fork 的位置参数与 `--list` 或 `--dst-data` 互斥，`required_unless` 标识替代选项。
 
 ## 影响 {#impact}
 

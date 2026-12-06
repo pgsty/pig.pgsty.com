@@ -2,7 +2,7 @@
 title: "为 EL 仓库的 DNF 优先级留出间距"
 linkTitle: "EL 仓库优先级"
 date: 2026-12-05
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "为 Pigsty、稳定版 PGDG 和发行版 RPM 仓库分配不同的优先级，让站点能够在层级之间插入自建源。"
 tags: [repo, catalog]
 weight: 99
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-05<br>
-> **状态** EL 8–10 的优先级约定已接受，PIG 1.12.0 候选版本已实现。<br>
+> **状态** EL 8–10 的仓库优先级已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考** [仓库定义](/zh/repo/#repository-definitions)。<br>
 > **范围** PIG、pgext 和 Pigsty 的 RPM 仓库选包顺序。
 

@@ -2,7 +2,7 @@
 title: "用有边界的 Grafana 客户端替代仪表盘脚本"
 linkTitle: "原生 Grafana 管理"
 date: 2026-07-18
-lastmod: 2026-12-03
+lastmod: 2026-12-06
 description: "pig sty grafana 如何通过原生 HTTP 客户端管理仪表盘与偏好设置。"
 tags: [sty]
 weight: 70
@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-07-18<br>
 > **状态：** 随 [v1.6.0](/zh/release/pig-1.6.0/) 发布；[v1.6.2](/zh/release/pig-1.6.2/) 加入仪表盘 schema v2 支持。<br>
-> **最新修订：** 2026-11-27 的修订已实现（Implemented，尚未发版），见[契约](#contract)与[验证章节](#verification)。<br>
+> **最新修订：** 仪表盘导出修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布，见[契约](#contract)与[验证章节](#verification)。<br>
 > **当前参考：** [`pig sty grafana`](/zh/sty/#sty-grafana)<br>
 > **范围：** 仪表盘导入、导出、清理，以及部分组织与用户偏好设置。
 

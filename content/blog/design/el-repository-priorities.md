@@ -2,7 +2,7 @@
 title: "Space out DNF repository priorities on EL"
 linkTitle: "EL repository priorities"
 date: 2026-12-05
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "Give Pigsty, stable PGDG and distribution RPM repositories distinct priorities with room for site sources."
 tags: [repo, catalog]
 weight: 99
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-05<br>
-> **Status** Accepted for EL 8–10. Implemented in the PIG 1.12.0 candidate.<br>
+> **Status** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) for EL 8–10.<br>
 > **Current reference** [Repository definitions](/repo/#repository-definitions).<br>
 > **Scope** RPM repository selection in PIG, pgext and Pigsty.
 

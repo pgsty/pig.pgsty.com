@@ -2,7 +2,7 @@
 title: "Bind repository definitions to publisher signing keys"
 linkTitle: "Repository signing keys"
 date: 2026-12-02
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "Scope APT trust to each publisher, enable native RPM verification, and distribute reviewed certificates with PIG."
 tags: [repo, catalog]
 weight: 93
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-02<br>
-> **Status:** Implemented through development revision `317b541`.<br>
+> **Status:** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Current reference:** [Repository signing keys](/repo/#repo-key)<br>
 > **Scope:** Online catalog repositories, their keys, and migration of existing definitions.
 
@@ -139,4 +139,4 @@ On 2026-12-04, the certificate check covered 37 embedded files. A local reposito
 
 ## Status {#status}
 
-The implementation and native checks are recorded above. Published versions are tracked in the [release notes](/release/).
+For the signing-key rollout and upgrade steps, see the [v1.12.0 release notes](/release/pig-1.12.0/#repositories).

@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-21<br>
-> **状态：** 已实现（已在 [`v1.11.0`](https://github.com/pgsty/pig/releases/tag/v1.11.0) 之上的源码与本地测试中验证，尚未随正式版本发布）。<br>
+> **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考：** [`pig ext`](/zh/ext/)、[`pig repo`](/zh/repo/)、[`pig build`](/zh/build/)、[`pig sty`](/zh/sty/)、[`pig pg tune`](/zh/pg/#pg-tune)<br>
 > **范围：** PostgreSQL 活跃大版本窗口、默认主版本选择、历史退役版本的显式操作、软件源模块、构建工具集、Pigsty 配置模板改写，以及按版本裁剪的调优参数。
 
@@ -161,6 +161,6 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 
 ## 当前状态 {#status}
 
-1.12.0 候选版本的内嵌目录有 632 条记录，活跃大版本为 PG 15–19。截至 12 月 5 日，最新正式版是 v1.11.0，内嵌目录有 625 条。 [候选源码](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 正式版](https://github.com/pgsty/pig/releases/tag/v1.11.0)
+PIG v1.12.0 内嵌目录有 632 条记录，活跃大版本为 PG 15–19。v1.11.0 的目录有 625 条。 [v1.12.0 源码](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 正式版](https://github.com/pgsty/pig/releases/tag/v1.11.0)
 
 2026-12-03 分别下载两个端点的 CSV，去掉表头后计数，并对原始文件计算 SHA-256。中国镜像返回 632 条，与内嵌快照 `1b81ee63a58a002c432fe51bf1224ab7b546b3d2` 相同（`a49820db750156c1c8e7ad7882e2025e8d6f23219c111e03f5a6c620d212bd2d`）。其矩阵含 33,475 个可用、20 个缺失、3,465 个不适用单元。全球镜像返回 628 条（`8637a92514925dc20c7996265acfc2c8f73ab39fd587900d3abec81c65132996`）。[中国镜像目录](https://repo.pigsty.cc/ext/data/extension.csv) · [全球镜像目录](https://repo.pigsty.io/ext/data/extension.csv)

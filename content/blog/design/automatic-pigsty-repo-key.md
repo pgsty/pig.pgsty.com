@@ -2,7 +2,7 @@
 title: "Install the Pigsty Repository Key Automatically"
 linkTitle: "Automatic Pigsty Key"
 date: 2026-10-04
-lastmod: 2026-12-03
+lastmod: 2026-12-06
 description: "Prepare the Pigsty key best-effort, reuse existing files, and fall back with a warning unless repository metadata explicitly names a key."
 tags: [repo, sty]
 weight: 94
@@ -15,7 +15,7 @@ draft: false
 > **Current reference:** [`pig repo`](/repo/)<br>
 > **Scope:** Installing the existing embedded Pigsty public key during repository configuration.
 
-The [catalog signing design](/design/repository-signing-keys/) extends this released policy in the development version.
+The [catalog signing design](/design/repository-signing-keys/) extends the same policy to publisher keys in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).
 
 ## Decision {#decision}
 

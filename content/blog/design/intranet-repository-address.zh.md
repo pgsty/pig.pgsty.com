@@ -2,7 +2,7 @@
 title: "通过 HTTP 访问 Pigsty 内网仓库"
 linkTitle: "内网仓库地址"
 date: 2026-12-03
-lastmod: 2026-12-04
+lastmod: 2026-12-06
 description: "EL 和 Debian 上的 local 模块都通过 HTTP 访问管理节点，离线启动则直接注册磁盘目录。"
 tags: [repo, catalog]
 weight: 91
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-03<br>
-> **状态** Implemented，源码提交为 `1b6e677`，离线路径处理修订见 `7696ed9ef744`。<br>
+> **状态** 随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布，包含 `7696ed9ef744` 的离线路径修订。<br>
 > **当前参考** [添加仓库](/zh/repo/#repo-add)与[离线启动](/zh/repo/#repo-boot)。<br>
 > **范围** `pig repo add` 和 `pig repo set` 使用的内网地址，以及 `pig repo boot` 注册的文件 URL。
 

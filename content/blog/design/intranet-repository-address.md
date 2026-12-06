@@ -2,7 +2,7 @@
 title: "Address the Pigsty intranet repository over HTTP"
 linkTitle: "Intranet repository address"
 date: 2026-12-03
-lastmod: 2026-12-04
+lastmod: 2026-12-06
 description: "The local module connects to an admin node over HTTP on EL and Debian. Offline bootstrap registers a directory on disk."
 tags: [repo, catalog]
 weight: 91
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-03<br>
-> **Status** Implemented in `1b6e677`, with offline path handling refined in `7696ed9ef744`.<br>
+> **Status** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0), including offline path handling from `7696ed9ef744`.<br>
 > **Current reference** [Adding repositories](/repo/#repo-add) and [offline bootstrap](/repo/#repo-boot).<br>
 > **Scope** The intranet address used by `pig repo add` and `pig repo set`, and the file URL registered by `pig repo boot`.
 

@@ -2,7 +2,7 @@
 title: "A Bounded Grafana Client Instead of Dashboard Shell Scripts"
 linkTitle: "Native Grafana Management"
 date: 2026-07-18
-lastmod: 2026-12-03
+lastmod: 2026-12-06
 description: "How pig sty grafana manages dashboards and preferences through a native HTTP client."
 tags: [sty]
 weight: 70
@@ -12,7 +12,7 @@ draft: false
 
 > **Decision date:** 2026-07-18<br>
 > **Status:** Released in [v1.6.0](/release/pig-1.6.0/); dashboard schema v2 support followed in [v1.6.2](/release/pig-1.6.2/).<br>
-> **Latest refinement:** The 2026-11-27 refinement is Implemented (not yet released); see [contract](#contract) and [verification](#verification).<br>
+> **Latest refinement:** The dashboard export refinement shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). See [contract](#contract) and [verification](#verification).<br>
 > **Current reference:** [`pig sty grafana`](/sty/#sty-grafana)<br>
 > **Scope:** Dashboard import, export, cleanup, and selected organization and user preferences.
 

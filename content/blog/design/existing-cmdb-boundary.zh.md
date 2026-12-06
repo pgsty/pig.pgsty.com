@@ -2,7 +2,7 @@
 title: "复用 Pigsty 已经拥有的 CMDB"
 linkTitle: "既有 CMDB 边界"
 date: 2026-07-18
-lastmod: 2026-12-04
+lastmod: 2026-12-06
 description: "PIG 如何复用 Pigsty 既有 PostgreSQL CMDB，并撤销重复的版本存储设计。"
 tags: [inventory, sty]
 weight: 60
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-07-18<br>
-> **状态：** 适配器随 [v1.6.0](/zh/release/pig-1.6.0/) 发布，仍为实验功能；早期版本存储设计已被取代。<br>
+> **状态：** 适配器随 [v1.6.0](/zh/release/pig-1.6.0/) 发布，仍为实验功能。事务内的加载核验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。早期版本存储设计已被取代。<br>
 > **当前参考：** [`pig inventory cmdb`](/zh/inventory/)<br>
 > **范围：** 与 Pigsty 既有 CMDB 交换声明，而不是再设计一个配置数据库。
 
@@ -44,7 +44,7 @@ schema、装载脚本、动态 Inventory 投影和数据源切换行为。
 - 凭据、DSN、SQL 正文与声明值不得进入计划或诊断；
 - `check` 只读；
 - `init` 用匹配版本的基线替换 `pigsty` 与 `pglog` schema，并要求确认；操作前先备份现有数据库；
-- `load` 需显式确认。开发版在同一事务内回读声明，核对动态清单的组成员和主机集合，任何一项失败都回滚。
+- `load` 需显式确认。PIG v1.12.0 在同一事务内回读声明，核对动态清单的组成员和主机集合，任何一项失败都回滚。
 - `dump` 在没有 force 时拒绝意外覆盖；
 - `enable` 与 `disable` 只修改能够识别的 Ansible Inventory source 形式，并原子写入；
 - 无法识别的可执行 Inventory source 一律拒绝，不擅自重写；

@@ -2,7 +2,7 @@
 title: "让 Patronictl 自己说话"
 linkTitle: "Patronictl 透明透传"
 date: 2026-07-21
-lastmod: 2026-11-29
+lastmod: 2026-12-06
 description: "为什么 pig pt 不再镜像 Patronictl 命令树，而是只保留少量 PIG 本地辅助功能的透明启动器。"
 tags: [patroni, cli]
 weight: 80
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-07-21<br>
-> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。2026-11-29 的源码已实现按调用选择目标、计划脱敏和保留目标的后续命令。<br>
+> **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布。按调用选择目标、计划脱敏和保留目标的后续命令已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考：** [`pig pt`](/zh/pt/)<br>
 > **范围：** Patronictl 集群命令，以及 PIG 拥有的配置选择、参数设置、服务、状态和日志辅助功能。
 

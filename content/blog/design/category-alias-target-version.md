@@ -2,7 +2,7 @@
 title: "Target PostgreSQL Versions for Category Aliases"
 linkTitle: "Category Alias Target Versions"
 date: 2026-11-06
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "Use the requested PostgreSQL major when dynamic category aliases select extension packages."
 tags: [catalog, ext, install]
 weight: 97
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-06<br>
-> **Status:** Target-major selection shipped in [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4). Request-scoped category expansion is implemented in [`afd87476`](https://github.com/pgsty/pig/commit/afd874769c16224011ca84cbe7cdf20bfbc6a4c8).<br>
+> **Status:** Target-major selection shipped in [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4). Request-scoped category expansion shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Current reference:** [`pig ext` category aliases](/ext/#category-aliases)<br>
 > **Scope:** Dynamic `pgN-*` and `pgsql-*` category aliases that resolve extension package groups.
 

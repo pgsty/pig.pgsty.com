@@ -2,7 +2,7 @@
 title: "每条命令保存自己的 Pigsty 版本探测结果"
 linkTitle: "发行版探测"
 date: 2026-11-29
-lastmod: 2026-11-29
+lastmod: 2026-12-06
 description: "PIG 如何选择 Pigsty 版本列表，并将镜像地址、版本和校验和一起传给下载操作。"
 tags: [sty, repo, cli]
 weight: 105
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-29<br>
-> **状态：** 已在 [`50fbe1c`](https://github.com/pgsty/pig/commit/50fbe1cfaaf1ea7eabbbef6cc7a9ff26f3146d54) 实现。<br>
+> **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考：** [Pigsty 版本与下载](/zh/sty/#sty-list)、[软件源地区](/zh/repo/)<br>
 > **范围：** Pigsty 发行版探测、地区选择，以及文本状态报告。
 

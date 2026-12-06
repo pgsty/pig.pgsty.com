@@ -2,7 +2,7 @@
 title: "Keep release discovery with the command that requested it"
 linkTitle: "Release discovery"
 date: 2026-11-29
-lastmod: 2026-11-29
+lastmod: 2026-12-06
 description: "How PIG selects a Pigsty release list and keeps its mirror, version and checksum together through download."
 tags: [sty, repo, cli]
 weight: 105
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-29<br>
-> **Status:** Implemented in [`50fbe1c`](https://github.com/pgsty/pig/commit/50fbe1cfaaf1ea7eabbbef6cc7a9ff26f3146d54).<br>
+> **Status:** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Current reference:** [Pigsty releases and downloads](/sty/#sty-list) and [repository regions](/repo/)<br>
 > **Scope:** Network discovery for Pigsty releases, region selection and text status.
 

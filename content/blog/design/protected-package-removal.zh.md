@@ -2,7 +2,7 @@
 title: "受保护软件包只能通过显式内核别名卸载"
 linkTitle: "受保护软件包卸载"
 date: 2026-11-11
-lastmod: 2026-12-03
+lastmod: 2026-12-06
 description: "根据最终软件包和原始输入决定卸载边界，同时保留独立语言包的卸载能力。"
 tags: [ext, catalog, cli]
 weight: 96
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-11<br>
-> **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。锁定卸载大版本和校验 APT 参数的测试见本地修订 `f19f8a127e12`、`b324b5b47c2a`、`8b4562aacdb8`、`78fd1bf87c32`。<br>
+> **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。锁定大版本的卸载计划与 APT 参数校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **当前参考：** [`pig ext rm`](/zh/ext/#ext-rm)<br>
 > **范围：** `ext rm` 的软件包选择；不包含包管理器依赖事务模拟。
 

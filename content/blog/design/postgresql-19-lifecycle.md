@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-11-21<br>
-> **Status:** Implemented (verified in source and local tests above [`v1.11.0`](https://github.com/pgsty/pig/releases/tag/v1.11.0); not yet published in a release).<br>
+> **Status:** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Current reference:** [`pig ext`](/ext/), [`pig repo`](/repo/), [`pig build`](/build/), [`pig sty`](/sty/), [`pig pg tune`](/pg/#pg-tune)<br>
 > **Scope:** Active PostgreSQL major window, default major selection, legacy explicit version operations, repository modules, build toolsets, Pigsty template mutations, and version-gated tuning parameters.
 
@@ -207,6 +207,6 @@ A Debian 12 arm64 container ran local revision `91aafbff3888` offline with the o
 
 ## Current status {#status}
 
-The 1.12.0 candidate embeds 632 catalog entries and supports PG 15–19 as active majors. As of December 5, the latest published CLI is v1.11.0, with 625 entries. [Candidate source](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 release](https://github.com/pgsty/pig/releases/tag/v1.11.0)
+PIG v1.12.0 embeds 632 catalog entries and supports PG 15–19 as active majors. The v1.11.0 catalog contained 625 entries. [v1.12.0 source](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 release](https://github.com/pgsty/pig/releases/tag/v1.11.0)
 
 On 2026-12-03, each catalog CSV was downloaded, counted without its header, and hashed as raw bytes. The China mirror returned 632 entries and matched the embedded snapshot at `1b81ee63a58a002c432fe51bf1224ab7b546b3d2` (SHA-256 `a49820db750156c1c8e7ad7882e2025e8d6f23219c111e03f5a6c620d212bd2d`). Its matrix contained 33,475 available, 20 missing and 3,465 not-applicable cells. The global mirror returned 628 entries (SHA-256 `8637a92514925dc20c7996265acfc2c8f73ab39fd587900d3abec81c65132996`). [China mirror catalog](https://repo.pigsty.cc/ext/data/extension.csv) · [Global mirror catalog](https://repo.pigsty.io/ext/data/extension.csv)

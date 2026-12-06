@@ -2,7 +2,7 @@
 title: "分类别名按目标 PostgreSQL 大版本解析"
 linkTitle: "分类别名目标版本"
 date: 2026-11-06
-lastmod: 2026-12-05
+lastmod: 2026-12-06
 description: "动态分类别名选择扩展软件包时，使用请求的 PostgreSQL 大版本。"
 tags: [catalog, ext, install]
 weight: 97
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-06<br>
-> **状态：** 按目标大版本选择软件包的规则已随 [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4) 发布。分类展开结果按请求保存的行为已在 [`afd87476`](https://github.com/pgsty/pig/commit/afd874769c16224011ca84cbe7cdf20bfbc6a4c8) 实现。<br>
+> **状态：** 按目标大版本选择软件包的规则已随 [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4) 发布。[v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 开始按请求保存分类展开结果。<br>
 > **当前参考：** [`pig ext` 分类别名](/zh/ext/#category-aliases)<br>
 > **范围：** 解析扩展软件包组的动态 `pgN-*` 与 `pgsql-*` 分类别名。
 
