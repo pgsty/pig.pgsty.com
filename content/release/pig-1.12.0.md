@@ -1,25 +1,25 @@
 ---
 title: "pig v1.12.0"
 linkTitle: "v1.12.0"
-date: 2026-12-04
-lastmod: 2026-12-05
+date: 2026-12-06
+lastmod: 2026-12-06
 description: "PostgreSQL 19 support, publisher signing keys, confirmed repository removal, 632 catalog entries, and CMDB upgrade guidance."
 tags: [postgres, repo, ext, cli]
 weight: -2
 authors: [Vonng]
-draft: true
+draft: false
 release_url: https://github.com/pgsty/pig/releases/tag/v1.12.0
 ---
 
 PIG v1.12.0 brings PostgreSQL 19 into the regular package and build repositories, verifies online repositories with publisher keys, and expands the extension catalog from 625 to 632 entries. On a fresh host, the default PostgreSQL major is still 18.
 
-This is a release draft. Published packages and checksums are listed with the [stable releases](/release/).
+Download the [Linux and macOS builds](/download/) and verify the file against the [SHA-256 checksums](#checksums).
 
 ## Upgrading from v1.11.0 {#upgrade}
 
 Use the [v1.11 manual](/v1.11/docs/) for hosts still running that release.
 
-1. Upgrade the PIG binary first. Once the release is available, run `sudo pig update -v 1.12.0` and check `pig version`. Both versions fetch the same public `repo.yml`. On EL, v1.11.0 can write a literal `${admin_ip}` into the local repository URL or omit the key that TimescaleDB needs to verify metadata.
+1. Upgrade PIG first with the [package for your platform](/download/#packages). On Linux, you can also run `sudo pig update -v 1.12.0` once your selected mirror carries this release. Check the result with `pig version`. RPM and DEB packages install `/usr/bin/pig`. If an older version appears, use `type -a pig` to find other copies and `/usr/bin/pig version` to check the packaged binary. Both versions fetch the same public `repo.yml`. On EL, v1.11.0 can write a literal `${admin_ip}` into the local repository URL or omit the key that TimescaleDB needs to verify metadata.
 2. If you use cached catalogs, back up any edits to `~/.pig/repo.yml` and `~/.pig/extension.csv`. Run `pig repo reload` and `pig ext reload` under the account that uses each cache. These commands overwrite the cached files. PIG automatically uses its bundled extension catalog when the default cache is a byte-for-byte copy of v1.11.0’s catalog. A customized cache still takes precedence. Re-add the modules whose on-disk definitions you want to update, for example `pig repo add pgsql -u`. On APT, select overlapping PIG modules together, for example `pig repo add infra pigsty pgsql -u`. [Repository upgrades](/repo/#repo-reload) · [Extension catalogs](/ext/#ext-reload)
 3. Update scripts that call `pig repo rm <module>` or `pig repo rm all` to pass `-y`. Named removal deletes the selected files without a backup. Use `--plan` to see the paths. With no names, `pig repo rm` still backs up all definitions unattended, as does the replacement step in `repo set`. [Removal and confirmation](/repo/#repo-rm)
 4. If you used the ClickHouse **server** repository, the built-in `click` module, its signing key, and the `clickhouse` package group have been removed. Existing source files stay active until you change them. To retire one, run `pig repo rm click --plan`, then `pig repo rm click -y`. A same-named Deb822 `.sources` file needs separate attention. The PostgreSQL extension `pg_clickhouse` remains available in the catalog.
@@ -105,7 +105,7 @@ Tests now isolate environment and flags between invocations and exercise package
 
 ## All 98 catalog version changes {#extension-versions}
 
-This table matches existing records by `id` and compares their `version` fields. The inputs are available with `git show v1.11.0:cli/ext/assets/extension.csv` and `git show f58d220:cli/ext/assets/extension.csv`. Native package revisions and availability vary by platform. The source comparison also includes changes to dependencies, package names, sources and availability. [Compare v1.11.0 with the 1.12.0 source](https://github.com/pgsty/pig/compare/v1.11.0...f58d22004af8f220b01a92d18604031134f2787f)
+This table matches existing records by `id` and compares their `version` fields. The inputs are available with `git show v1.11.0:cli/ext/assets/extension.csv` and `git show v1.12.0:cli/ext/assets/extension.csv`. Native package revisions and availability vary by platform. The source comparison also includes changes to dependencies, package names, sources and availability. [Compare v1.11.0 with the 1.12.0 source](https://github.com/pgsty/pig/compare/v1.11.0...v1.12.0)
 
 | Extension | v1.11.0 catalog | v1.12.0 catalog |
 |:---|:---|:---|
@@ -207,3 +207,18 @@ This table matches existing records by `id` and compares their `version` fields.
 | `unit` | `7.10` | `7.11` |
 | `vchord` | `1.3.0` | `1.5.0` |
 | `vchord_bm25` | `1.1.0` | `1.3.0` |
+
+## SHA-256 checksums {#checksums}
+
+```checksums
+41378d3c83c537362ce7967301e6c3e5b70f805a5f1aa7791a08520cf2b9a5f0  pig-1.12.0-1.aarch64.rpm
+bf39278880b38d2dd662b83b1eef2d0091f763e4cbdadf1a881c0f2c1303e505  pig-1.12.0-1.x86_64.rpm
+ce209070d2ec482b2a05c4db3d927f34d0b34ccad2e29066bc9bf1b6a25dcdb3  pig-v1.12.0.darwin-amd64.tar.gz
+c48c2b81dac73875a85f7ed1ff35ad59a687df0f98a5b067da8dc9361d8590f3  pig-v1.12.0.darwin-arm64.tar.gz
+d835d426b8fcc050ad3309488433018f04c1c91fa604b4492ab7d4568de3b2f8  pig-v1.12.0.linux-amd64.tar.gz
+636d8f3743896f16e483131d5563c46e610aeebe710a4e9e1867704bab1fe463  pig-v1.12.0.linux-arm64.tar.gz
+ed0c2e45bc1781dae49616752c95b1da1e93799688069e6e9a4f93eee464e685  pig_1.12.0-1_amd64.deb
+a89b8cadc63c341a83e3f701b5152ce9a9a90a7554e576d50070d36a26812840  pig_1.12.0-1_arm64.deb
+```
+
+{{< release-card >}}

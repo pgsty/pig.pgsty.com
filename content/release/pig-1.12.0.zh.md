@@ -1,25 +1,25 @@
 ---
 title: "pig v1.12.0"
 linkTitle: "v1.12.0"
-date: 2026-12-04
-lastmod: 2026-12-05
+date: 2026-12-06
+lastmod: 2026-12-06
 description: "PostgreSQL 19 进入常规支持，在线仓库按发布方验签，具名删源须确认，扩展目录增至 632 条，并提供旧 CMDB 的升级路径。"
 tags: [postgres, repo, ext, cli]
 weight: -2
 authors: [Vonng]
-draft: true
+draft: false
 release_url: https://github.com/pgsty/pig/releases/tag/v1.12.0
 ---
 
 PIG v1.12.0 将 PostgreSQL 19 纳入常规安装和构建范围，为在线仓库配置发布方签名密钥，内置扩展目录从 625 条增至 632 条。新装主机默认仍选 PostgreSQL 18。
 
-本文为发布草稿。已发布的安装包及校验和见[稳定版发布记录](/zh/release/)。
+可在[下载页](/zh/download/)获取 Linux 和 macOS 安装包与二进制归档，并用 [SHA-256 校验和](#checksums)核对文件。
 
 ## 从 v1.11.0 升级 {#upgrade}
 
 仍在运行 v1.11 的主机请查阅 [v1.11 手册](/v1.11/zh/docs/)。
 
-1. 先升级 PIG 本身。正式版可用后，执行 `sudo pig update -v 1.12.0`，再用 `pig version` 确认。两个版本读取同一份公共 `repo.yml`。在 EL 上，v1.11.0 读取新目录后，可能把字面量 `${admin_ip}` 写入本地源地址，或漏掉 TimescaleDB 验证仓库元数据所需的密钥。
+1. 先从[下载页](/zh/download/#packages)选择与主机匹配的软件包升级 PIG。Linux 主机使用的镜像已同步此版本时，也可执行 `sudo pig update -v 1.12.0`。用 `pig version` 确认升级结果。RPM 和 DEB 把程序安装在 `/usr/bin/pig`。如果仍显示旧版，用 `type -a pig` 查看命令解析顺序，用 `/usr/bin/pig version` 核对包内版本。两个版本读取同一份公共 `repo.yml`。在 EL 上，v1.11.0 读取新目录后，可能把字面量 `${admin_ip}` 写入本地源地址，或漏掉 TimescaleDB 验证仓库元数据所需的密钥。
 2. 如果用过目录缓存，先备份 `~/.pig/repo.yml` 和 `~/.pig/extension.csv` 中的自定义内容，再用实际使用缓存的账号执行 `pig repo reload` 和 `pig ext reload`。这两条命令会覆盖对应的文件。若默认扩展缓存与 v1.11.0 原版逐字节相同，PIG 会自动使用内置目录。定制过的缓存仍优先。要更新主机上已经写入的源，重新添加用到的模块，例如 `pig repo add pgsql -u`。APT 上若有多个 PIG 模块声明了同一发行源，将它们一起添加，例如 `pig repo add infra pigsty pgsql -u`。[仓库目录升级](/zh/repo/#repo-reload) · [扩展目录刷新](/zh/ext/#ext-reload)
 3. 脚本中的 `pig repo rm <模块>` 和 `pig repo rm all` 要加 `-y`。具名删除直接删文件，没有备份，可先加 `--plan` 查看路径。省略模块名的 `pig repo rm` 仍会自动备份全部源文件，`repo set` 替换前的备份也可无人值守执行。[删除与确认](/zh/repo/#repo-rm)
 4. 如果用过 ClickHouse 服务端仓库，内置的 `click` 源模块、签名密钥和 `clickhouse` 包组均已移除。主机上已经配置的源仍会生效。需要清理时，先用 `pig repo rm click --plan` 核对文件，再执行 `pig repo rm click -y`。同名 Deb822 `.sources` 文件需单独处理。PostgreSQL 扩展 `pg_clickhouse` 仍在目录中。
@@ -105,7 +105,7 @@ PIG 读取 pgBackRest 主配置文件中所选 stanza 的第一条 `pg*-path`。
 
 ## 98 项扩展版本变化明细 {#extension-versions}
 
-下表按 `id` 对齐已有条目，比较 `version` 字段。运行 `git show v1.11.0:cli/ext/assets/extension.csv` 和 `git show f58d220:cli/ext/assets/extension.csv` 可取得两份原始目录。各平台原生包的修订号和可用性可能不同。依赖、包名、源码和矩阵的逐项修改可查阅源码差异。[对比 v1.11.0 与 1.12.0 源码](https://github.com/pgsty/pig/compare/v1.11.0...f58d22004af8f220b01a92d18604031134f2787f)
+下表按 `id` 对齐已有条目，比较 `version` 字段。运行 `git show v1.11.0:cli/ext/assets/extension.csv` 和 `git show v1.12.0:cli/ext/assets/extension.csv` 可取得两份原始目录。各平台原生包的修订号和可用性可能不同。依赖、包名、源码和矩阵的逐项修改可查阅源码差异。[对比 v1.11.0 与 1.12.0 源码](https://github.com/pgsty/pig/compare/v1.11.0...v1.12.0)
 
 | 扩展 | v1.11.0 目录版本 | v1.12.0 目录版本 |
 |:---|:---|:---|
@@ -207,3 +207,18 @@ PIG 读取 pgBackRest 主配置文件中所选 stanza 的第一条 `pg*-path`。
 | `unit` | `7.10` | `7.11` |
 | `vchord` | `1.3.0` | `1.5.0` |
 | `vchord_bm25` | `1.1.0` | `1.3.0` |
+
+## SHA-256 校验和 {#checksums}
+
+```checksums
+41378d3c83c537362ce7967301e6c3e5b70f805a5f1aa7791a08520cf2b9a5f0  pig-1.12.0-1.aarch64.rpm
+bf39278880b38d2dd662b83b1eef2d0091f763e4cbdadf1a881c0f2c1303e505  pig-1.12.0-1.x86_64.rpm
+ce209070d2ec482b2a05c4db3d927f34d0b34ccad2e29066bc9bf1b6a25dcdb3  pig-v1.12.0.darwin-amd64.tar.gz
+c48c2b81dac73875a85f7ed1ff35ad59a687df0f98a5b067da8dc9361d8590f3  pig-v1.12.0.darwin-arm64.tar.gz
+d835d426b8fcc050ad3309488433018f04c1c91fa604b4492ab7d4568de3b2f8  pig-v1.12.0.linux-amd64.tar.gz
+636d8f3743896f16e483131d5563c46e610aeebe710a4e9e1867704bab1fe463  pig-v1.12.0.linux-arm64.tar.gz
+ed0c2e45bc1781dae49616752c95b1da1e93799688069e6e9a4f93eee464e685  pig_1.12.0-1_amd64.deb
+a89b8cadc63c341a83e3f701b5152ce9a9a90a7554e576d50070d36a26812840  pig_1.12.0-1_arm64.deb
+```
+
+{{< release-card >}}

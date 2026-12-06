@@ -113,14 +113,14 @@
                       <div class="download-code">
                         <div class="download-code-head"><span><i class="fas fa-terminal" aria-hidden="true"></i> shell</span><button type="button" data-copy-command aria-label="{{ if $zh }}复制安装命令{{ else }}Copy install command{{ end }}"><i class="far fa-copy" aria-hidden="true"></i><b>{{ if $zh }}复制{{ else }}Copy{{ end }}</b></button></div>
                         <pre><code>curl -fsSL https://repo.pigsty.io/pig | bash
-pig --version</code></pre>
+pig version</code></pre>
                       </div>
                     </section>
                     <section role="tabpanel" id="script-cn" aria-labelledby="tab-script-cn" hidden>
                       <div class="download-code">
                         <div class="download-code-head"><span><i class="fas fa-terminal" aria-hidden="true"></i> shell</span><button type="button" data-copy-command aria-label="{{ if $zh }}复制安装命令{{ else }}Copy install command{{ end }}"><i class="far fa-copy" aria-hidden="true"></i><b>{{ if $zh }}复制{{ else }}Copy{{ end }}</b></button></div>
                         <pre><code>curl -fsSL https://repo.pigsty.cc/pig | bash
-pig --version</code></pre>
+pig version</code></pre>
                       </div>
                     </section>
                     <section role="tabpanel" id="script-pin" aria-labelledby="tab-script-pin" hidden>
@@ -247,7 +247,7 @@ sudo {{ .install }} {{ .file }}</code></pre>
                 <pre><code>curl -fLO {{ $base }}/{{ $lin64 }}
 tar -xzf {{ $lin64 }}
 sudo install -m 0755 pig /usr/bin/pig
-pig --version</code></pre>
+pig version</code></pre>
               </div>
               <div class="download-code download-code--compact">
                 <div class="download-code-head"><span><i class="fab fa-apple" aria-hidden="true"></i> macOS · Apple Silicon</span><button type="button" data-copy-command aria-label="{{ if $zh }}复制 macOS 安装命令{{ else }}Copy macOS install command{{ end }}"><i class="far fa-copy" aria-hidden="true"></i><b>{{ if $zh }}复制{{ else }}Copy{{ end }}</b></button></div>
@@ -275,7 +275,7 @@ pig version</code></pre>
 cd pig
 go mod download
 make build
-./pig --version</code></pre>
+./pig version</code></pre>
                   </div>
                   <div class="method-actions">
                     <a class="btn btn-primary" href="https://github.com/pgsty/pig" target="_blank" rel="noopener"><i class="fab fa-github" aria-hidden="true"></i> pgsty/pig</a>
@@ -356,7 +356,7 @@ make build
           <strong>{{ if $zh }}四条命令{{ else }}Four commands{{ end }}</strong>
           <div>
             <i aria-hidden="true"></i>
-            <b>pig --version</b>
+            <b>pig version</b>
             <em>{{ if $zh }}确认安装成功与当前版本{{ else }}confirm the install and the running version{{ end }}</em>
           </div>
           <div>

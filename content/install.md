@@ -8,7 +8,7 @@ categories: [Task]
 tags: [install, repo]
 ---
 
-PIG is a single executable with no runtime dependencies. The installer and the [download page](/download/) provide the latest published release, v{{< param version >}}. Run `pig version` to check which manual to use. The [v1.11 installation guide](/v1.11/install/) pins its commands to v1.11.0.
+PIG is a single executable with no runtime dependencies. The [download page](/download/) provides the latest release, v{{< param version >}}. The install script uses the latest version on the selected mirror. Run `pig version` to check which manual to use. The [v1.11 installation guide](/v1.11/install/) pins its commands to v1.11.0.
 
 | Method | Choose it when |
 |:---|:---|
