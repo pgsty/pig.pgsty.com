@@ -27,6 +27,7 @@ build:
 	@GOWORK=off $(HUGO) build --minify --cleanDestinationDir
 
 check:
+	@GOWORK=off go mod download github.com/pgsty/oink
 	@GOWORK=off go mod verify
 	@GOWORK=off $(HUGO) build --minify --cleanDestinationDir --printPathWarnings --printI18nWarnings
 	python3 bin/check_markdown.py content public --archive v1.11
