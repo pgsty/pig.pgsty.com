@@ -156,8 +156,7 @@ pig ext avail                    # all extensions for this OS and arch
 ```
 
 The matrix covers EL 8/9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 on x86_64 and aarch64, for
-PostgreSQL 15–19. `n/a` marks a combination that does not apply, such as PostgreSQL 19 on EL 8 or a
-major the extension does not support; an empty cell means there is no package for it.
+PostgreSQL 15–19. `n/a` marks a combination outside an extension’s supported platforms or majors. An empty cell indicates a missing package. On EL 8, IvorySQL 6.0 provides its own PG 19 kernel for both architectures. PGDG packages on EL 8 stop at PG 18.
 
 When upgrading from v1.11.0, PG 14 leaves the embedded matrix and PG 19 enters the stable window. The general default remains PG 18 when there is no explicit target or active installation. PG 20 is an opt-in testing target.
 
