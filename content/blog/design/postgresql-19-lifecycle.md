@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-12-06
+lastmod: 2026-12-09
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -98,10 +98,8 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
   - `pig ext avail` text and structured outputs filter matrix summaries and entries to the active
     `15–19` window (`80` cells across 8 OS releases × 2 architectures × 5 active majors). Single-extension
     tables render `PkgNA` (`N`) cells as dimmed `n/a` (distinct from blank `M` missing cells), while
-    global `pig ext avail` displays only OS-supported active majors (`15–18` on `el8`, `15–19` on
-    EL 9/10 and Debian/Ubuntu).
-  - Active majors (`15–19`) use exact native matrix cells (`el8` has no PG 19 packages and never
-    borrows PG 18). Retired majors (`10–14`) remain explicitly operable for direct extension packages,
+    global `pig ext avail` includes the active majors supported by the OS and any private kernel available for that architecture. On EL 8, IvorySQL 6.0 adds a PG 19 column.
+  - Active majors (`15–19`) use exact native matrix cells for each package, OS and architecture. Retired majors (`10–14`) remain explicitly operable for direct extension packages,
     static aliases (`pg14*`), and removal safeguards; dynamic category aliases fall back to non-fork
     `rpm_pg`/`deb_pg` declarations when present in a catalog (the refreshed PG 15–19 catalog no longer
     declares PG 14 entries).
@@ -142,14 +140,9 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
     in help output), rewrites generic templates to PostgreSQL 19 without injecting `beta`, injects
     `beta` and emits a Beta warning for PostgreSQL 20, and emits a non-fatal warning when configuring
     PG 19 or 20 on a Linux `el8` host.
-  - During PG 19 rollout, omit optional TimescaleDB and Citus packages, preload libraries, and
-    database extensions in PG 19 declarations. Use the PG 19 package groups for `pgsql-time`
-    and `pgsql-olap`. Remove the testing module from beta-era `pg19.yml` templates.
-    Revisit the filter as each extension becomes available. [TimescaleDB catalog entry](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L2) · [Citus catalog entry](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L103)
-  - A PG 19 or 20 request for a Citus template produces a warning and skips the PostgreSQL
-    version adjustment. Kernel forks reject unsupported requests before preflight. OpenHalo
-    defaults to PG 19 and Babelfish to PG 18, with PG 17 selectable for Babelfish. Repository
-    and locale choices follow the effective major. [Configuration reference](/sty/#structural-mutations)
+  - PG 19 inventories retain Citus and omit optional TimescaleDB. `pgsql-time` and `pgsql-olap` select the corresponding major's package groups. [Citus configuration](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679)
+  - IvorySQL 19 includes contrib and ships on EL 8. PG 18 has a separate contrib package. The default IvorySQL build selects 19. pgEdge and Babelfish accept explicit PG 19 build targets. [Kernel packages](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) · [Build recipes](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca)
+
 - **Parameter tuning (`cli/postgres`):**
   - `pig pg tune` emits `io_workers` only when `pgVersion == 18`, omitting it on PostgreSQL 19+.
 
@@ -189,10 +182,9 @@ PIG commit `e85d512d97dc244f846a18266bc4cd62c07233f0`.
 EL 9 and Debian 12 container checks unpacked the local recipe bundles with `pig build spec`.
 They verified the PG19 Make target with `make -n` and checked that the retired goals fail.
 
-The `rich` template exercises installation, preloading, and database creation together. Generate it with
-`pig sty conf rich -v 19 -r default -s -n -O rich-pg19.yml`.
-`go test ./cli/sty -run 'Configure(PG19|Citus|Fork)'` covers mixed-major declarations, required
-Citus, and supported and unsupported kernel overrides. Running `-v 19` on all 54 templates at
+Generate a PG 19 inventory with `pig sty conf ha/citus -v 19 -s`. For `demo/kernel`, omit `-v` and check the PG 19 cluster's Citus declarations.
+
+Running `-v 19` on all 54 templates at
 Pigsty `d71d9de` produced 46 inventories accepted by Ansible. The eight unsupported kernel
 templates exited with code 2. The PIG implementation and tests are in local revision `7e83badf515b`. [Pigsty templates](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
 

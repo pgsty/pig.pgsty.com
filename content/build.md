@@ -195,7 +195,7 @@ and `libpgfeutils`. For example, `pgedge` downloads both the PostgreSQL and Spoc
 
 `pig build pkg pgtde --pg 19` fetches the files listed in the PG 19 checksum manifest, prepares the PGTDE dependencies and runs `make pgtde-19`. Use `--pg 18` for the PG 18 recipe. With no selector, PGTDE builds 19 on platforms that supply PG 19 packages and 18 on EL 8. The extension spelling `pg_tde` selects the same kernel build.
 
-To build both, run `pig build pkg pgtde-18 pgtde-19`. To fetch only the PG 19 sources, use `pig build get pgtde-19`. Each versioned kernel goal takes one major. pgEdge (15–18) and OrioleDB (16–18) default to 18. Babelfish (17–18) defaults to 17. Source downloads, build dependencies and Make all use that same major. For other standalone Make goals, omit `--pg` and use the recipe's own target name.
+To build both, run `pig build pkg pgtde-18 pgtde-19`. To fetch only the PG 19 sources, use `pig build get pgtde-19`. Each versioned kernel goal takes one major. IvorySQL supports 15–19 and defaults to 19 (6.0), including on EL 8. pgEdge (15–19) and OrioleDB (16–18) default to 18. Babelfish (17–19, with an alpha build for 19) defaults to 17. Source downloads, build dependencies and Make all use that same major. For other standalone Make goals, omit `--pg` and use the recipe's own target name.
 
 ### OpenHalo kernel {#openhalo}
 

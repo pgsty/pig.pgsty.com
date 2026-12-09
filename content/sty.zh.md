@@ -218,12 +218,11 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 
 不带 `-r` 或 `-m` 时，conf 根据网络状况判断区域并写入，覆盖模板里原有的值。`conf/build/` 下的构建机模板保留占位 IP，跳过控制节点的 SSH/sudo 检查。
 
-生成 PG 19 配置时，conf 会从软件包下载和安装清单、预加载库、默认扩展和各数据库的扩展清单中移除可选的 TimescaleDB 与 Citus。
-混合版本模板按每份清单声明处的 PG 版本处理。如果指定的版本会让 Citus 集群使用 PG 19 或 20，conf 会给出警告并保留模板原有的 PostgreSQL 配置。例如，`citus -v 20` 和 `citus` 生成相同的 PG 18 配置。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
+生成 PG 19 配置时，conf 保留 Citus 的包、预加载库和数据库扩展，并从该大版本的声明中移除可选的 TimescaleDB。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
 
-内核分支模板遇到不支持的版本会在预检前报错。例如，`oriole -v 19` 以退出码 2 结束，保留已有输出文件。OpenHalo（`halo`）默认使用 PG 19。Babelfish（`mssql`）默认使用 PG 18，也支持显式指定 `-v 17`。按版本命名的模板（如 `pg19`）使用其固定的大版本。
+`ha/citus` 和 `build/oss` 接受 15–19。`fat`、`rich`、`vibe`、`docker`、`supabase`、`app/supa`、`fork/pgsql`、`demo/demo` 和 `demo/saas` 接受 15–18。`app/jumpserver` 接受 16–19。`pg19` 固定使用 19。`demo/kernel` 使用各集群自己的版本，请省略 `-v`。不支持的组合在预检前以退出码 2 结束。OpenHalo 默认使用 19，Babelfish 默认使用 18，也可选 17。
 
-默认大版本为 19 的 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。`fat` 模板支持 15–18，切换实例版本会保留离线包清单中的四个大版本。例如，`fat -v 17` 会把实例包别名 `pg18-gis` 改为 `pg17-gis`，并保留 `vendor-pg18-addon` 这样的自定义包名。
+默认大版本为 19 的 IvorySQL 和 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的 PGTDE 旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。`fat` 模板支持 15–18，切换实例版本会保留离线包清单中的四个大版本。例如，`fat -v 17` 会把实例包别名 `pg18-gis` 改为 `pg17-gis`，并保留 `vendor-pg18-addon` 这样的自定义包名。
 
 Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署节点须有对应的 DocumentDB 包（EL 9/10、Debian 12/13 或 Ubuntu 22.04/24.04/26.04）。EL 8 选 18 或更早版本。控制节点可以给不同操作系统的目标节点生成配置。
 

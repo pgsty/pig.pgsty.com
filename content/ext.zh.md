@@ -140,7 +140,7 @@ pig ext avail                    # 本机操作系统和架构上的全部扩展
 ```
 
 矩阵覆盖 EL 8/9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的 x86_64 与 aarch64，以及 PostgreSQL 15–19。
-`n/a` 表示不适用的组合，例如 EL 8 上的 PostgreSQL 19，或扩展本身不支持的大版本；空白单元格表示没有对应的包。
+单扩展矩阵中，`n/a` 表示不适用的组合，空白表示没有对应的包。EL 8 上，如果目录中有当前架构的 IvorySQL 19 包，总表会显示 PG 19 列。
 
 从 v1.11.0 升级时，PG 14 移出内置矩阵，PG 19 进入常规支持范围。未指定版本且未探测到活动安装时，通用默认值仍为 PG 18。PG 20 属于显式选择的测试版本。
 
@@ -199,6 +199,10 @@ pig ext add postgis=3.5 -v 18    # 锁定仓库中存在的某个版本
 PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedge`、`ivorysql`、`babelfish`、`polardb`、
 `percona-core`。`openhalo` 安装 OpenHalo，它只基于 PostgreSQL 19 构建：显式 `-v` 只能是 `19`，
 提供 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的包。装好后用 `-p /usr/halo-19/bin/pg_config` 选中这套内核。
+
+用 `pig install ivorysql18` 安装 PG 18 内核和独立的 contrib 包。用 `pig install ivorysql19` 安装 IvorySQL 6.0，PG 19 内核包已含 contrib，也提供 EL 8 构建。`ivorysql -v 18` 和 `ivorysql -v 19` 分别选择相同的包组。
+
+`node` 安装 Pigsty 的默认节点包。准备离线仓库时可用 `pig ext import pgsql-utility infra-package infra-addons extra-modules`。节点下载组为 `node-package1`、`node-package2` 和 `node-package3`，EL 7 只有前两组。
 
 #### 分类别名 {#category-aliases}
 

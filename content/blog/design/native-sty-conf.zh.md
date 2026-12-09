@@ -2,7 +2,7 @@
 title: "先编译和校验，再提交：原生 sty conf 流水线"
 linkTitle: "原生 sty conf"
 date: 2026-02-18
-lastmod: 2026-12-06
+lastmod: 2026-12-09
 description: "pig sty conf 如何校验模板、修改配置、保护凭据，并原子写入 Inventory。"
 tags: [sty, inventory]
 weight: 15
@@ -77,7 +77,7 @@ Pigsty 将模板分组放入子目录，同时接受 `full` 这样的简写。�
 使用 `sty conf` 从已知模板生成新 Inventory。编辑已有 Inventory 时，使用无损的
 `pig inventory` 工作流。
 
-内核模板拒绝不支持的 PostgreSQL 大版本，报错发生在预检前。Citus 专用模板遇到 PG 19 或 20 请求时，给出警告并沿用模板原有的 PostgreSQL 配置。相关测试见本地修订 `7e83badf515b`。[PostgreSQL 19 生命周期](/zh/design/postgresql-19-lifecycle/#contract)
+模板按已解析的路径校验显式大版本。`ha/citus` 接受 19，`demo/kernel` 拒绝全局版本覆盖，以保留集群各自的内核。PG 19 版 IvorySQL 模板也可选择 18。[模板校验](https://github.com/pgsty/pig/commit/7987b800c3c18fa9f7959d64ddfe1c6411c30d12)
 
 根目录优先保护现有安装。在标准分组布局下，`full` 与 `ha/full` 选择同一模板，`oss` 与
 `build/oss` 也一样。裸名称发生碰撞时使用文档规定的顺序；模板树存在重名时，显式路径是稳定的选择。

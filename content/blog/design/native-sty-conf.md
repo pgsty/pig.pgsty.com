@@ -2,7 +2,7 @@
 title: "Compile, Validate, Then Commit: The Native sty conf Pipeline"
 linkTitle: "Native sty conf"
 date: 2026-02-18
-lastmod: 2026-12-06
+lastmod: 2026-12-09
 description: "Why pig sty conf treats Inventory generation as a bounded compiler pipeline with path safety, structural mutations, secret discipline, and atomic output."
 tags: [sty, inventory]
 weight: 15
@@ -93,8 +93,7 @@ Kernel templates inherit `pg_mode` from `all` through groups and hosts. A local 
 Use `sty conf` to generate a new Inventory from a known template. Use the lossless
 `pig inventory` workflow to edit an existing Inventory.
 
-Kernel templates reject unsupported PostgreSQL majors before preflight. Citus templates warn and
-keep their original PostgreSQL settings when PG 19 or 20 is requested. Local revision `7e83badf515b` covers these template checks. [PostgreSQL 19 lifecycle](/design/postgresql-19-lifecycle/#contract)
+The resolved template path determines which explicit majors are valid. `ha/citus` accepts 19. `demo/kernel` rejects a global override to preserve each cluster's kernel. The PG 19 IvorySQL template also accepts 18. [Template validation](https://github.com/pgsty/pig/commit/7987b800c3c18fa9f7959d64ddfe1c6411c30d12)
 
 Root precedence preserves existing installations. With the standard grouped layout, `full` and
 `ha/full` select the same template, as do `oss` and `build/oss`. Short-name collisions use the

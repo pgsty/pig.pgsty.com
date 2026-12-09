@@ -156,8 +156,7 @@ pig ext avail                    # all extensions for this OS and arch
 ```
 
 The matrix covers EL 8/9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 on x86_64 and aarch64, for
-PostgreSQL 15–19. `n/a` marks a combination that does not apply, such as PostgreSQL 19 on EL 8 or a
-major the extension does not support; an empty cell means there is no package for it.
+PostgreSQL 15–19. In a single-extension matrix, `n/a` marks an unsupported combination and an empty cell means that no package is available. On EL 8 the global table includes a PG 19 column when the catalog lists IvorySQL 19 for the selected architecture.
 
 When upgrading from v1.11.0, PG 14 leaves the embedded matrix and PG 19 enters the stable window. The general default remains PG 18 when there is no explicit target or active installation. PG 20 is an opt-in testing target.
 
@@ -218,6 +217,10 @@ PostgreSQL forks have their own aliases, such as `orioledb-server`, `pgedge`, `i
 `babelfish`, `polardb`, and `percona-core`. `openhalo` installs OpenHalo, which is built on
 PostgreSQL 19 only: an explicit `-v` must be `19`, and packages exist for EL 9/10, Debian 12/13, and
 Ubuntu 22.04/24.04/26.04. Select the installed kernel with `-p /usr/halo-19/bin/pg_config`.
+
+Use `pig install ivorysql18` for the PG 18 kernel and its separate contrib package. Use `pig install ivorysql19` for IvorySQL 6.0, including on EL 8. The PG 19 kernel package includes contrib. The unnumbered alias `ivorysql` selects the same bundles with `-v 18` or `-v 19`.
+
+`node` installs Pigsty's default node packages. To populate an offline repository, use groups such as `pig ext import pgsql-utility infra-package infra-addons extra-modules`. The node download groups are `node-package1`, `node-package2`, and `node-package3`. EL 7 uses the first two.
 
 #### Category aliases {#category-aliases}
 

@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-12-06
+lastmod: 2026-12-09
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -78,8 +78,8 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
   - 带版本号的静态别名（`pg10*`–`pg20*`）、动态分类别名（`pg10-<cate>`–`pg20-<cate>`）与受保护包卸载检查覆盖全部已知大版本（`10–20`），其中 Beta 目标 `pg20-<cate>` 借用 PG 19 的 PGDG 来源矩阵。
 - **扩展目录与可用性矩阵（`cli/ext`）：**
   - 内嵌 `extension.csv` 先于 `2026-11-24` 刷新至 627 条快照（纳入 PostgreSQL 19 contrib 模块 `pg_plan_advice` 与 `pg_stash_advice`），随后在 `8237d8974a9aff97092fe670b00d0ca92ab30a2b` 进一步更新至 **632 个条目**（`525` 个独立软件包、`462` 个非 contrib 矩阵包族），并刷新 PostgreSQL 15–19 原生可用性矩阵（`33,475` 可用、`0` 缺失、`3,485` 不适用单元）。
-  - `pig ext avail` 的文本与结构化输出严格限定在活跃的 `15–19` 窗口（8 个发行版版本 × 2 种架构 × 5 个活跃大版本 = `80` 个单元）。单扩展矩阵将 `PkgNA`（`N`）渲染为弱化的 `n/a`（区别于留空的 `M` 缺包单元），全局 `pig ext avail` 仅展示当前 OS 支持的活跃大版本列（`el8` 为 `15–18`，EL 9/10 与 Debian/Ubuntu 为 `15–19`）。
-  - 活跃版本（`15–19`）严格按目标平台与架构的原生矩阵单元判定（`el8` 无 PG 19 软件包，绝不借用 PG 18 矩阵）；
+  - `pig ext avail` 的文本与结构化输出严格限定在活跃的 `15–19` 窗口（8 个发行版版本 × 2 种架构 × 5 个活跃大版本 = `80` 个单元）。单扩展矩阵将 `PkgNA`（`N`）渲染为弱化的 `n/a`（区别于留空的 `M` 缺包单元），全局 `pig ext avail` 展示操作系统支持的活跃大版本，也展示当前架构上有包的独立内核版本。在 EL 8 上，IvorySQL 6.0 会增加 PG 19 列。
+  - 活跃版本（`15–19`）严格按目标平台与架构的原生矩阵单元判定。
     已退役版本（`10–14`）继续支持显式包名安装、静态别名（`pg14*`）与受保护包卸载检查，动态分类别名在目录保留 `rpm_pg`/`deb_pg` 声明时按非 fork 条目回退解析（刷新后的 PG 15–19 目录不再声明 PG 14）。
 - **软件仓库（`cli/repo`）：**
   - 新增面向 EL 9 与 EL 10（`x86_64`、`aarch64`）的 `pgdg19`（含 `default`、`china`、`europe` 镜像）；
@@ -108,9 +108,9 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
   - `pig build repo --beta`、`pig build tool --beta` 与 `pig build pgrx --beta` 在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26）
     指向 PostgreSQL 20 测试/Beta 目标，并在 `el8` 与 `d11` 上安全跳过。
   - `pig sty conf` 的 `-v` 接受 `15–19` 及显式 `20` beta（帮助文本显示 `19|18|17|16|15 (beta: 20)`），显式选择 `19` 时直接改写通用模板而不再注入 `beta` 模块，选择 `20` 时自动注入 `beta` 模块并发出 Beta 提示，并在 Linux `el8` 主机上选择 PG 19 或 20 时给出非致命告警。
-  - PG 19 过渡期内，从使用 PG 19 的清单中移除可选的 TimescaleDB 和 Citus 包、预加载库及数据库扩展，`pgsql-time` 与 `pgsql-olap` 使用 PG 19 对应的包组。
-    生成旧版 `pg19.yml` 时移除 Beta 时期的测试仓库。各扩展提供 PG 19 包后，分别复核过滤规则。[TimescaleDB 扩展条目](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L2) · [Citus 扩展条目](https://github.com/pgsty/pig/blob/9bf3093f8e10aa1f3f1fb7dd8ef199fb81bfc455/cli/ext/assets/extension.csv#L103)
-  - Citus 专用模板遇到 PG 19 或 20 请求时会给出警告，跳过 PostgreSQL 版本调整。内核分支遇到不支持的版本时在预检前报错。OpenHalo 默认使用 PG 19，Babelfish 默认使用 PG 18，也支持显式选择 PG 17。仓库与 locale 均按实际生效的版本选择。[配置参考](/zh/sty/#structural-mutations)
+  - PG 19 清单保留 Citus，移除可选的 TimescaleDB。`pgsql-time` 与 `pgsql-olap` 使用对应大版本的包组。[Citus 配置](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679)
+  - IvorySQL 19 自带 contrib，并提供 EL 8 构建。18 使用独立的 contrib 包。构建时 IvorySQL 默认选择 19，pgEdge 和 Babelfish 可显式选择 19。[内核包解析](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) · [构建配方](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca)
+
 - **参数调优（`cli/postgres`）：**
   - `pig pg tune` 仅在 `pgVersion == 18` 时输出 `io_workers`，PostgreSQL 19+ 不再输出该参数。
 
@@ -145,9 +145,8 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 通过了 `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'`。
 在 EL 9 和 Debian 12 容器内用 `pig build spec` 展开本地配方包，以 `make -n` 验证了 PG19 目标可用，同时确认旧版目标会被拒绝。
 
-`rich` 模板同时声明了 TimescaleDB 的安装、预加载和数据库扩展。运行
-`pig sty conf rich -v 19 -r default -s -n -O rich-pg19.yml` 可复核生成结果。
-`go test ./cli/sty -run 'Configure(PG19|Citus|Fork)'` 覆盖混合版本声明、Citus 的告警回退以及内核分支的默认版本与兼容性检查。
+用 `pig sty conf ha/citus -v 19 -s` 可生成 PG 19 配置。使用 `demo/kernel` 时省略 `-v`，生成结果保留 PG 19 集群的 Citus 声明。
+
 对 Pigsty 提交 `d71d9de` 的全部 54 个模板指定 `-v 19`，46 份生成的 Inventory 通过了 Ansible 校验，8 个不支持 PG 19 的内核模板以退出码 2 结束。PIG 的实现与测试见本地修订 `7e83badf515b`。 [验收用的 Pigsty 模板](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
 
 后续当 PostgreSQL 20 正式发布时，将 `pgver.ActiveMajors` 推进至 `[20, 19, 18, 17, 16]`，并将
