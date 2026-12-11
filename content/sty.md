@@ -123,11 +123,13 @@ once. Set `PIG_NO_SUDO=1` to disable that.
    `cryptography` or `OpenSSL`.
 1. Prepares the offline repository, if one is selected or found. If Ansible is not usable, installs
    it from that repository or from the online repositories.
-1. Sets up key-based SSH from your account to `127.0.0.1`, and initializes `~/pigsty` if it is
-   missing.
+1. Checks key-based SSH from your account to `127.0.0.1`. To repair access, the development version
+   tries existing `id_ecdsa`, `id_ed25519`, and `id_rsa` keys in that order. If it needs a new key
+   and neither `~/.ssh/id_ecdsa` nor `~/.ssh/id_ecdsa.pub` exists, it creates an ECDSA P-384 pair there.
+1. Initializes `~/pigsty` if the directory is missing.
 
-A failure to get Ansible working fails the command. Problems in the last stage (SSH, locale,
-`~/pigsty`) are reported as warnings so you can fix them by hand.
+A failure to get Ansible working fails the command. Problems with SSH, the locale, or `~/pigsty`
+produce warnings so you can fix them by hand.
 
 ### Online or offline {#source-selection-and-modes}
 
