@@ -30,7 +30,7 @@ check:
 	@GOWORK=off go mod download github.com/pgsty/oink
 	@GOWORK=off go mod verify
 	@GOWORK=off $(HUGO) build --minify --cleanDestinationDir --printPathWarnings --printI18nWarnings
-	python3 bin/check_markdown.py content public --archive v1.11
+	python3 bin/check_markdown.py content public --archive v1.12 --archive v1.11
 	python3 bin/check_design.py
 	python3 bin/check_internal_links.py public
 	python3 "$$(GOWORK=off go list -m -f '{{.Dir}}' github.com/pgsty/oink)/bin/check-version-links.py" --public public --base-url https://pig.pgsty.com/

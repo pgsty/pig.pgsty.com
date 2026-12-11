@@ -17,7 +17,7 @@ Documentation pages live at the **site root** — `/install/`, `/repo/`,
 documentation overview page, and the sidebar tree is built from the top-level
 pages by front-matter `weight`.
 
-The current manual lives in `content/`. Hugo mounts it as the default edition, v1.12.
+The current manual lives in `content/`. Hugo mounts it as the default edition, v1.13. The `v1.12/` archive uses the [v1.12.2 release manual](https://github.com/pgsty/pig.pgsty.com/tree/1dc8db1576bcdfc70f6aa6435adcf2ff13a01200/content).
 The `v1.11/` directory contains the bilingual manual from [the v1.11.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/038631f63197a0cc9953b8024d0e90b2089d4a85/content)
 for [PIG v1.11.0](https://github.com/pgsty/pig/tree/v1.11.0). Its version, Pigsty version and catalog
 count are pinned in the v1.11 cascade in `hugo.yaml`. Its installation examples select that release.

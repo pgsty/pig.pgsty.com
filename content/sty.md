@@ -123,7 +123,7 @@ once. Set `PIG_NO_SUDO=1` to disable that.
    `cryptography` or `OpenSSL`.
 1. Prepares the offline repository, if one is selected or found. If Ansible is not usable, installs
    it from that repository or from the online repositories.
-1. Checks key-based SSH from your account to `127.0.0.1`. To repair access, the development version
+1. Checks key-based SSH from your account to `127.0.0.1`. To repair access, PIG
    tries existing `id_ecdsa`, `id_ed25519`, and `id_rsa` keys in that order. If it needs a new key
    and neither `~/.ssh/id_ecdsa` nor `~/.ssh/id_ecdsa.pub` exists, it creates an ECDSA P-384 pair there.
 1. Initializes `~/pigsty` if the directory is missing.

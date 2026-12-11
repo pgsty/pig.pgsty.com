@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-11-21<br>
-> **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
+> **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。 Mimus 包别名与同大版本实例控制已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
 > **当前参考：** [`pig ext`](/zh/ext/)、[`pig repo`](/zh/repo/)、[`pig build`](/zh/build/)、[`pig sty`](/zh/sty/)、[`pig pg tune`](/zh/pg/#pg-tune)<br>
 > **范围：** PostgreSQL 活跃大版本窗口、默认主版本选择、历史退役版本的显式操作、软件源模块、构建工具集、Pigsty 配置模板改写，以及按版本裁剪的调优参数。
 

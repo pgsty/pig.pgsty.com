@@ -8,7 +8,7 @@ categories: [任务]
 tags: [install, repo]
 ---
 
-PIG 是一个没有运行时依赖的单文件程序。[下载页](/zh/download/)提供最新正式版 v{{< param version >}}。安装脚本默认使用所选镜像上的最新版本。用 `pig version` 确认本机应查阅哪版手册。需要安装 v1.11.0 时，可直接使用 [v1.11 安装指南](/v1.11/zh/install/)中固定版本的命令。
+PIG 是一个没有运行时依赖的单文件程序。[下载页](/zh/download/)提供最新正式版 v{{< param version >}}。安装脚本默认使用所选镜像上的最新版本。用 `pig version` 确认本机应查阅哪版手册。要安装旧版，可直接使用 [v1.12.2](/v1.12/zh/install/) 或 [v1.11.0](/v1.11/zh/install/) 安装指南中固定版本的命令。
 
 | 方式 | 适用场景 |
 |:---|:---|

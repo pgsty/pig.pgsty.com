@@ -5,10 +5,11 @@ baseURL: https://pig.pgsty.com/
 title: PIG - PostgreSQL package manager
 defaultContentLanguage: en
 defaultContentLanguageInSubdir: false
-defaultContentVersion: v1.12
+defaultContentVersion: v1.13
 versions:
-  v1.12: {weight: 1}
-  v1.11: {weight: 2}
+  v1.13: {weight: 1}
+  v1.12: {weight: 2}
+  v1.11: {weight: 3}
 enableRobotsTXT: true
 enableGitInfo: true
 hasCJKLanguage: true
@@ -26,17 +27,25 @@ pagination:
 module:
   proxy: direct
   mounts:
-    - {source: content, target: content, sites: {matrix: {versions: [v1.12]}}}
+    - {source: content, target: content, sites: {matrix: {versions: [v1.13]}}}
+    - {source: v1.12, target: content, sites: {matrix: {versions: [v1.12]}}}
     - {source: v1.11, target: content, sites: {matrix: {versions: [v1.11]}}}
   imports:
     - path: github.com/pgsty/oink
       disable: false
 
 #=======================================#
-# Archive metadata from the v1.11.0 release documentation (038631f).
+# Archive metadata from the v1.12.2 (1dc8db1) and v1.11.0 (038631f) release manuals.
 # The historical manual uses these page parameters in prose and commands.
 #=======================================#
 cascade:
+  - target: {sites: {matrix: {versions: [v1.12]}}}
+    params:
+      version_status: archived
+      version: 1.12.2
+      source_version: 1.12.2
+      pigsty_version: 4.7.0
+      pgext_count: 632
   - target: {sites: {matrix: {versions: [v1.11]}}}
     params:
       version_status: archived
@@ -312,8 +321,8 @@ params:
   # OINK 文档 chrome 使用 PIG 的站点品牌图；静态路径会由主题自动解析。
   logo: img/pig.svg
   wordmark: img/pig-word.svg
-  version: 1.12.2           # 已发布的 PIG 稳定版，供安装、下载与发布索引使用
-  source_version: 1.12.2    # 当前手册对应的 PIG 源码版本（= internal/config.PigVersion）
+  version: 1.13.0           # 已发布的 PIG 稳定版，供安装、下载与发布索引使用
+  source_version: 1.13.0    # 当前手册对应的 PIG 源码版本（= internal/config.PigVersion）
   pigsty_version: 4.7.0     # pig 内置的 Pigsty 版本（= internal/config.PigstyVersion）
   pigsty_key_sha256: "17b9c7727c3a4d3b77463299ade471b28a8ba97da263e6bbb02986a578de0882"
   pgext_count: 632          # 内嵌扩展目录条目数（含 SQL 工具与保留记录），正文用 {{< param pgext_count >}}
