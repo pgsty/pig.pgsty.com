@@ -105,6 +105,7 @@ pig pg fork dev --start
   `psql` 一样，环境里的 `PGHOST`、`PGPORT` 照常生效。
 - `clone` 用 `--port` 选择服务器；`fork` 用 `--src-data` 和 `--src-port`，`-D` 同样会设置复制源。
 - 省略 `-v` 时，`start`、`stop` 等命令会读取 `PG_VERSION` 来选择程序。`init` 即使覆盖旧集群，也会使用探测到的默认安装。用 `-v` 指定新集群的大版本。
+- 当 PGDG 和 Mimus 提供同一大版本时，PIG 按实例 `postmaster.opts` 里记录的 `postgres` 路径选择服务端工具。路径缺失或无法匹配时，请用该实例所属安装的 `pg_ctl` 绝对路径操作。PostgreSQL 会在服务启动时写入 `postmaster.opts`。
 
 PIG 以数据库系统用户身份运行 PostgreSQL 工具，相对路径在切换用户之前按你的当前目录解析，
 详见[以数据库用户执行](/zh/cmd/#run-as-dbsu)。

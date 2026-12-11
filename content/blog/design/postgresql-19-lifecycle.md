@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-12-09
+lastmod: 2026-12-11
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -133,6 +133,8 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
     the kernel package contains that extension.
     [OpenHalo 19.0.0 upstream release](https://github.com/pgsty/openhalo/releases/tag/v19.0.0) ·
     [Build reference](/build/#openhalo) · [Removal contract](/ext/#ext-rm)
+  - The Mimus 19 package contract was accepted on 2026-12-11. `mimus` selects the kernel and contrib. `mimus-extra` selects all 17 separately packaged Mimus extensions, including those an instance may never load. PIG installation, offline import and the Pigsty template use the same two groups. This keeps a complete installation reproducible across both package families. [Mimus package aliases](/ext/#mimus)
+  - On a host with two kernels of the same major, `PG_VERSION` identifies only the major. Match the server path in the instance's `postmaster.opts` to a discovered installation before invoking its server tools. If the path cannot be matched, leave the choice to the operator. [Instance control](/pg/#service-control-commands)
   - `pig build repo --beta`, `pig build tool --beta`, and `pig build pgrx --beta` target PostgreSQL 20
     testing/beta on supported platforms (EL 9/10, Debian 12/13, Ubuntu 22/24/26; safely skipped on
     `el8` and `d11`).
@@ -196,6 +198,8 @@ On 2026-12-03, PIG snapshot `c566ce921107` built both PGTDE majors from source o
 For arm64, the drill indexed each build in a local package repository. For x86_64, it installed the packages directly from the public Pigsty repositories on the same two distributions. In all eight cases, the plan and execution of `pig install -v N pgtde` selected the kernel and contrib, and `CREATE EXTENSION pg_tde` succeeded. Percona Server 18.7.1 reported extension version 2.2, and 19.0.1 reported 2.3. After a checkpoint and server restart, `pg_tde_is_encrypted` returned true for both the table and its primary-key index, and a query read back the value inserted before restart.
 
 A Debian 12 arm64 container ran local revision `91aafbff3888` offline with the original catalogs from PIG v0.7.0, v1.0.0, v1.4.0, v1.6.0, and v1.11.0. For each catalog, `pig ext add pg_tde --plan` selected the requested 18 or 19 kernel, `pig install pgtde --plan` included its contrib package, and `pig ext rm pg_tde --plan` reported the protected kernel. `pig build get pgtde-18` and `pig build get pgtde-19` selected their respective cached manifests and source files.
+
+On 2026-12-11 both public PGSTY PGSQL mirrors listed the kernel, contrib and all 17 Mimus extensions for each of the 14 supported OS and architecture combinations. Debian 13 arm64 installed all 19 runtime packages from the public repository. [PIG implementation](https://github.com/pgsty/pig/commit/ce71a981f6e7e20be65543e6d15fa4dbb3ade166) · [RPM recipes](https://github.com/pgsty/rpm/blob/a0ffc0054b7edf87783b699dba71f5b443c59041/rpmbuild/SPECS/mimus/README.md) · [DEB recipes](https://github.com/pgsty/deb/tree/21bb02e3c654bc0022038226894c2ef93dd6cfef/debbuild/mimus/components)
 
 ## Current status {#status}
 

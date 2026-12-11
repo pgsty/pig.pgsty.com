@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-12-09
+lastmod: 2026-12-11
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -105,6 +105,8 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
     `aux_mysql` 由内核包提供，卸载保护会拦截 `ext rm aux_mysql`。
     [OpenHalo 19.0.0 上游发布](https://github.com/pgsty/openhalo/releases/tag/v19.0.0) ·
     [构建参考](/zh/build/#openhalo) · [卸载约定](/zh/ext/#ext-rm)
+  - 2026-12-11 确定了 Mimus 19 的包组约定。`mimus` 选中内核和 contrib，`mimus-extra` 选中独立打包的全部 17 个 Mimus 扩展，包括实例暂时用不到的扩展。PIG 安装、离线导入和 Pigsty 模板共用这两个别名，RPM 和 DEB 的全量安装都能得到相同的组件。[Mimus 包别名](/zh/ext/#mimus)
+  - 同一主机装有两个同大版本的内核时，`PG_VERSION` 只标识大版本。操作实例前，先将 `postmaster.opts` 记录的服务端路径与已发现的安装匹配，再调用对应的服务端工具。路径无法匹配时由操作员选择。[实例控制](/zh/pg/#service-control-commands)
   - `pig build repo --beta`、`pig build tool --beta` 与 `pig build pgrx --beta` 在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26）
     指向 PostgreSQL 20 测试/Beta 目标，并在 `el8` 与 `d11` 上安全跳过。
   - `pig sty conf` 的 `-v` 接受 `15–19` 及显式 `20` beta（帮助文本显示 `19|18|17|16|15 (beta: 20)`），显式选择 `19` 时直接改写通用模板而不再注入 `beta` 模块，选择 `20` 时自动注入 `beta` 模块并发出 Beta 提示，并在 Linux `el8` 主机上选择 PG 19 或 20 时给出非致命告警。
@@ -157,6 +159,8 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 在 arm64 上，将每次构建出的包放入本地仓库。在同样两个发行版的 x86_64 环境中，直接从 Pigsty 公开仓库安装成品包。八组验收中，`pig install -v N pgtde` 的预览和实际安装都选中了内核和 contrib，`CREATE EXTENSION pg_tde` 均成功。Percona Server 18.7.1 的扩展版本为 2.2，19.0.1 为 2.3。写入一行数据、执行检查点并重启后，八个实例都读回了原值，`pg_tde_is_encrypted` 对表和主键索引均返回真。
 
 在断网的 Debian 12 arm64 容器里，用本地修订 `91aafbff3888` 逐一读取 PIG v0.7.0、v1.0.0、v1.4.0、v1.6.0、v1.11.0 原版目录。每份目录下，`pig ext add pg_tde --plan` 都能选中指定的 18 或 19 内核，`pig install pgtde --plan` 会加上对应的 contrib，`pig ext rm pg_tde --plan` 会报告受保护的内核。`pig build get pgtde-18` 与 `pig build get pgtde-19` 分别选中了各自的缓存清单与源码文件。
+
+2026-12-11 核对了两个 PGSTY 公共镜像的 PGSQL 索引。在支持的 14 种操作系统与架构组合上，两个镜像均列出了内核、contrib 和全部 17 个 Mimus 扩展。Debian 13 arm64 已从公共仓库实际安装全部 19 个运行包。[PIG 实现](https://github.com/pgsty/pig/commit/ce71a981f6e7e20be65543e6d15fa4dbb3ade166) · [RPM 配方](https://github.com/pgsty/rpm/blob/a0ffc0054b7edf87783b699dba71f5b443c59041/rpmbuild/SPECS/mimus/README.md) · [DEB 配方](https://github.com/pgsty/deb/tree/21bb02e3c654bc0022038226894c2ef93dd6cfef/debbuild/mimus/components)
 
 ## 当前状态 {#status}
 

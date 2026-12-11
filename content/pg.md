@@ -113,6 +113,7 @@ How the target is chosen:
   sets the fork source.
 - Commands such as `start` and `stop` read `PG_VERSION` to select the binaries when `-v` is omitted.
   `init` uses the detected default installation even when replacing an existing cluster. Pass `-v` to select the new cluster's major.
+- When PGDG and Mimus both provide the selected major, PIG uses the installation whose `postgres` path matches the one recorded in the instance's `postmaster.opts`. If the path is missing or unrecognized, use the owning installation's `pg_ctl` by absolute path. PostgreSQL writes `postmaster.opts` when the server starts.
 
 PIG runs the PostgreSQL tools as the database OS user and resolves relative paths from your current
 directory before switching; see [Running as the database user](/cmd/#run-as-dbsu).
