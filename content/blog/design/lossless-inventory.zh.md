@@ -2,7 +2,7 @@
 title: "编辑声明，保留文档：无损 Pigsty Inventory"
 linkTitle: "无损 Inventory"
 date: 2026-07-18
-lastmod: 2026-12-06
+lastmod: 2026-12-11
 description: "为什么 pig inventory 将 YAML 语义与源字节分离，让局部编辑能够保留注释、顺序、锚点与格式。"
 tags: [inventory, sty]
 weight: 50
@@ -40,6 +40,8 @@ Pigsty Inventory 是长期存在的运维资产，包含拓扑、调优、凭据
 - **允许替换所有节点类型。** 锚点、别名、标签与块标量需要比普通映射和标量更严格的处理。
 
 ## 契约 {#contract}
+
+静态校验按组层级解析 PostgreSQL 成员的 `pg_seq` 和 `pg_role`。距离主机最近的声明优先，显式空值会触发校验错误。仅有继承默认值的主机不会因此成为集群成员。数据库 schema 可以声明为名称或带名称的映射。
 
 显式指定的 Pigsty home 始终指向选定的部署，即使目录尚不存在。命令行、环境变量和配置文件中的 `~/` 都按当前用户家目录展开。编辑器按物理行定位折叠的普通标量，支持 CRLF。删除紧凑列表映射的首键若会连同列表标记一起删掉，编辑器会拒绝。CMDB 导出将长的普通字符串写在一行，并重新解析生成的 YAML，验证与原声明等价。 [部署目录解析](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [YAML 编辑与导出](https://github.com/pgsty/pig/commit/87d671b20151e2b51724f02ce07bd2c041d174b6)
 
@@ -79,6 +81,8 @@ Inventory 可以包含自定义凭据字段，无法仅凭字段名可靠脱敏�
 因此，`show` 输出所选声明的原始文本；元数据与校验命令则省略声明值。
 
 ## 验证与演进 {#verification}
+
+回归测试覆盖上级组默认值、主机覆盖、集群内序号重复、非法角色，以及 schema 的两种声明格式。[成员标识](https://github.com/pgsty/pig/commit/a2d86ac1288197ca280b8e737a76ea6ba8616ac4) · [Schema 声明](https://github.com/pgsty/pig/commit/e221d8245c510d0df19b05dd80867f9f7300c9c3)
 
 v1.10.0 已提交修订的固定源码与回归测试证据包括：
 [来源解析与角色授权](https://github.com/pgsty/pig/commit/7be9b2b6cd31603de0e8a564aa5e9859b936b8e3)、

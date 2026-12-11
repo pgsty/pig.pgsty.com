@@ -2,7 +2,7 @@
 title: "Edit the Declaration, Preserve the Document: Lossless Pigsty Inventory"
 linkTitle: "Lossless Inventory"
 date: 2026-07-18
-lastmod: 2026-12-06
+lastmod: 2026-12-11
 description: "Why pig inventory separates YAML semantics from source bytes so scoped edits can preserve comments, ordering, anchors, and formatting."
 tags: [inventory, sty]
 weight: 50
@@ -49,6 +49,8 @@ configuration on disk. The design needed source fidelity and whole-document corr
 
 ## Contract {#contract}
 
+For recognized PostgreSQL members, static validation resolves `pg_seq` and `pg_role` through the declared group hierarchy. The closest declaration wins, including an explicit null, which fails validation. Inherited defaults alone do not make a host a cluster member. Database schemas accept both names and named mappings.
+
 An explicit Pigsty home selects one deployment even if its directory is missing. Expand `~/` for the option, environment variable and configuration file before resolving the path. The editor matches folded plain scalars to their physical lines, including CRLF, and protects the first key of a compact sequence mapping when deleting it would remove the list marker. CMDB export writes long plain strings on one line and reparses the generated YAML to verify the original declaration. [Home resolution](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [YAML editing and export](https://github.com/pgsty/pig/commit/87d671b20151e2b51724f02ce07bd2c041d174b6)
 
 - duplicate keys and multi-document YAML are rejected;
@@ -93,6 +95,8 @@ Inventory can contain custom credential fields, so field names alone cannot reli
 For this reason, `show` prints the selected declaration as raw text. Metadata and validation commands omit declaration values.
 
 ## Verification and evolution {#verification}
+
+Tests cover ancestor defaults, host overrides, duplicate sequences within a cluster and invalid roles. Schema tests cover both supported declaration forms. [Member identity](https://github.com/pgsty/pig/commit/a2d86ac1288197ca280b8e737a76ea6ba8616ac4) · [Schema declarations](https://github.com/pgsty/pig/commit/e221d8245c510d0df19b05dd80867f9f7300c9c3)
 
 Fixed source commits and regression tests for the committed v1.10.0 refinements cover:
 [resolved sources and role grants](https://github.com/pgsty/pig/commit/7be9b2b6cd31603de0e8a564aa5e9859b936b8e3),

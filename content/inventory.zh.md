@@ -126,7 +126,9 @@ pig inv v --strict -o json               # 用于 CI
 | `--timeout` | `--ansible` 的超时时间（默认 `10s`） |
 {.full-width}
 
-校验只看声明本身，不会推算 Ansible 在每台主机上最终生效的变量值。
+`pg_databases[].schemas` 接受模式名，也接受 `{name: app, owner: dbuser_mimus}` 这样的映射。可选的 `state` 取值为 `create` 或 `absent`。
+
+PostgreSQL 集群成员可以从所在组、最近声明该字段的上级组或 `all.vars` 继承 `pg_seq` 和 `pg_role`。主机显式声明的值优先。同一集群内的序号必须唯一，不同集群可以各自使用 `pg_seq: 1`。如需查看主机最终生效的所有变量，可使用 `ansible-inventory`。
 
 ## inv check {#inv-check}
 

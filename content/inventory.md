@@ -136,8 +136,9 @@ pig inv v --strict -o json  # for CI
 | `--timeout` | Time limit for `--ansible` (default `10s`) |
 {.full-width}
 
-Validation checks declarations only. It does not compute the effective variables Ansible would
-apply to each host.
+Within `pg_databases[].schemas`, use a schema name or a mapping such as `{name: app, owner: dbuser_mimus}`. The optional `state` accepts `create` or `absent`.
+
+For PostgreSQL cluster members, a host can inherit `pg_seq` and `pg_role` from its group, the nearest ancestor that declares the field, or `all.vars`. A host declaration takes precedence. The effective sequence must be unique within its cluster, so different clusters can each use `pg_seq: 1`. Use `ansible-inventory` to inspect the full set of effective host variables.
 
 ## inv check {#inv-check}
 
