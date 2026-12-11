@@ -190,7 +190,7 @@ pig ext add postgis=3.5 -v 18    # 锁定仓库中存在的某个版本
 | `pg18-devel` | 头文件与 `pg_config` | 编译扩展 |
 | `pg18-contrib` | contrib 包（仅 EL；Debian / Ubuntu 的 contrib 包含在服务端包里） | |
 | `pg18-basic` | pg_repack、wal2json、pgvector | 给已有服务端补齐常用扩展 |
-| `pg18-gis`、`pgsql-gis` | 某个目录分类下的全部软件包 | 见[分类别名](#category-aliases) |
+| `pg18-gis`、`pgsql-gis` | 某个目录分类的默认软件包 | 见[分类别名](#category-aliases) |
 | `pgsql-common` | Patroni、pgBouncer、pgBackRest、pg_exporter、pgbackrest_exporter、vip-manager | 高可用与备份组件 |
 {.full-width}
 
@@ -206,15 +206,16 @@ PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedg
 
 #### 分类别名 {#category-aliases}
 
-分类别名会安装某个目录分类下、在本机操作系统和架构上有目标 PostgreSQL 版本软件包的全部扩展。
-contrib 模块不包括在内，服务端已经自带。在 PG 15–19 上按名称请求 contrib 模块时，PIG 会核对目录中声明的适用大版本。例如 `pg_plan_advice` 要求 PG 19。
+分类别名会按目标 PostgreSQL 大版本、本机操作系统和架构选择该分类的可用包，跳过标记为 `hide` 的包和服务端自带的 contrib 模块。
+需要 `pgrouting` 等可选包时，按名安装即可。在 PG 15–19 上按名称请求 contrib 模块时，PIG 会核对目录中声明的适用大版本。例如 `pg_plan_advice` 要求 PG 19。
 
 刷新目录后，再运行一次 `--plan` 就能看到最新的分类包清单。
 
 ```bash
-pig ext add pg17-gis --plan      # PostgreSQL 17 的全部 GIS 扩展
-pig ext add pgsql-olap -v 18     # 用 -v 指定版本的写法
-pig install pg18-rag --plan      # pig install 同样接受分类别名
+pig ext add pg17-gis --plan         # PostgreSQL 17 的默认 GIS 扩展包
+pig ext add pgrouting -v 17 --plan  # 单独选择 pgRouting
+pig ext add pgsql-olap -v 18        # 用 -v 指定 PostgreSQL 大版本
+pig install pg18-rag --plan         # pig install 同样接受分类别名
 ```
 
 不带数字也不带 `-v` 时，`pgsql-<分类>` 按[选择 PostgreSQL 安装](#select-a-postgresql-installation)中的规则确定目标。

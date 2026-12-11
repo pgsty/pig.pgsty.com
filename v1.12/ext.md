@@ -207,7 +207,7 @@ need; `pgsql-…` with `-v 18` means the same as `pg18-…`.
 | `pg18-devel` | Headers and `pg_config` | Building extensions |
 | `pg18-contrib` | The contrib bundle (EL only; Debian and Ubuntu ship contrib in the server package) | |
 | `pg18-basic` | pg_repack, wal2json, and pgvector | Adding the basics to an existing server |
-| `pg18-gis`, `pgsql-gis` | Every package in one catalog category | See [category aliases](#category-aliases) |
+| `pg18-gis`, `pgsql-gis` | Default packages in one catalog category | See [category aliases](#category-aliases) |
 | `pgsql-common` | Patroni, pgBouncer, pgBackRest, pg_exporter, pgbackrest_exporter, vip-manager | The HA and backup stack |
 {.full-width}
 
@@ -224,16 +224,18 @@ Use `pig install ivorysql18` for the PG 18 kernel and its separate contrib packa
 
 #### Category aliases {#category-aliases}
 
-A category alias installs every extension in one catalog category that has a package for the
-target PostgreSQL on this OS and architecture. Contrib modules are left out; the server already
-provides them. For an explicit contrib module name on PG 15–19, PIG checks the majors declared by its catalog entry. For example, `pg_plan_advice` requires PG 19.
+A category alias selects packages in that category for the target PostgreSQL major, OS, and
+architecture. It skips unavailable packages, packages marked `hide`, and contrib modules provided
+by the server. To install an optional package such as `pgrouting`, request it by name.
+For an explicit contrib module name on PG 15–19, PIG checks the majors declared by its catalog entry. For example, `pg_plan_advice` requires PG 19.
 
 After a catalog refresh, run `--plan` again to see the packages in the updated category.
 
 ```bash
-pig ext add pg17-gis --plan      # every GIS extension for PostgreSQL 17
-pig ext add pgsql-olap -v 18     # the same form with -v
-pig install pg18-rag --plan      # pig install accepts category aliases too
+pig ext add pg17-gis --plan         # default GIS packages for PostgreSQL 17
+pig ext add pgrouting -v 17 --plan  # request pgRouting explicitly
+pig ext add pgsql-olap -v 18        # select the PostgreSQL major with -v
+pig install pg18-rag --plan         # pig install accepts category aliases too
 ```
 
 Without a number or `-v`, `pgsql-<category>` uses the installation chosen as described in

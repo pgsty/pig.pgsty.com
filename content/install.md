@@ -44,6 +44,8 @@ PIG is published in the [Pigsty Infra repository](https://pigsty.io/docs/repo/in
 and the system package manager installs and upgrades PIG like any other package. In mainland
 China, use `repo.pigsty.cc` as the mirror in the examples below.
 
+Check the repository version with `apt-cache policy pig` or `dnf --showduplicates list pig`. To install v{{< param version >}}, use the [versioned installer command](#script-installation).
+
 If a previous installation used `pigsty-infra.list` or `pigsty-infra.repo`, retire that old
 Pigsty Infra entry when enabling the signed definition below. Keep one active definition.
 

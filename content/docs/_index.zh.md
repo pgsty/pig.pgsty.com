@@ -1,5 +1,5 @@
 ---
-title: "PIG 文档"
+title: "PIG v1.13 文档"
 linkTitle: "文档"
 description: "在主流 Linux 发行版上按名字安装 PostgreSQL 扩展，再用同一个命令行工具运行、备份和恢复 PostgreSQL"
 search_keywords: [pig, PostgreSQL, 扩展, 包管理器, 命令行]

@@ -43,6 +43,8 @@ curl -fsSL https://repo.pigsty.cc/pig | bash -s {{< param version >}}
 PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添加一次之后，系统包管理器
 就会像对待其他软件包一样安装和升级 PIG。下例使用中国大陆镜像，其他地区可将域名换成 `repo.pigsty.io`。
 
+下面的命令选择 Infra 仓库中的 `{{< param version >}}-1PGSTY`。如果仓库已移除该版本，可用上方的[安装脚本](#script-installation)安装归档包。
+
 如果之前使用了 `pigsty-infra.list` 或 `pigsty-infra.repo`，启用下面的签名配置时一并停用旧的 Pigsty Infra 条目，只保留一份活动定义。
 
 ```bash {tab="APT (Debian / Ubuntu)" group="install-pig-repository" value="apt" copy="all"}
@@ -57,7 +59,7 @@ PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添
 deb [signed-by=/etc/apt/keyrings/pig/pigsty.asc] https://repo.pigsty.cc/apt/infra generic main
 EOF
   sudo apt-get update
-  sudo apt-get install pig
+  sudo apt-get install pig={{< param version >}}-1PGSTY
 )
 ```
 
@@ -78,7 +80,7 @@ gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/pig/pigsty.asc
 module_hotfixes=1
 EOF
-  sudo dnf install pig
+  sudo dnf install pig-{{< param version >}}-1PGSTY
 )
 ```
 

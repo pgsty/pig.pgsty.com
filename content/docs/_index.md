@@ -1,5 +1,5 @@
 ---
-title: "PIG Documentation"
+title: "PIG v1.13 Documentation"
 linkTitle: "Docs"
 description: "Install PostgreSQL extensions by name on any major Linux distribution, then run, back up, and restore PostgreSQL with the same CLI"
 search_keywords: [pig, PostgreSQL, extension, package manager, CLI]

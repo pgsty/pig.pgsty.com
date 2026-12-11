@@ -156,7 +156,7 @@ pig version</code></pre>
               </div>
               <div class="method-grid method-grid--single">
                 <div class="method-main">
-                  <p>{{ if $zh }}先按<a href="{{ relLangURL "install/" }}#repository-installation">安装指南</a>校验 Pigsty 公钥，启用签名的 Infra 仓库，再用系统包管理器安装 PIG。{{ else }}Follow the <a href="{{ relLangURL "install/" }}#repository-installation">installation guide</a> to verify the Pigsty key and enable the signed Infra repository. Then install PIG with the system package manager.{{ end }}</p>
+                  <p>{{ if $zh }}先按<a href="{{ relLangURL "install/" }}#repository-installation">安装指南</a>校验 Pigsty 公钥，启用签名的 Infra 仓库，再用系统包管理器安装仓库收录的版本。要安装 {{ $tag }}，可使用指定版本的脚本命令。{{ else }}Follow the <a href="{{ relLangURL "install/" }}#repository-installation">installation guide</a> to verify the Pigsty key and enable the signed Infra repository. The package manager installs the version listed in that repository. Use the versioned installer command for {{ $tag }}.{{ end }}</p>
                   <div class="download-subtabs" data-download-tabs>
                     <div class="download-tablist download-tablist--sub" role="tablist" aria-label="{{ if $zh }}包管理器{{ else }}Package manager{{ end }}">
                       <button type="button" role="tab" id="tab-repo-apt" aria-controls="repo-apt" aria-selected="true" data-download-tab="repo-apt">APT · Debian / Ubuntu</button>

@@ -44,6 +44,8 @@ PIG is published in the [Pigsty Infra repository](https://pigsty.io/docs/repo/in
 and the system package manager installs and upgrades PIG like any other package. In mainland
 China, use `repo.pigsty.cc` as the mirror in the examples below.
 
+These commands select the `{{< param version >}}-1PGSTY` build. If the Infra repository no longer lists it, use the [install script](#script-installation) to retrieve the archived package.
+
 If a previous installation used `pigsty-infra.list` or `pigsty-infra.repo`, retire that old
 Pigsty Infra entry when enabling the signed definition below. Keep one active definition.
 
@@ -59,7 +61,7 @@ Pigsty Infra entry when enabling the signed definition below. Keep one active de
 deb [signed-by=/etc/apt/keyrings/pig/pigsty.asc] https://repo.pigsty.io/apt/infra generic main
 EOF
   sudo apt-get update
-  sudo apt-get install pig
+  sudo apt-get install pig={{< param version >}}-1PGSTY
 )
 ```
 
@@ -80,7 +82,7 @@ gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/pig/pigsty.asc
 module_hotfixes=1
 EOF
-  sudo dnf install pig
+  sudo dnf install pig-{{< param version >}}-1PGSTY
 )
 ```
 
