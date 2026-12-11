@@ -118,9 +118,11 @@ pig sty boot -k                      # 保留现有仓库配置
 1. 在 Debian 12/13 上检查并尝试修复 `en_US.UTF-8` locale，缺了它 Ansible 无法启动。
 1. 检查 Ansible 能否运行，以及其 Python 环境是否具备 `yaml`、`jmespath` 和 `cryptography`（或 `OpenSSL`）。
 1. 如果指定或发现了离线软件包，准备好离线仓库。Ansible 不可用时，从离线仓库或在线仓库安装它。
-1. 为当前用户配置到 `127.0.0.1` 的免密 SSH；`~/pigsty` 不存在时顺带初始化。
+1. 检查当前用户能否免密 SSH 登录 `127.0.0.1`。需要修复时，开发版依次尝试已有的 `id_ecdsa`、`id_ed25519`、`id_rsa`。
+   如果需要新建密钥，且 `~/.ssh/id_ecdsa` 和 `~/.ssh/id_ecdsa.pub` 都不存在，就在这两个位置生成 ECDSA P-384 密钥对。
+1. 如果 `~/pigsty` 目录不存在，初始化该目录。
 
-Ansible 装不上或无法运行时命令失败。最后一步（SSH、locale、`~/pigsty`）出问题只给出警告，留给你手工处理。
+Ansible 装不上或无法运行时命令失败。SSH、locale 或 `~/pigsty` 出问题时会给出警告，留给你手工处理。
 
 ### 在线与离线 {#source-selection-and-modes}
 
