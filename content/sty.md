@@ -17,7 +17,17 @@ Use [`pig inventory`](/inventory/) to review or edit the generated configuration
 
 ## Install Pigsty {#quick-start}
 
-Run these steps on the controller:
+Check `pig sty --help` for `setup`. If present, run `pig sty setup` to prepare the controller. Use `--plan` for a full preview.
+
+```bash
+pig sty setup
+pig inv edit      # optional
+pig sty deploy    # deploy when ready
+```
+
+[Edit the Inventory](/inventory/#inv-edit) if needed. Check hosts, passwords and the playbook before running [`pig sty deploy`](#sty-deploy). Deployment starts immediately.
+
+Use the individual commands below if your version lacks `setup`, or if you need finer control, a different Inventory or a specific offline package. Skip the first three steps if setup has already completed.
 
 1. Download Pigsty into `~/pigsty`.
 
@@ -57,6 +67,7 @@ itself, including hardware, network, and template choices.
 
 | Command | Purpose |
 |:---|:---|
+| [`sty setup`](#sty-setup) | Install the project, prepare the controller and verify the standard Inventory |
 | [`sty init`](#sty-init) | Download and extract Pigsty |
 | [`sty boot`](#sty-boot) | Prepare Ansible, repositories, and an offline package on the controller |
 | [`sty conf`](#sty-conf) | Generate and validate `pigsty.yml` from a template |
@@ -64,6 +75,87 @@ itself, including hardware, network, and template choices.
 | [`sty list`](#sty-list) / [`sty get`](#sty-get) | List or download Pigsty releases |
 | [`sty grafana`](#sty-grafana) | Load, export, and clean Grafana dashboards; alias `gf` |
 {.full-width}
+
+## sty setup {#sty-setup}
+
+`pig sty setup [CONF [IP...]]` prepares a standard project and stops for review. It defaults to the `meta` template
+and generates random passwords for a new Inventory. Templates follow the [same search order](#template-and-output-paths) as conf.
+
+```bash
+pig sty setup rich --pg 17                       # rich template with PG 17
+pig sty setup meta 10.0.0.10 -m                  # explicit address and China mirror
+pig sty setup trio 10.0.0.10 10.0.0.11 10.0.0.12
+pig sty setup ha/trio 10.0.0.10,10.0.0.11,10.0.0.12 --plan
+pig sty setup -p /srv/pigsty -n -y -o json      # unattended execution
+pig inv edit -H /srv/pigsty                      # optional
+pig sty deploy -H /srv/pigsty                    # deploy when ready
+```
+
+Supply up to ten IPv4 addresses after the template to replace its placeholders in order. Include the template name
+even for a single address. Setup detects the address when omitted. If the choice is ambiguous, it prompts in a terminal
+and requires an explicit address in unattended mode. Both `-s` and build templates reject explicit addresses.
+
+| Option | Behavior |
+|:---|:---|
+| `-p, --path` | Project directory. Global `-H` selects the same directory and must agree. Otherwise use [Home settings](/inventory/#source-selection), defaulting to `~/pigsty` |
+| `-v, --version` | Pigsty version or prefix. New installs use [init](#sty-init) selection by default. Existing projects are reused |
+| `-d, --dir` | Source download directory, default `/tmp` |
+| `-f, --force` | Refresh source files, preserving the Inventory, ansible.cfg and PKI. Use Git for Git workspaces |
+| `-m, --mirror` | Select the China download mirror and region. Otherwise detect the region |
+| `-k, --keep` | Keep existing repositories during bootstrap. By default back them up before replacement. Offline packages follow [boot discovery](#source-selection-and-modes) |
+| `-V, --pg` | PostgreSQL major, subject to the template's constraints |
+| `--domain`, `-x, --proxy` | Replace `i.pigsty` or copy proxy settings into the new Inventory |
+| `-g, --generate` | Randomize [known password fields](#structural-mutations). Use `--generate=false` to preserve custom template credentials |
+| `--port`, `-s, --skip` | Set the SSH preflight port (1–65535) or keep placeholder addresses and skip the admin probe. Omit addresses with `-s` and edit the result before use |
+| `--progress` | Default `auto` shows live progress on interactive terminals. Use `plain` for a summary or `tui` to request a live display on a capable terminal |
+| `--plan`, `-y, --yes` | Preview without changes or confirm execution. Choose one. Execution may change repositories, install packages and prepare localhost SSH |
+| `-n, --non-interactive`, `--accept-eula` | Disable prompts. Unattended execution needs `-y`. Accept the Pro license separately when installing Pro |
+{.full-width}
+
+### Existing projects and offline installation {#setup-reuse}
+
+- For a new project, setup extracts the source into a temporary directory on the same filesystem and ignores the sample Inventory.
+  It writes the new Inventory with mode `0600` and publishes the project only after verification.
+- Setup reuses projects unpacked by an installer, Git or an offline installation. It can create a missing `pigsty.yml`.
+  If PKI remains, restore its matching Inventory first. A requested `-v` must match the local version.
+  Use Git to update a checkout. For other projects, preview a source refresh with `--force --plan`.
+- New installations select the latest release by default. If the release list is unavailable and no version was requested,
+  the community edition tries the highest versioned source archive in `/www/pigsty/`. Use `-d` with a full `-v` to reuse a downloaded source archive.
+  Execution can probe the network. Use [sty boot](#sty-boot) to specify an offline repository package path.
+- Setup preserves every existing `pigsty.yml`, including a sample. Omit the template, addresses and configuration options on repeat runs.
+  To regenerate, use [sty conf](#sty-conf) with `-O` and an unused path, then compare with [inv diff](/inventory/#inv-diff).
+  For a template with custom passwords, choose `--generate` or `--generate=false` explicitly.
+- Setup rejects global `-i`. If the environment, PIG configuration or `ansible.cfg` selects another Inventory, a dynamic script or CMDB,
+  inspect `pig inv status -H <Home>` and use the individual commands.
+
+### Reading the result {#setup-result}
+
+The terminal shows one row each for Project, Controller, Inventory and Verify. The active row shows the current
+operation and bytes transferred during downloads. Each row keeps its result and elapsed time so you can see what
+setup installed or reused. Look for `!` on steps that need attention and `✗` on a failed step, then read the summary below.
+Answering `n` prints one cancellation notice and exits with code 7. To see just the summary, run the following command.
+
+```bash
+pig sty setup --progress=plain
+```
+
+Pipelines, CI and unattended runs default to a compact summary. Progress goes to stderr and stays off when stderr
+has no terminal or `TERM=dumb`. Set `NO_COLOR` to disable colors. Structured output always suppresses live progress.
+
+`--plan` skips downloads, privilege escalation and project writes. Checks requiring extraction appear as `deferred`.
+Only bootstrap may elevate privileges. Use `-y` when running without a terminal, with `-n`, with `PIG_NON_INTERACTIVE` set
+or with structured output. Missing confirmation exits with code 7.
+
+`-o json` or `-o yaml` returns a single result with `data.kind` set to `pig.sty.setup/v1`. In automation check both `success` and `data.local_ready`.
+A draft created with `-s` or an Inventory with sample credentials or placeholder addresses can pass full static validation
+and the [Ansible profile of inv check](/inventory/#inv-check) with `local_ready=false`.
+
+The terminal and `next_actions` show the same sequence. When ready, setup suggests an optional `pig inv edit` followed by `pig sty deploy`.
+For drafts, it only suggests `pig inv edit`. Complete the Inventory first. Both commands include `-H` for an explicit or non-default Home.
+
+On failure, inspect `data.stages`, `data.changed`, `data.repository_rollback` and `data.warnings`.
+Package, locale and localhost SSH changes may persist even if the project was never published.
+Template selection does not change the [deploy](#sty-deploy) playbook. For a slim installation, run `slim.yml` separately.
 
 ## sty init {#sty-init}
 
@@ -141,8 +233,14 @@ exist. If `/www/pigsty` already holds a complete local repository, boot reuses i
 package untouched. Boot prepares the offline repository even when Ansible already works, so you
 can also use it to stage packages on a ready controller.
 
-Offline mode enables the local `pigsty-local` repository. Online mode configures the `node` and
-`pigsty` modules for the selected region using their catalog signing keys. [Repository keys](/repo/#repo-key)
+Online bootstrap in boot and setup selects the regional `node` and `pigsty` modules and uses
+[PIG repository keys](/repo/#repo-key). APT uses distribution keyrings and `signed-by`. EL uses `gpgkey`
+and package signature verification. China mirrors use the same publisher keys. If an older or custom catalog
+disables verification or lacks a required key, the command stops before backing up or writing source definitions.
+Update `repo.yml` or use the bundled catalog. `--keep` preserves existing sources and applies the same checks to newly added upstream sources.
+
+Offline controller package installation uses only `pigsty-local`. Its locally built index has no upstream signature.
+The existing local trust policy still applies. Use offline packages from a trusted source.
 
 The result reports which mode was used:
 

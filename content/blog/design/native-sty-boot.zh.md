@@ -2,7 +2,7 @@
 title: "把 Pigsty 控制节点引导设计成可恢复事务"
 linkTitle: "原生 sty boot"
 date: 2026-08-14
-lastmod: 2026-12-11
+lastmod: 2026-12-12
 description: "为什么 pig sty boot 在提权前解析来源、分离硬失败与收尾告警，并在软件源准备失败时恢复仓库定义。"
 tags: [sty, repo, install]
 weight: 90
@@ -13,6 +13,7 @@ draft: false
 > **决策日期：** 2026-08-14<br>
 > **状态：** 已实现并随 [pig v1.8.0](/zh/release/pig-1.8.0/) 发布。2026-11-11 的离线来源修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。<br>
 > 2026-12-11 的 SSH 修订已在 [`7f38447`](https://github.com/pgsty/pig/commit/7f3844738160cb5805bd74812c643fe01c742319) 实现，新建密钥默认使用 P-384，已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
+> 2026-12-12 的在线仓库签名约束已在 [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1) 实现，发布情况见[发布历史](/zh/release/)。<br>
 > **当前参考：** [`pig sty boot`](/zh/sty/#sty-boot)<br>
 > **范围：** 准备 Pigsty 控制节点及其软件来源，不包括部署数据库集群。
 
@@ -57,6 +58,11 @@ draft: false
 - 硬失败和收尾告警使用不同结构化字段；
 - bootstrap 不声称 Pigsty 部署已经成功。
 
+在线引导为 `node` 和 `pigsty` 复用[仓库签名公钥](/zh/design/repository-signing-keys/#contract)。
+引导阶段不接受上游目录中显式关闭校验的条目。无法确定所需的签名公钥、准备公钥失败或源定义存在信任冲突时，
+在仓库备份、写入与安装前停止。`--keep` 的缓存刷新回退仅用于已通过签名策略检查的配置。
+保留下来的无关源不纳入本次检查。离线包内重新生成的索引没有发布方签名，仍按本地仓库处理。
+
 P-384 默认值适用于修复本机免密 SSH 时需要新建的密钥。先按 ECDSA、Ed25519、RSA 的顺序复用可用密钥对。
 如果仅剩可用私钥，可以从私钥补回缺失的公钥。需要新建时，只有 `id_ecdsa` 的公私钥路径都未被占用才生成 ECDSA P-384 密钥对。
 如果文件冲突导致修复失败，保留原文件并给出警告。
@@ -91,6 +97,9 @@ Pigsty 于 2026-12-10 将新建的本机 SSH 密钥切换到 P-384。PIG v1.12.2
 
 在实现 P-384 的提交上运行 `go test -race -count=1 ./cli/sty -run LocalSSH`。测试用 OpenSSH 检查新密钥，
 验证已有密钥可以复用，并检查带限制选项的条目和并发修复都不会造成重复授权。
+
+在线签名测试覆盖 APT 和 EL 软件源，并检查指定 `--keep` 后遇到签名错误仍会停止。
+运行 `go test -count=1 ./cli/repo ./cli/sty -run "Test(SignedBootstrapRepositories|OnlineBootStopsOnSigningFailureEvenWithKeep)"`。
 
 ## 当前状态 {#status}
 
