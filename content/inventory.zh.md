@@ -126,7 +126,11 @@ pig inv v --strict -o json               # 用于 CI
 | `--timeout` | `--ansible` 的超时时间（默认 `10s`） |
 {.full-width}
 
-校验只看声明本身，不会推算 Ansible 在每台主机上最终生效的变量值。
+`pg_databases[].schemas` 接受模式名，也接受 `{name: app, owner: dbuser_mimus}` 这样的映射。可选的 `state` 取值为 `create` 或 `absent`。
+
+PostgreSQL 集群成员可以从所在组、最近声明该字段的上级组或 `all.vars` 继承 `pg_cluster`、`pg_seq` 和 `pg_role`。主机显式声明的值优先。同一集群内的序号必须唯一，不同集群可以各自使用 `pg_seq: 1`。如需查看主机最终生效的所有变量，可使用 `ansible-inventory`。
+
+校验完整清单时，同一 `pg_cluster` 的成员合计必须恰有一个 `primary`，即使成员分布在多个组里。父组可以只包含子组，叶子组仍须声明主机。PIG 会解析 `pg_cluster` 和 `pg_role` 中直接指向普通字符串的 YAML 别名。如果无法确定归属的成员可能是主库，PIG 会报告 `UNVERIFIABLE`，暂不判定集群缺少主库。已经确认有两个主库时仍会报错。请在渲染后的清单中核对未确定的成员。
 
 ## inv check {#inv-check}
 

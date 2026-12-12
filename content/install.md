@@ -8,7 +8,7 @@ categories: [Task]
 tags: [install, repo]
 ---
 
-PIG is a single executable with no runtime dependencies. The [download page](/download/) provides the latest release, v{{< param version >}}. The install script uses the latest version on the selected mirror. Run `pig version` to check which manual to use. The [v1.11 installation guide](/v1.11/install/) pins its commands to v1.11.0.
+PIG is a single executable with no runtime dependencies. The [download page](/download/) provides the latest release, v{{< param version >}}. The install script uses the latest version on the selected mirror. Run `pig version` to check which manual to use. The archived installation guides pin their commands to [v1.12.2](/v1.12/install/) and [v1.11.0](/v1.11/install/).
 
 | Method | Choose it when |
 |:---|:---|
@@ -43,6 +43,8 @@ curl -fsSL https://repo.pigsty.io/pig | bash -s {{< param version >}}
 PIG is published in the [Pigsty Infra repository](https://pigsty.io/docs/repo/infra/). Add it once
 and the system package manager installs and upgrades PIG like any other package. In mainland
 China, use `repo.pigsty.cc` as the mirror in the examples below.
+
+Check the repository version with `apt-cache policy pig` or `dnf --showduplicates list pig`. To install v{{< param version >}}, use the [versioned installer command](#script-installation).
 
 If a previous installation used `pigsty-infra.list` or `pigsty-infra.repo`, retire that old
 Pigsty Infra entry when enabling the signed definition below. Keep one active definition.

@@ -8,7 +8,7 @@ categories: [任务]
 tags: [install, repo]
 ---
 
-PIG 是一个没有运行时依赖的单文件程序。[下载页](/zh/download/)提供最新正式版 v{{< param version >}}。安装脚本默认使用所选镜像上的最新版本。用 `pig version` 确认本机应查阅哪版手册。需要安装 v1.11.0 时，可直接使用 [v1.11 安装指南](/v1.11/zh/install/)中固定版本的命令。
+PIG 是一个没有运行时依赖的单文件程序。[下载页](/zh/download/)提供最新正式版 v{{< param version >}}。安装脚本默认使用所选镜像上的最新版本。用 `pig version` 确认本机应查阅哪版手册。要安装旧版，可直接使用 [v1.12.2](/v1.12/zh/install/) 或 [v1.11.0](/v1.11/zh/install/) 安装指南中固定版本的命令。
 
 | 方式 | 适用场景 |
 |:---|:---|
@@ -42,6 +42,8 @@ curl -fsSL https://repo.pigsty.cc/pig | bash -s {{< param version >}}
 
 PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添加一次之后，系统包管理器
 就会像对待其他软件包一样安装和升级 PIG。下例使用中国大陆镜像，其他地区可将域名换成 `repo.pigsty.io`。
+
+运行 `apt-cache policy pig` 或 `dnf --showduplicates list pig` 可查看仓库提供的版本。要安装本手册对应的 v{{< param version >}}，可使用上方的[指定版本安装命令](#script-installation)。
 
 如果之前使用了 `pigsty-infra.list` 或 `pigsty-infra.repo`，启用下面的签名配置时一并停用旧的 Pigsty Infra 条目，只保留一份活动定义。
 

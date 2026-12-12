@@ -6,11 +6,11 @@ description: "Citus configuration on PG 19, IvorySQL 19 on EL 8, updated Pigsty 
 tags: [catalog, repo, sty, build]
 weight: -4
 authors: [Vonng]
-draft: true
+draft: false
 release_url: https://github.com/pgsty/pig/releases/tag/v1.12.2
 ---
 
-PIG v1.12.2 can generate a PostgreSQL 19 Citus inventory and select the IvorySQL 19 package on EL 8. The bundled catalogs also update the package groups used by Pigsty and add the PGDG 19 non-free repository for x86_64 hosts on EL 9 and 10. These draft notes cover the changes from v1.12.1 through source revision `679ad0f`.
+PIG v1.12.2 can generate a PostgreSQL 19 Citus inventory and select the IvorySQL 19 package on EL 8. The bundled catalogs also update the package groups used by Pigsty and add the PGDG 19 non-free repository for x86_64 hosts on EL 9 and 10. [Full changes since v1.12.1](https://github.com/pgsty/pig/compare/v1.12.1...v1.12.2)
 
 ## Pigsty configuration {#templates}
 
@@ -42,7 +42,7 @@ Pigsty inventories can use `node-package1`, `node-package2`, `node-package3`, `i
 
 ## Extension catalog {#catalog}
 
-The two bundled copies of `cli/ext/assets/extension.csv` at `v1.12.1` and `679ad0f` contain the same 632 extension names and IDs. Comparing rows by ID gives 30 changed records, seven of which changed their `version` field. RPM and DEB package versions are listed separately where they differ. [Catalog at the candidate revision](https://github.com/pgsty/pig/blob/679ad0f1047eef54ac0c826002954d168616a36c/cli/ext/assets/extension.csv)
+The two bundled copies of `cli/ext/assets/extension.csv` at `v1.12.1` and `v1.12.2` contain the same 632 extension names and IDs. Comparing rows by ID gives 30 changed records, seven of which changed their `version` field. RPM and DEB package versions are listed separately where they differ. [v1.12.2 extension catalog](https://github.com/pgsty/pig/blob/v1.12.2/cli/ext/assets/extension.csv)
 
 | Extension | v1.12.1 | v1.12.2 | Package details |
 |:---|:---|:---|:---|
@@ -56,6 +56,23 @@ The two bundled copies of `cli/ext/assets/extension.csv` at `v1.12.1` and `679ad
 
 ## Upgrading from v1.12.1 {#upgrade}
 
-Once your mirror carries 1.12.2, run `sudo pig update -v 1.12.2` on Linux and check `pig version`. If you use cached catalogs, back up any edits to `~/.pig/extension.csv` and `~/.pig/repo.yml`. After the updated catalogs are published, run `pig ext reload` and `pig repo reload` as the account that uses each cache. Both commands overwrite their cached files. [Installation](/install/) · [Extension catalog](/ext/#ext-reload) · [Repository catalog](/repo/#repo-reload)
+Run `sudo pig update -v 1.12.2` on Linux and check `pig version`. If you use cached catalogs, back up any edits to `~/.pig/extension.csv` and `~/.pig/repo.yml`. To refresh the catalogs, run `pig ext reload` and `pig repo reload` as the account that uses each cache. Both commands overwrite their cached files. [Installation](/install/) · [Extension catalog](/ext/#ext-reload) · [Repository catalog](/repo/#repo-reload)
 
 Source builds require Go 1.27.5. Release builds use GoReleaser 2.20.5. The Debian 13 Dockerfile requests the published 1.12.2 DEB by default. To build the image against another published version, pass `--build-arg PIG_VERSION=<version>`.
+
+## SHA-256 checksums {#checksums}
+
+```checksums
+0f78caba50bb930a7973132d4005f6901fd04ce7ae291a386859358591ea28f3  pig-1.12.2-1.aarch64.rpm
+040e2bcb65b68c16135c114bb4a56ac91b6dead9c10e95729f244266664a5e17  pig-1.12.2-1.x86_64.rpm
+86b8cb6263a791f07d3e048924873f1770b9a7c65e23ce8f7acf56fe6c99b9db  pig-v1.12.2.darwin-amd64.tar.gz
+1639e7052861a5e8de317627639620ab037b5e7f4b061c381ac6c6e6507410b7  pig-v1.12.2.darwin-arm64.tar.gz
+701c452c94339d00f6d2571650b259f8b4f3b0b366556166a2ce779bd036aebe  pig-v1.12.2.linux-amd64.tar.gz
+a69109e0c2774be82351b6a8e59b5697b3b636a81d050f3174dc4163d977718d  pig-v1.12.2.linux-arm64.tar.gz
+490a08727aa82f6d73075d9bb8c51f248eaa75881d914bb21a6e8e49359926ce  pig_1.12.2-1_amd64.deb
+58ce39765223dee5a30729e45246e8e2d8e6959f8f20742e6022e655ad85bc77  pig_1.12.2-1_arm64.deb
+```
+
+[Download the SHA-256 manifest](https://github.com/pgsty/pig/releases/download/v1.12.2/checksums.txt)
+
+{{< release-card >}}

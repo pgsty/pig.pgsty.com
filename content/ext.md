@@ -156,7 +156,7 @@ pig ext avail                    # all extensions for this OS and arch
 ```
 
 The matrix covers EL 8/9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 on x86_64 and aarch64, for
-PostgreSQL 15–19. In a single-extension matrix, `n/a` marks an unsupported combination and an empty cell means that no package is available. On EL 8 the global table includes a PG 19 column when the catalog lists IvorySQL 19 for the selected architecture.
+PostgreSQL 15–19. In a single-extension matrix, `n/a` marks an unsupported combination and an empty cell means that no package is available. On EL 8 the global table includes a PG 19 column when the catalog lists IvorySQL 19 for the selected architecture. IvorySQL 6.0 provides PG 19 on both EL 8 architectures. PGDG packages on EL 8 stop at PG 18.
 
 When upgrading from v1.11.0, PG 14 leaves the embedded matrix and PG 19 enters the stable window. The general default remains PG 18 when there is no explicit target or active installation. PG 20 is an opt-in testing target.
 
@@ -207,7 +207,7 @@ need; `pgsql-…` with `-v 18` means the same as `pg18-…`.
 | `pg18-devel` | Headers and `pg_config` | Building extensions |
 | `pg18-contrib` | The contrib bundle (EL only; Debian and Ubuntu ship contrib in the server package) | |
 | `pg18-basic` | pg_repack, wal2json, and pgvector | Adding the basics to an existing server |
-| `pg18-gis`, `pgsql-gis` | Every package in one catalog category | See [category aliases](#category-aliases) |
+| `pg18-gis`, `pgsql-gis` | Default packages in one catalog category | See [category aliases](#category-aliases) |
 | `pgsql-common` | Patroni, pgBouncer, pgBackRest, pg_exporter, pgbackrest_exporter, vip-manager | The HA and backup stack |
 {.full-width}
 
@@ -222,18 +222,41 @@ Use `pig install ivorysql18` for the PG 18 kernel and its separate contrib packa
 
 `node` installs Pigsty's default node packages. To populate an offline repository, use groups such as `pig ext import pgsql-utility infra-package infra-addons extra-modules`. The node download groups are `node-package1`, `node-package2`, and `node-package3`. EL 7 uses the first two.
 
+#### Mimus 19 {#mimus}
+
+| Alias | Packages installed under `/usr/mimus-19` |
+|:---|:---|
+| `mimus` | `mimus-19`, `mimus-19-contrib` |
+| `mimus-extra` | All 17 extensions (each prefixed with `mimus-19-`) — `pgtde`, `mysql`, `babelfish`, `spock`, `documentdb`, `postgis`, `anon`, `vchord`, `vector`, `wal2json`, `cron`, `lolor`, `snowflake`, `pgaudit`, `pg-stat-monitor`, `set-user`, `credcheck` |
+
+```bash
+pig install mimus mimus-extra --plan        # preview all 19 runtime packages
+pig install mimus mimus-extra               # install both groups
+pig ext import mimus mimus-extra            # download both groups for an offline repository
+```
+
+These groups target PG 19 on EL 9/10, Debian 12/13 and Ubuntu 22.04/24.04/26.04 on x86_64 and aarch64. For a full install, the enabled APT or YUM repositories must collectively provide all 17 extensions built for the installed kernel version. To install pgvector for Mimus, use `mimus-19-vector`. The generic `vector` alias selects the standard PostgreSQL package for the chosen major. Configure preloads per instance and create SQL extensions in the databases that need them.
+
+When there is no explicit selector or active `pg_config`, either Mimus alias or any of the 19 runtime package names selects PG 19 for unversioned operands in the same command.
+
+If Mimus and standard PostgreSQL 19 share a host, the text output of `pig status` lists both installation paths. Use `pig ext scan -p /usr/mimus-19/bin/pg_config` to inspect the Mimus installation.
+
+When every operand targets Mimus or OpenHalo on PG 19, `ext add`, `rm`, `update` and `import` report PG 19. Explicitly selecting PG 18 fails. With PG 18 active, `mimus vector` still selects both Mimus 19 and the standard PG 18 vector extension. Preview and remove each major separately. The pinned command in such a mixed plan cannot be replayed as written.
+
 #### Category aliases {#category-aliases}
 
-A category alias installs every extension in one catalog category that has a package for the
-target PostgreSQL on this OS and architecture. Contrib modules are left out; the server already
-provides them. For an explicit contrib module name on PG 15–19, PIG checks the majors declared by its catalog entry. For example, `pg_plan_advice` requires PG 19.
+A category alias selects packages in that category for the target PostgreSQL major, OS, and
+architecture. It skips unavailable packages, packages marked `hide`, and contrib modules provided
+by the server. To install an optional package such as `pgrouting`, request it by name.
+For an explicit contrib module name on PG 15–19, PIG checks the majors declared by its catalog entry. For example, `pg_plan_advice` requires PG 19.
 
 After a catalog refresh, run `--plan` again to see the packages in the updated category.
 
 ```bash
-pig ext add pg17-gis --plan      # every GIS extension for PostgreSQL 17
-pig ext add pgsql-olap -v 18     # the same form with -v
-pig install pg18-rag --plan      # pig install accepts category aliases too
+pig ext add pg17-gis --plan         # default GIS packages for PostgreSQL 17
+pig ext add pgrouting -v 17 --plan  # request pgRouting explicitly
+pig ext add pgsql-olap -v 18        # select the PostgreSQL major with -v
+pig install pg18-rag --plan         # pig install accepts category aliases too
 ```
 
 Without a number or `-v`, `pgsql-<category>` uses the installation chosen as described in
@@ -261,6 +284,8 @@ pig ext rm pg18-contrib --plan   # remove the whole contrib bundle (EL only)
 The `pgtde` group installs or imports `pgtde-N` and `pgtde-N-contrib`. The extension name `pg_tde` selects only the kernel package. To remove the group, preview `pig ext rm pgtde -v 19 --plan` (or use `-v 18`). A removal request containing `pg_tde` is blocked.
 
 For a legacy `openhalodb-14` installation, preview removal of that exact package with the native package manager and check its dependent packages. The current OpenHalo aliases target PG 19.
+
+For Mimus, use `pig ext rm mimus -v 19 --plan` to preview removal of the kernel and contrib. Naming either physical package directly triggers removal protection. `pig ext rm mimus-extra --plan` selects the extension packages.
 
 OpenHalo accepts the physical name `openhalodb-19` for installation and import. Removing its kernel requires `openhalo`, `openhalodb`, `openhalo19` or `openhalo-19`. Including `openhalodb-19` or `aux_mysql` blocks the whole removal, even with `--yes`.
 
@@ -359,7 +384,7 @@ index and pack the directory as described in [Offline repository](/repo/#offline
 
 PIG resolves the full request before creating the destination directory or starting a package
 download. PIG exits 2 if a package name is invalid or a catalog entry expands to separators alone.
-If none of the requested names resolve to a package for this platform, PIG exits 6. PIG checks PGTDE and OpenHalo before downloading any packages. If the platform lacks the selected kernel, the whole import exits 6. Explicitly requesting a major the kernel does not support exits 2.
+If none of the requested names resolve to a package for this platform, PIG exits 6. PIG checks PGTDE, OpenHalo, and Mimus before downloading any packages. If the platform lacks the selected kernel, the whole import exits 6. Explicitly requesting a major the kernel does not support exits 2.
 
 Once these checks pass, if only some names are unknown or unavailable, PIG downloads the available packages, lists the
 downloads and failed names, and exits 1. A failed download can leave partial files behind.
@@ -379,6 +404,7 @@ Make one PostgreSQL installation the default on this host. PIG points `/usr/pgsq
 pig ext link 18                  # /usr/pgsql-18 or /usr/lib/postgresql/18
 pig ext link /usr/pgsql-16       # an explicit installation directory
 pig ext link polar               # PolarDB for PostgreSQL
+pig ext link mimus               # /usr/mimus-19
 pig ext link none                # remove the link and the profile script
 ```
 

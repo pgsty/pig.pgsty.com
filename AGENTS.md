@@ -68,9 +68,8 @@ front matter 与正文的具体形态见下面「发布注记写成 OINK 的原�
 - `{{< param pigsty_version >}}` —— pig 内嵌的 Pigsty 版本（`internal/config.PigstyVersion`）
 - `{{< param pgext_count >}}` —— 已打包扩展数量
 
-当前 v1.12 中英文手册维护在 `content/`。顶层 `v1.11/` 归档取自文档提交
-`038631f`，对应 PIG 标签 `v1.11.0`。Hugo 按版本独立挂载两套手册，归档 URL
-为 `/v1.11/docs/` 和 `/v1.11/zh/docs/`，归档参数在 `hugo.yaml` 中单独固定。
+当前 v1.13 中英文手册维护在 `content/`。顶层 `v1.12/` 归档取自 v1.12.2 文档提交 `1dc8db1`，
+`v1.11/` 归档取自 v1.11.0 文档提交 `038631f`。Hugo 按版本独立挂载手册，归档参数在 `hugo.yaml` 中固定。
 更新当前手册和发布草稿时维护 `content/` 中的正文。实际发布后再切换稳定版下载参数。
 
 注意 `pigsty_version` 与 `version` 不是一回事：pigsty.cc 上的 `version` 指的是 Pigsty

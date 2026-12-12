@@ -6,11 +6,11 @@ description: "支持生成 PG 19 的 Citus 配置、在 EL 8 上选择 IvorySQL 
 tags: [catalog, repo, sty, build]
 weight: -4
 authors: [Vonng]
-draft: true
+draft: false
 release_url: https://github.com/pgsty/pig/releases/tag/v1.12.2
 ---
 
-PIG v1.12.2 支持生成 PostgreSQL 19 的 Citus 集群配置，也能在 EL 8 上选择 IvorySQL 19 软件包。内置目录同步了 Pigsty 使用的软件包组，并为 EL 9 和 EL 10 的 x86_64 主机补上 PGDG 19 non-free 仓库。这份发布草稿涵盖 v1.12.1 到源码提交 `679ad0f` 的改动。
+PIG v1.12.2 支持生成 PostgreSQL 19 的 Citus 集群配置，也能在 EL 8 上选择 IvorySQL 19 软件包。内置目录同步了 Pigsty 使用的软件包组，并为 EL 9 和 EL 10 的 x86_64 主机补上 PGDG 19 non-free 仓库。[查看自 v1.12.1 以来的全部改动](https://github.com/pgsty/pig/compare/v1.12.1...v1.12.2)
 
 ## Pigsty 配置生成 {#templates}
 
@@ -42,7 +42,7 @@ Pigsty Inventory 中的 `node-package1`、`node-package2`、`node-package3`、`i
 
 ## 扩展目录 {#catalog}
 
-对比 `v1.12.1` 和 `679ad0f` 的内置文件 `cli/ext/assets/extension.csv`，两个版本收录的 632 个扩展名称和 ID 完全相同。按 ID 比对，有 30 条记录发生变化，其中 7 条更新了 `version` 字段。下表单列 RPM 和 DEB 包版本存在差异的情形。[候选版本的扩展目录](https://github.com/pgsty/pig/blob/679ad0f1047eef54ac0c826002954d168616a36c/cli/ext/assets/extension.csv)
+对比 `v1.12.1` 和 `v1.12.2` 的内置文件 `cli/ext/assets/extension.csv`，两个版本收录的 632 个扩展名称和 ID 完全相同。按 ID 比对，有 30 条记录发生变化，其中 7 条更新了 `version` 字段。下表单列 RPM 和 DEB 包版本存在差异的情形。[v1.12.2 扩展目录](https://github.com/pgsty/pig/blob/v1.12.2/cli/ext/assets/extension.csv)
 
 | 扩展 | v1.12.1 | v1.12.2 | 软件包说明 |
 |:---|:---|:---|:---|
@@ -56,6 +56,23 @@ Pigsty Inventory 中的 `node-package1`、`node-package2`、`node-package3`、`i
 
 ## 从 v1.12.1 升级 {#upgrade}
 
-所用镜像提供 1.12.2 后，Linux 主机可执行 `sudo pig update -v 1.12.2`，再用 `pig version` 核对版本。如果使用缓存目录，先备份对 `~/.pig/extension.csv` 和 `~/.pig/repo.yml` 的本地修改。新版目录上线后，以使用对应缓存的账户分别运行 `pig ext reload` 和 `pig repo reload`。这两个命令会覆盖各自的缓存文件。[安装说明](/zh/install/) · [扩展目录](/zh/ext/#ext-reload) · [仓库目录](/zh/repo/#repo-reload)
+Linux 主机可执行 `sudo pig update -v 1.12.2`，再用 `pig version` 核对版本。如果使用缓存目录，先备份对 `~/.pig/extension.csv` 和 `~/.pig/repo.yml` 的本地修改。要刷新目录，以使用对应缓存的账户分别运行 `pig ext reload` 和 `pig repo reload`。这两个命令会覆盖各自的缓存文件。[安装说明](/zh/install/) · [扩展目录](/zh/ext/#ext-reload) · [仓库目录](/zh/repo/#repo-reload)
 
 源码构建需要 Go 1.27.5，发布构建使用 GoReleaser 2.20.5。Debian 13 Dockerfile 默认从软件仓库下载 1.12.2 的 DEB 包。要使用其他已发布版本，可在构建镜像时传入 `--build-arg PIG_VERSION=<version>`。
+
+## SHA-256 校验和 {#checksums}
+
+```checksums
+0f78caba50bb930a7973132d4005f6901fd04ce7ae291a386859358591ea28f3  pig-1.12.2-1.aarch64.rpm
+040e2bcb65b68c16135c114bb4a56ac91b6dead9c10e95729f244266664a5e17  pig-1.12.2-1.x86_64.rpm
+86b8cb6263a791f07d3e048924873f1770b9a7c65e23ce8f7acf56fe6c99b9db  pig-v1.12.2.darwin-amd64.tar.gz
+1639e7052861a5e8de317627639620ab037b5e7f4b061c381ac6c6e6507410b7  pig-v1.12.2.darwin-arm64.tar.gz
+701c452c94339d00f6d2571650b259f8b4f3b0b366556166a2ce779bd036aebe  pig-v1.12.2.linux-amd64.tar.gz
+a69109e0c2774be82351b6a8e59b5697b3b636a81d050f3174dc4163d977718d  pig-v1.12.2.linux-arm64.tar.gz
+490a08727aa82f6d73075d9bb8c51f248eaa75881d914bb21a6e8e49359926ce  pig_1.12.2-1_amd64.deb
+58ce39765223dee5a30729e45246e8e2d8e6959f8f20742e6022e655ad85bc77  pig_1.12.2-1_arm64.deb
+```
+
+[下载 SHA-256 校验清单](https://github.com/pgsty/pig/releases/download/v1.12.2/checksums.txt)
+
+{{< release-card >}}

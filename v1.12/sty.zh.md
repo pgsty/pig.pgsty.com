@@ -1,0 +1,348 @@
+---
+title: "pig sty"
+description: "在控制节点上安装 Pigsty：下载、准备 Ansible、生成配置并执行部署"
+weight: 150
+icon: fas fa-server
+categories: [参考]
+tags: [sty]
+---
+
+Pigsty 从一台控制节点发起部署：控制节点上的 Ansible 按配置清单（Inventory，即 `pigsty.yml`）
+去配置各台目标主机。`pig sty` 负责控制节点这一侧的准备工作：下载 Pigsty，让 Ansible 能跑起来
+（在线安装或使用离线软件包），从模板生成 `pigsty.yml`，然后启动部署剧本。它还负责在本地文件和
+Grafana 之间同步 Pigsty 自带的监控仪表盘。
+
+生成的配置用 [`pig inventory`](/zh/inventory/) 查看和修改；部署完成后的日常管理剧本用
+[`pig do`](/zh/do/) 执行。
+
+## 安装 Pigsty {#quick-start}
+
+在控制节点上依次执行：
+
+1. 把 Pigsty 下载到 `~/pigsty`。
+
+   ```bash
+   pig sty init
+   ```
+
+1. 让控制节点具备运行 Ansible 的条件。boot 会安装 Ansible 及其 Python 依赖、配置软件仓库，
+   如果有离线软件包也会一并准备好。
+
+   ```bash
+   pig sty boot
+   ```
+
+1. 从内置模板生成带随机密码的 `pigsty.yml`。如果自定义模板里有需要保留的密码，请省略 `-g`。
+
+   ```bash
+   pig sty conf -g
+   ```
+
+1. 检查目标主机和各项配置，再做一次校验。
+
+   ```bash
+   pig inventory edit
+   pig inventory validate
+   ```
+
+1. 执行部署。
+
+   ```bash
+   pig sty deploy
+   ```
+{.steps}
+
+部署本身的细节（硬件、网络、模板怎么选）见 [Pigsty 安装指南](https://pigsty.cc/docs/setup/install/)。
+
+| 命令 | 用途 |
+|:---|:---|
+| [`sty init`](#sty-init) | 下载并解压 Pigsty |
+| [`sty boot`](#sty-boot) | 在控制节点上准备 Ansible、软件仓库与离线软件包 |
+| [`sty conf`](#sty-conf) | 从模板生成并校验 `pigsty.yml` |
+| [`sty deploy`](#sty-deploy) | 执行部署剧本 |
+| [`sty list`](#sty-list) / [`sty get`](#sty-get) | 查看或下载 Pigsty 发行版 |
+| [`sty grafana`](#sty-grafana) | 导入、导出和清理 Grafana 仪表盘，别名 `gf` |
+{.full-width}
+
+## sty init {#sty-init}
+
+下载 Pigsty 发行版并解压到 `~/pigsty`。省略版本时优先选取联网发现的最新稳定版，无法取得清单时回退到 PIG 内嵌的 Pigsty 版本。
+
+```bash
+pig sty init                 # 最新版本，解压到 ~/pigsty
+pig sty init -v {{< param pigsty_version >}}        # 指定版本
+pig sty init 4               # 4.x 系列的最新版本
+pig sty init -p /opt/pigsty  # 换一个目录
+pig sty init -m              # 优先从 pigsty.cc 镜像下载
+pig sty init -f              # 覆盖已有目录
+```
+
+| 参数 | 说明 |
+|:---|:---|
+| `-v`, `--version` | Pigsty 版本，也可以作为位置参数传入 |
+| `-p`, `--path` | 安装目录（默认 `~/pigsty`） |
+| `-f`, `--force` | 覆盖已存在的安装目录 |
+| `-m`, `--mirror` | 优先使用 `pigsty.cc` 镜像 |
+| `-d`, `--dir` | 压缩包下载目录（默认 `/tmp`） |
+| `--accept-eula` | 不经交互直接接受 Pigsty Pro EULA（仅 Pro 版本） |
+{.full-width}
+
+加 `-f` 时，PIG 先复制已有安装，再在副本上解压，完成后才替换目标目录。已有的 `pigsty.yml`、本地 PKI 和用户新增文件会保留。只有顶层目录的归档会在替换前报错。新增目录在解包完成后恢复归档中的权限。
+
+## sty boot {#sty-boot}
+
+一台新的控制节点通常还跑不了 Pigsty 剧本：没装 Ansible，软件仓库可能连不上，离线软件包也还是个压缩包。
+boot 一步把这些处理好。
+
+```bash
+pig sty boot                         # 在线模式，自动判断区域
+pig sty boot -m                      # 使用中国区镜像（等同 -r china）
+pig sty boot -p /path/to/pkg.tgz     # 使用离线软件包
+pig sty boot -p https://host/pkg.tgz # 先下载离线软件包再使用
+pig sty boot -k                      # 保留现有仓库配置
+```
+
+| 参数 | 说明 |
+|:---|:---|
+| `-r`, `--region` | 仓库区域，如 `default`、`china`、`europe` |
+| `-m`, `--mirror` | 等同 `--region china`，不能与 `--region` 同时使用 |
+| `-p`, `--path` | 离线软件包，本地文件或 HTTP(S) 地址 |
+| `-k`, `--keep` | 保留现有仓库配置，不做替换 |
+{.full-width}
+
+不必用 `sudo` 执行 boot。某一步需要 root 时，PIG 会通过 `sudo` 重新执行自身一次；设置
+`PIG_NO_SUDO=1` 可以关掉这一行为。
+
+### boot 做了什么 {#bootstrap-stages}
+
+1. 在 Debian 12/13 上检查并尝试修复 `en_US.UTF-8` locale，缺了它 Ansible 无法启动。
+1. 检查 Ansible 能否运行，以及其 Python 环境是否具备 `yaml`、`jmespath` 和 `cryptography`（或 `OpenSSL`）。
+1. 如果指定或发现了离线软件包，准备好离线仓库。Ansible 不可用时，从离线仓库或在线仓库安装它。
+1. 为当前用户配置到 `127.0.0.1` 的免密 SSH；`~/pigsty` 不存在时顺带初始化。
+
+Ansible 装不上或无法运行时命令失败。最后一步（SSH、locale、`~/pigsty`）出问题只给出警告，留给你手工处理。
+
+### 在线与离线 {#source-selection-and-modes}
+
+用 `-p` 指定离线软件包，或者 boot 找到了 `/var/tmp/pkg.tgz`（以及旧路径 `/tmp/pkg.tgz`）时，进入离线模式。
+自动发现的软件包必须属于 root 或执行 `sudo` 的用户，且组和其他用户不可写，否则会被忽略并给出警告。
+软件包解压到 `/www` 下；`/www` 不存在时，boot 会把它建成指向 `/data/nginx` 的链接。如果
+`/www/pigsty` 已经是一个完整的本地仓库，boot 直接复用它，不动软件包。即使 Ansible 已经可用，boot
+也会准备离线仓库，所以在已就绪的控制节点上也可以用它来部署离线软件包。
+
+离线模式只启用本地 `pigsty-local` 仓库。在线模式配置所选区域的 `node` 与 `pigsty` 模块，并采用目录中为各仓库指定的签名公钥。[仓库密钥](/zh/repo/#repo-key)
+
+结果中会注明实际采用的模式：
+
+| 模式 | 含义 |
+|------|------|
+| `ready` | Ansible 本来就可用，也没有需要准备的离线软件包 |
+| `offline` | 使用了离线软件包或已有的本地仓库 |
+| `online` | 配置在线仓库并安装了 Ansible |
+| `existing` | 在 `--keep` 下在线刷新失败，改用现有仓库配置 |
+{.full-width}
+
+### 仓库替换与回滚 {#repository-replacement-and-recovery}
+
+boot 默认先备份控制节点上的仓库配置，再写入新配置。仓库配置或软件包安装失败时，会恢复备份并报告恢复结果。
+如果现有仓库由其他工具管理、不能改动，使用 `-k`。
+
+### 结构化输出 {#boot-structured-output}
+
+`-o json` 或 `-o yaml` 返回 `pig.sty.boot/v2` 结果，包含模式、Ansible 状态、软件包来源、仓库回滚、
+SSH 与 `~/pigsty` 状态以及警告，详见[脚本与 Agent](/zh/cmd/#automation)。离线安装的完整流程见
+[Pigsty 离线安装](https://pigsty.cc/docs/setup/offline/#bootstrap)。
+
+## sty conf {#sty-conf}
+
+Pigsty 在 `~/pigsty/conf` 下提供了一批配置模板：单机、高可用集群、PostgreSQL 分支内核、应用等等。
+`sty conf` 选一个模板生成 `pigsty.yml`，并填入与你的环境相关的部分：主机 IP、区域、PostgreSQL
+版本和密码。结果校验通过后才会写入。
+
+```bash
+pig sty conf -g                        # 默认模板（meta），随机密码
+pig sty conf rich -g                   # 换一个模板
+pig sty conf ha/trio -g --ip 10.0.0.10,10.0.0.11,10.0.0.12
+pig sty conf rich -v 17                # 用 PostgreSQL 17 替换模板默认版本
+pig sty conf -m                        # 使用中国区镜像
+pig sty conf -s                        # 保留占位 IP，跳过 SSH/sudo 检查
+pig sty conf full -g -O ha.yml         # 写到另一个文件
+```
+
+| 参数 | 说明 |
+|:---|:---|
+| `-c`, `--conf` | 模板名，与位置参数等价，二选一 |
+| `-g`, `--generate` | 为[指定的键和占位符](#structural-mutations)生成 24 位随机密码，已有的自定义键值也会被替换 |
+| `--ip` | 最多十个逗号分隔的 IPv4 地址，依次替换模板中的占位 IP |
+| `-v`, `--version` | PostgreSQL 大版本：`15` 至 `19`，或 Beta 版 `20` |
+| `-r`, `--region` | 仓库区域，如 `default`、`china`、`europe` |
+| `-m`, `--mirror` | 等同 `--region china`，不能与 `--region` 同时使用 |
+| `--domain` | 替换占位域名 `i.pigsty` |
+| `-x`, `--proxy` | 把当前的代理环境变量写入配置 |
+| `-s`, `--skip` | 保留占位 IP 并跳过 SSH/sudo 检查，不能与 `--ip` 同时使用 |
+| `-n`, `--non-interactive` | 控制节点有多个 IP 时直接报错，不再询问 |
+| `-p`, `--port` | 预检使用的 SSH 端口 |
+| `-O`, `--output-file` | 输出文件（默认 `pigsty.yml`） |
+{.full-width}
+
+注意大小写：大写 `-O` 指定配置文件，小写 `-o` 是全局参数，选择命令输出格式（文本、JSON 或 YAML）。
+
+### 选择模板 {#template-and-output-paths}
+
+不指定模板时使用 `meta`。从 v1.11.0 起，只写模板名时按下列顺序查找，先找到的生效。
+v1.10.x 及更早版本需为子目录中的模板写出相对路径，例如 `ha/full`。
+
+```text
+conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
+```
+
+因此 `full` 会找到 `conf/ha/full.yml`，`halo` 会找到 `conf/fork/halo.yml`。要精确指定文件，写出相对
+`conf/` 的路径，如 `ha/full`。`conf/` 前缀和 `.yml` 后缀可以省略；不接受绝对路径和 `..`。
+
+输出路径如果不是绝对路径，就相对 Pigsty 目录。文件里有密码，所以权限设为 `0600`。任何一步失败，
+原有的输出文件都保持不变。
+
+### conf 改了什么 {#structural-mutations}
+
+| 输入 | 对模板的改动 |
+|------|------------|
+| `--ip A,B,...` | 依次替换占位 IP `10.10.10.10`、`10.10.10.11` …… `10.10.10.19` |
+| 不带 `--ip` | 用控制节点的 IPv4 地址替换 `10.10.10.10`；有多个地址时询问，在 `-n` 或结构化输出下报错 |
+| `-g` | 为 `grafana_admin_password`、`pg_admin_password`、`pg_monitor_password`、`pg_replication_password`、`patroni_password`、`haproxy_admin_password`、`minio_secret_key`、`etcd_root_password`、`mysql_root_password`、`mysql_monitor_password`、`mysql_cluster_password`，以及文档中列出的 `DBUser.*`、`S3User.*`、`Vibe.Coding` 占位密码生成随机值 |
+| `-v N` | 设置 PostgreSQL 大版本，保留模板显式指定的 locale。模板省略全局大版本时，按默认 PG 18 改写相应的包别名。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
+| `-r` / `-m` | 写入 `all.vars.region`；`china` 还会启用模板里预置的 Docker 与 pip 镜像 |
+| `--domain NAME` | 只替换完整的 `i.pigsty`，不碰仅包含这个字符串的其他域名 |
+| `-x` | 把 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 写入 `all.vars.proxy_env` |
+| CPU 少于 4 核 | 把 `node_tune` 与 `pg_conf` 切换为 `tiny` 配置 |
+{.full-width}
+
+不带 `-r` 或 `-m` 时，conf 根据网络状况判断区域并写入，覆盖模板里原有的值。`conf/build/` 下的构建机模板保留占位 IP，跳过控制节点的 SSH/sudo 检查。
+
+生成 PG 19 配置时，conf 保留 Citus 的包、预加载库和数据库扩展，并从该大版本的声明中移除可选的 TimescaleDB。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
+
+`ha/citus` 和 `build/oss` 接受 15–19。`fat`、`rich`、`vibe`、`docker`、`supabase`、`app/supa`、`fork/pgsql`、`demo/demo` 和 `demo/saas` 接受 15–18。`app/jumpserver` 接受 16–19。`pg19` 固定使用 19。`demo/kernel` 使用各集群自己的版本，请省略 `-v`。不支持的组合在预检前以退出码 2 结束。OpenHalo 默认使用 19，Babelfish 默认使用 18，也可选 17。
+
+默认大版本为 19 的 IvorySQL 和 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的 PGTDE 旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。`fat` 模板支持 15–18，切换实例版本会保留离线包清单中的四个大版本。例如，`fat -v 17` 会把实例包别名 `pg18-gis` 改为 `pg17-gis`，并保留 `vendor-pg18-addon` 这样的自定义包名。
+
+Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署节点须有对应的 DocumentDB 包（EL 9/10、Debian 12/13 或 Ubuntu 22.04/24.04/26.04）。EL 8 选 18 或更早版本。控制节点可以给不同操作系统的目标节点生成配置。
+
+生成的密码只写入 `pigsty.yml`，命令输出里只列出改了哪些密码项，不显示密码本身。
+
+### 预检与校验 {#preflight-and-validation}
+
+写入之前，conf 会检查操作系统、包管理器、控制节点资源、到管理 IP 的 SSH、sudo 和 Ansible，
+这些问题都以警告形式报告。参数、模板和校验错误才会中止命令。生成结果必须通过
+[配置清单校验](/zh/inventory/#inv-validate)；装有 Ansible 时，还要能被 `ansible-inventory` 解析。
+
+### 结构化输出 {#conf-structured-output}
+
+`-o json` 或 `-o yaml` 返回 `pig.sty.configure/v1` 结果，包含实际选中的模板（例如输入 `full`
+得到 `ha/full`）、输出路径、区域、IP、PostgreSQL 版本、生成了哪些密码项以及警告。
+
+## sty deploy {#sty-deploy}
+
+对当前配置清单执行 Pigsty 的 `deploy.yml` 剧本。较老的 Pigsty 版本只有 `install.yml` 时，执行它。
+
+```bash
+pig sty deploy
+```
+
+> [!WARNING]
+> deploy 会立即开始执行：没有确认提示，也没有 `--yes` 开关。它会安装并配置配置清单里的所有主机。
+> 执行前先跑 `pig inventory status` 和 `pig inventory validate`；误操作时按 Ctrl+C 中断。
+
+deploy 使用 `pig inventory status` 显示的那份配置清单（见[来源选择](/zh/inventory/#source-selection)），
+并显式传给 Ansible。它必须是普通文件；文件不存在会直接报错，不会退而使用别的配置清单。
+
+## sty list {#sty-list}
+
+查看可用的 Pigsty 发行版。
+
+```bash
+pig sty list                     # 最近的版本
+pig sty list all                 # 全部版本
+pig sty list 4                   # 从 4.x 最新稳定版开始列出
+```
+
+版本前缀按完整的版本段匹配：`1.1` 不会匹配 `1.10`。
+
+## sty get {#sty-get}
+
+只下载 Pigsty 发行版压缩包、不解压，例如拷到离线主机上使用。
+
+```bash
+pig sty get        # 最新版本，下载到 /tmp
+pig sty get {{< param pigsty_version >}}  # 指定版本
+pig sty get -m     # 优先使用 pigsty.cc 镜像
+```
+
+每次下载都单独查询版本列表。国际仓库和中国仓库都返回有效列表时，优先使用国际仓库的列表。
+`-m` 将压缩包地址切换到中国镜像，并保留选中列表中已有的校验和。
+
+## sty grafana {#sty-grafana}
+
+Pigsty 的监控仪表盘是 `~/pigsty/files/grafana` 下的 JSON 文件。`sty grafana`（别名 `gf`）通过 HTTP API
+在这个目录和运行中的 Grafana 之间同步：新装好或改了文件之后导入，在界面上改了仪表盘之后导出。
+
+```bash
+pig sty grafana info             # 检查健康状态和凭据
+pig sty grafana init             # 导入全部仪表盘，再设置 Pigsty 首页
+pig sty grafana load pgsql       # 导入一个目录（或一个 JSON 文件）
+pig sty grafana dump             # 把远端仪表盘全部导出到本地文件
+pig sty grafana list             # 列出远端仪表盘
+pig sty grafana clean --dry-run  # 预览 clean 会删除哪些仪表盘
+pig sty grafana lang zh-Hans     # 设置组织与当前用户的界面语言
+pig sty grafana style dark       # dark、light 或 auto
+```
+
+### 子命令 {#select-the-operation-scope}
+
+可选的 `PATH` 可以是整个仪表盘目录、其中一个子目录，或者一个 JSON 文件，默认是 `<PIGSTY_HOME>/files/grafana`。
+
+| 命令 | 作用 |
+|:---|:---|
+| `info` | 检查 Grafana 健康状态；有凭据时，还会报告组织、仪表盘数量与偏好设置 |
+| `list` | 列出当前组织的所有仪表盘 |
+| `load [PATH]` | 按本地文件创建或更新仪表盘，远端其他仪表盘保持不变 |
+| `boot` | 把组织改名为 Pigsty，收藏 `pigsty` 仪表盘并设为首页 |
+| `init [PATH]` | 对整个目录执行 `load`，再执行 `boot`；有任何导入失败就跳过 boot |
+| `dump [PATH]` | 把远端仪表盘导出到本地文件；`-d DIR` 把全部仪表盘导出到别的目录。不会删除本地文件 |
+| `clean [PATH]` | 删除本地文件中声明的那些远端仪表盘 |
+| `lang LANG` / `style MODE` | 为组织和当前用户设置界面语言或主题 |
+{.full-width}
+
+> [!WARNING]
+> `clean` 按所选文件中的 UID 删除远端仪表盘，随后删除选区内已清空的文件夹。`--all` 与路径互斥，范围扩大到整个组织，包括手工创建的仪表盘。先用 `--dry-run` 预览。确认范围后再次执行，交互确认或在脚本中传 `--yes`。
+
+### 连接与凭据 {#grafana-credentials}
+
+每一项取第一个有值的来源：
+
+| 设置 | 参数 | 环境变量 | 配置清单（`all.vars`） | 默认值 |
+|:---|:---|:---|:---|:---|
+| 地址 | `--endpoint` | `GRAFANA_ENDPOINT` | `grafana_endpoint` | `http://i.pigsty/ui` |
+| 用户 | `--username` | `GRAFANA_USERNAME` | `grafana_admin_username` | `admin` |
+| 密码 | `--password-file` 或 `--password` | `GRAFANA_PASSWORD` | `grafana_admin_password` | 无 |
+{.full-width .wide .expand}
+
+在 Pigsty 控制节点上通常什么参数都不用加，密码直接取自 `pigsty.yml`。需要显式传密码时优先用
+`--password-file`，该文件必须只有属主可读。`--password` 传入的值会出现在进程列表中，其他用户可见，
+还会留在 shell 历史里。
+
+客户端会校验 TLS 证书，不跟随重定向，并限制请求时长和响应大小。
+
+### 仪表盘格式 {#legacy-dashboards-and-schema-v2-resources}
+
+`load` 同时接受经典仪表盘 JSON 和 Grafana schema v2 资源（`apiVersion: dashboard.grafana.app/v2`）。
+两种格式下，文件名去掉 `.json` 都必须等于仪表盘 UID（经典格式取 `uid`，v2 取 `metadata.name`）；
+仪表盘最多放在一层子目录里，目录名即 Grafana 目录的 UID。
+
+`dump` 默认写出经典 JSON；本地已有同名的 v2 格式文件时，导出 v2 资源。不支持其他
+`dashboard.grafana.app` 版本。
+
+## 设计记录 {#design-records}
+
+- [原生 sty boot](/zh/design/native-sty-boot/)
+- [原生 sty conf](/zh/design/native-sty-conf/)
+- [原生 Grafana 管理](/zh/design/native-grafana-management/)
+- [复用 Pigsty 已经拥有的 CMDB](/zh/design/existing-cmdb-boundary/)

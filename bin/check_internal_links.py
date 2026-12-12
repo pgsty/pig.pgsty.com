@@ -38,8 +38,12 @@ ROOT_DOC_SLUGS = (
     "pb",
     "pitr",
 )
-MANUAL_ROOTS = ("/", "/zh/", "/v1.11/", "/v1.11/zh/")
-ARCHIVE_HOMES = {"/v1.11/": "/v1.11/docs/", "/v1.11/zh/": "/v1.11/zh/docs/"}
+ARCHIVE_HOMES = {
+    root: root + "docs/"
+    for version in ("v1.12", "v1.11")
+    for root in (f"/{version}/", f"/{version}/zh/")
+}
+MANUAL_ROOTS = ("/", "/zh/", *ARCHIVE_HOMES)
 REQUIRED_ROUTES = {
     *(root + page for root in MANUAL_ROOTS for page in ("", "docs/", "download/")),
     *(f"{root}{slug}/" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS),

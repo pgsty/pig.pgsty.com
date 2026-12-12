@@ -100,11 +100,14 @@ pig pg fork dev --start
 - 实例命令（`init`、`start`、`stop`、`restart`、`reload`、`status`、`promote`、`role`）
   作用于 `-D`，默认 `/pg/data`。
 - SQL 命令（`psql`、`ps`、`kill`、`vacuum`、`analyze`、`freeze`、`repack`）只有显式给出 `-D`
-  时才绑定数据目录：PIG 读取该实例的 `postmaster.pid`，确认进程在运行，再连接它的端口和
-  socket；确认不了就直接报错，不会连到别的实例上。不给 `-D` 时，它们的连接方式和直接运行
-  `psql` 一样，环境里的 `PGHOST`、`PGPORT` 照常生效。
+  时才绑定数据目录。PIG 读取 `postmaster.pid`，核实进程、端口和套接字，无法确认目标时直接报错。
+  切换到数据库系统用户后，PIG 会为本次客户端调用清除 `PGHOSTADDR`、`PGSERVICE` 和 `PGSERVICEFILE`。
+  省略 `-D` 时沿用 libpq 的默认连接设置。
+- 首选安装里的 `psql` 缺失或不可执行时，PIG 会在同大版本的其他安装中查找数据库系统用户可执行的 `psql`。服务端工具仍按实例归属选择。
 - `clone` 用 `--port` 选择服务器；`fork` 用 `--src-data` 和 `--src-port`，`-D` 同样会设置复制源。
 - 省略 `-v` 时，`start`、`stop` 等命令会读取 `PG_VERSION` 来选择程序。`init` 即使覆盖旧集群，也会使用探测到的默认安装。用 `-v` 指定新集群的大版本。
+- `PG_VERSION` 决定服务端大版本。只装了一套时也要与 `postmaster.opts` 记录的 `postgres` 路径相符。没有记录时，PIG 只能自动选用该大版本唯一的安装。PGDG 和 Mimus 共存且无法确认归属时，请核实原安装，首次启动用它的 `pg_ctl` 绝对路径。启动后 PostgreSQL 会写入 `postmaster.opts`。
+- 在运行中的实例上，`stop --plan` 和 `restart --plan` 会检查 `pg_ctl`。重启还会检查 `postgres`。检查失败时，计划不会要求执行该操作。
 
 PIG 以数据库系统用户身份运行 PostgreSQL 工具，相对路径在切换用户之前按你的当前目录解析，
 详见[以数据库用户执行](/zh/cmd/#run-as-dbsu)。
@@ -200,6 +203,9 @@ pig pg stop --plan                # 只看计划
 
 用 `pg_ctl restart` 重启实例。选项与 `stop` 相同，另外可以用 `-O` 给 `postgres` 传新参数。
 
+省略 `-O` 时，计划和执行都会在停库前检查 `postmaster.opts`。文件必须可读，只有一行，以换行符结尾，大小不超过 1 MiB。
+检查失败时，请先核实原启动参数。只有在知道完整替代参数时才使用 `-O`。已有记录中的程序路径仍须与本机安装匹配。
+
 ```bash
 pig pg restart                    # 快速重启
 pig pg restart -m immediate       # 立即重启
@@ -261,6 +267,8 @@ pig pg role -V                    # 说明角色是怎么判断出来的
 PIG 先检查所选实例正在运行的 postmaster，再用 `pg_is_in_recovery()` 询问服务器，最后查看
 `standby.signal`、`recovery.signal` 或 `recovery.conf`。实例停止时，仍可以根据这些文件报告它被
 配置成的角色。
+
+即使有多套同版本的服务端，PIG 也能通过目标实例的本地套接字查询角色和时间线。运行中的实例若无法通过 SQL 确认角色，也没有恢复进程或恢复文件等备库证据，角色返回 `unknown`。
 
 ## 连接与查询 {#connection-and-query-commands}
 
@@ -518,6 +526,8 @@ PIG 这样制作副本：
 `--dst-data` 指定。PIG 会在每个副本里写入 `fork.json`，只替换或删除带有这个文件的目录（或空目录）；
 `fork rm NAME -f` 还能清理元数据缺失的 `/pg/data-NAME`。正在运行的副本不会被替换，目标目录也
 不能与源数据目录重叠。
+
+副本可在 `fork.json` 的 `target.server_path` 中保留源实例的服务端路径。`--start`、稍后启动和换端口都会重新核对本机安装。仅复制时可以暂缺工具。旧副本没有路径记录且同一大版本有多套安装时，请先用正确安装的 `pg_ctl` 启动副本一次。
 
 创建选项（`pig pg fork <name>` 是 `pig pg fork init <name>` 的简写）：
 

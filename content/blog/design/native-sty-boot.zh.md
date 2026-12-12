@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-08-14<br>
 > **状态：** 已实现并随 [pig v1.8.0](/zh/release/pig-1.8.0/) 发布。2026-11-11 的离线来源修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。<br>
-> 2026-12-11 的 SSH 修订已在 [`7f38447`](https://github.com/pgsty/pig/commit/7f3844738160cb5805bd74812c643fe01c742319) 实现，新建密钥默认使用 P-384。<br>
+> 2026-12-11 的 SSH 修订已在 [`7f38447`](https://github.com/pgsty/pig/commit/7f3844738160cb5805bd74812c643fe01c742319) 实现，新建密钥默认使用 P-384，已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
 > **当前参考：** [`pig sty boot`](/zh/sty/#sty-boot)<br>
 > **范围：** 准备 Pigsty 控制节点及其软件来源，不包括部署数据库集群。
 

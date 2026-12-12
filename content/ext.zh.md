@@ -140,7 +140,7 @@ pig ext avail                    # 本机操作系统和架构上的全部扩展
 ```
 
 矩阵覆盖 EL 8/9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的 x86_64 与 aarch64，以及 PostgreSQL 15–19。
-单扩展矩阵中，`n/a` 表示不适用的组合，空白表示没有对应的包。EL 8 上，如果目录中有当前架构的 IvorySQL 19 包，总表会显示 PG 19 列。
+单扩展矩阵中，`n/a` 表示不适用的组合，空白表示没有对应的包。EL 8 上，如果目录中有当前架构的 IvorySQL 19 包，总表会显示 PG 19 列。两种 EL 8 架构均有 IvorySQL 6.0 提供的 PG 19 内核，PGDG 在 EL 8 上最高提供 PG 18。
 
 从 v1.11.0 升级时，PG 14 移出内置矩阵，PG 19 进入常规支持范围。未指定版本且未探测到活动安装时，通用默认值仍为 PG 18。PG 20 属于显式选择的测试版本。
 
@@ -190,7 +190,7 @@ pig ext add postgis=3.5 -v 18    # 锁定仓库中存在的某个版本
 | `pg18-devel` | 头文件与 `pg_config` | 编译扩展 |
 | `pg18-contrib` | contrib 包（仅 EL；Debian / Ubuntu 的 contrib 包含在服务端包里） | |
 | `pg18-basic` | pg_repack、wal2json、pgvector | 给已有服务端补齐常用扩展 |
-| `pg18-gis`、`pgsql-gis` | 某个目录分类下的全部软件包 | 见[分类别名](#category-aliases) |
+| `pg18-gis`、`pgsql-gis` | 某个目录分类的默认软件包 | 见[分类别名](#category-aliases) |
 | `pgsql-common` | Patroni、pgBouncer、pgBackRest、pg_exporter、pgbackrest_exporter、vip-manager | 高可用与备份组件 |
 {.full-width}
 
@@ -204,17 +204,39 @@ PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedg
 
 `node` 安装 Pigsty 的默认节点包。准备离线仓库时可用 `pig ext import pgsql-utility infra-package infra-addons extra-modules`。节点下载组为 `node-package1`、`node-package2` 和 `node-package3`，EL 7 只有前两组。
 
+#### Mimus 19 {#mimus}
+
+| 别名 | 安装到 `/usr/mimus-19` 的包 |
+|:---|:---|
+| `mimus` | `mimus-19`、`mimus-19-contrib` |
+| `mimus-extra` | 全部 17 个扩展包（各包名均带 `mimus-19-` 前缀），包括 `pgtde`、`mysql`、`babelfish`、`spock`、`documentdb`、`postgis`、`anon`、`vchord`、`vector`、`wal2json`、`cron`、`lolor`、`snowflake`、`pgaudit`、`pg-stat-monitor`、`set-user`、`credcheck` |
+
+```bash
+pig install mimus mimus-extra --plan        # 预览全部 19 个运行包
+pig install mimus mimus-extra               # 安装两个包组
+pig ext import mimus mimus-extra            # 为离线仓库下载两个包组
+```
+
+两个别名均用于 PG 19，支持 EL 9/10、Debian 12/13 和 Ubuntu 22.04/24.04/26.04 的 x86_64 与 aarch64 平台。全量安装时，已启用的 APT 或 YUM 源合起来要能提供与内核版本匹配的全部 17 个扩展包。给 Mimus 单装 pgvector 时用 `mimus-19-vector`。通用别名 `vector` 会选中对应大版本的标准 PostgreSQL 包。各实例按需配置预加载，再在需要的数据库中创建 SQL 扩展。
+
+当命令没有指定版本或路径，且没有活动的 `pg_config` 时，这两个别名和 19 个运行包的确切包名都会让同一命令中未指定版本的包使用 PG 19。
+
+在同一台主机上安装 Mimus 和标准 PostgreSQL 19 时，`pig status` 的文本输出会列出两套安装的路径。用 `pig ext scan -p /usr/mimus-19/bin/pg_config` 查看 Mimus 安装的扩展。
+
+只请求固定使用 PG 19 的 Mimus 或 OpenHalo 包时，`ext add`、`rm`、`update` 和 `import` 均报告 PG 19。显式选择 PG 18 会报错。若活动版本为 18，`mimus vector` 仍会同时选择 Mimus 19 和标准 PG 18 的向量扩展。请按大版本分别预览和执行卸载，混合计划中的固定版本命令无法直接重放。
+
 #### 分类别名 {#category-aliases}
 
-分类别名会安装某个目录分类下、在本机操作系统和架构上有目标 PostgreSQL 版本软件包的全部扩展。
-contrib 模块不包括在内，服务端已经自带。在 PG 15–19 上按名称请求 contrib 模块时，PIG 会核对目录中声明的适用大版本。例如 `pg_plan_advice` 要求 PG 19。
+分类别名会按目标 PostgreSQL 大版本、本机操作系统和架构选择该分类的可用包，跳过标记为 `hide` 的包和服务端自带的 contrib 模块。
+需要 `pgrouting` 等可选包时，按名安装即可。在 PG 15–19 上按名称请求 contrib 模块时，PIG 会核对目录中声明的适用大版本。例如 `pg_plan_advice` 要求 PG 19。
 
 刷新目录后，再运行一次 `--plan` 就能看到最新的分类包清单。
 
 ```bash
-pig ext add pg17-gis --plan      # PostgreSQL 17 的全部 GIS 扩展
-pig ext add pgsql-olap -v 18     # 用 -v 指定版本的写法
-pig install pg18-rag --plan      # pig install 同样接受分类别名
+pig ext add pg17-gis --plan         # PostgreSQL 17 的默认 GIS 扩展包
+pig ext add pgrouting -v 17 --plan  # 单独选择 pgRouting
+pig ext add pgsql-olap -v 18        # 用 -v 指定 PostgreSQL 大版本
+pig install pg18-rag --plan         # pig install 同样接受分类别名
 ```
 
 不带数字也不带 `-v` 时，`pgsql-<分类>` 按[选择 PostgreSQL 安装](#select-a-postgresql-installation)中的规则确定目标。
@@ -238,6 +260,8 @@ pig ext rm pg18-contrib --plan   # 卸载整个 contrib 包（仅 EL）
 `pgtde` 内核组安装或导入 `pgtde-N` 和 `pgtde-N-contrib` 两个包，扩展名 `pg_tde` 只选中内核包。卸载整组时，先用 `pig ext rm pgtde -v 19 --plan` 预览，18 版改用 `-v 18`。卸载请求里出现 `pg_tde` 就会被拒绝。
 
 清理旧的 `openhalodb-14` 安装时，用系统包管理器预览对这个精确包名的卸载，并核对会被一同移除的依赖。当前 OpenHalo 别名指向 PG 19。
+
+用 `pig ext rm mimus -v 19 --plan` 预览 Mimus 内核和 contrib 的卸载。直接指定这两个物理包中的任意一个都会触发卸载保护。`pig ext rm mimus-extra --plan` 选中扩展包。
 
 OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入。卸载内核需要使用 `openhalo`、`openhalodb`、`openhalo19` 或 `openhalo-19`。请求中出现 `openhalodb-19` 或 `aux_mysql` 会拦下整批卸载，`--yes` 也一样。
 
@@ -323,7 +347,7 @@ pig ext import -d /srv/repo postgis          # 下载到其他目录
 
 请在与目标主机相同的操作系统版本和架构上执行。下载完成后，按[离线仓库](/zh/repo/#offline-repository)中的步骤建索引、打包。
 
-PIG 先解析整批请求，再创建目标目录并启动下载。遇到非法包名或只展开为分隔符的目录条目时，命令以退出码 2 结束。如果所有名称都无法解析出当前平台的包名，退出码为 6。PIG 会在下载前检查 PGTDE 和 OpenHalo。所选平台没有对应的内核包时，整批导入以退出码 6 结束。显式指定内核不支持的大版本时，退出码为 2。
+PIG 先解析整批请求，再创建目标目录并启动下载。遇到非法包名或只展开为分隔符的目录条目时，命令以退出码 2 结束。如果所有名称都无法解析出当前平台的包名，退出码为 6。PIG 会在下载前检查 PGTDE、OpenHalo 和 Mimus。所选平台没有对应的内核包时，整批导入以退出码 6 结束。显式指定内核不支持的大版本时，退出码为 2。
 
 预检通过后，如果只有部分名称无法识别或没有可用包，PIG 会下载其余软件包，列出已下载的包和失败的名称，并以退出码 1 结束。下载中途失败可能在目录里留下不完整的文件。
 
@@ -341,6 +365,7 @@ PIG 先解析整批请求，再创建目标目录并启动下载。遇到非法�
 pig ext link 18                  # 指向 PG 18 的安装目录
 pig ext link /usr/pgsql-16       # 指定安装目录
 pig ext link polar               # PolarDB for PostgreSQL
+pig ext link mimus               # /usr/mimus-19
 pig ext link none                # 删除链接和 profile 脚本
 ```
 

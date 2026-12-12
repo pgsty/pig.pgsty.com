@@ -136,8 +136,11 @@ pig inv v --strict -o json  # for CI
 | `--timeout` | Time limit for `--ansible` (default `10s`) |
 {.full-width}
 
-Validation checks declarations only. It does not compute the effective variables Ansible would
-apply to each host.
+Within `pg_databases[].schemas`, use a schema name or a mapping such as `{name: app, owner: dbuser_mimus}`. The optional `state` accepts `create` or `absent`.
+
+For PostgreSQL cluster members, a host can inherit `pg_cluster`, `pg_seq` and `pg_role` from its group, the nearest ancestor that declares the field, or `all.vars`. A host declaration takes precedence. The effective sequence must be unique within its cluster, so different clusters can each use `pg_seq: 1`. Use `ansible-inventory` to inspect the full set of effective host variables.
+
+A complete inventory must have exactly one `primary` per `pg_cluster`, including members declared in different groups. A parent group may contain only child groups. Leaf groups still need hosts. PIG follows direct YAML aliases to plain string values for `pg_cluster` and `pg_role`. If an unresolved identity could supply the primary, PIG reports `UNVERIFIABLE` and leaves the zero-primary check open. Two known primaries always fail validation. Use the rendered inventory to check unresolved members.
 
 ## inv check {#inv-check}
 

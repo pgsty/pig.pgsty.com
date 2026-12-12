@@ -233,6 +233,10 @@ Wait for `pg_get_wal_replay_pause_state()` to return `paused` before copying dat
 
 ## Execution flow {#execution-flow}
 
+For automatic startup, PIG checks the backup major, target directory and server tools before stopping services or writing data. Use `--set` when backups span major versions. After restore, PIG checks `PG_VERSION` and the selected installation again even if `postmaster.opts` disappeared. If the installation cannot be identified, stop the target manually, restore with `--no-restart` and verify the startup path yourself. When PIG must stop a running instance, it still checks `pg_ctl`. A tool selection failure prevents escalation even with `--force-stop`.
+
+When `--default` or `--target-action=promote` requires waiting for recovery, PIG also checks for a usable `psql` before stopping services. Each recovery and LSN query returns the data directory in the same row. Only a response from the target directory can confirm completion. The bound client ignores `PGHOSTADDR`, `PGSERVICE` and `PGSERVICEFILE`.
+
 1. Validate the options, configuration, target directory, stanza status, and backups, including
    the `--set` label if given.
 2. Show the plan and ask for confirmation, unless `--yes` is given.
