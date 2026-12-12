@@ -17,7 +17,17 @@ Grafana 之间同步 Pigsty 自带的监控仪表盘。
 
 ## 安装 Pigsty {#quick-start}
 
-在控制节点上依次执行：
+先用 `pig sty --help` 确认当前版本提供 `setup`，再用 `pig sty setup` 准备控制端。完整计划用 `--plan` 查看。
+
+```bash
+pig sty setup
+pig inv edit      # 可选
+pig sty deploy    # 确认就绪后部署
+```
+
+按需[编辑清单](/zh/inventory/#inv-edit)。核对主机、密码和剧本后再执行 [`pig sty deploy`](#sty-deploy)，命令会立即开始部署。
+
+如果当前版本没有 `setup`，或需要逐步控制、使用其他清单或指定离线包，可以使用下面的分步流程。已经完成 setup 的项目无需重复执行前三步。
 
 1. 把 Pigsty 下载到 `~/pigsty`。
 
@@ -56,6 +66,7 @@ Grafana 之间同步 Pigsty 自带的监控仪表盘。
 
 | 命令 | 用途 |
 |:---|:---|
+| [`sty setup`](#sty-setup) | 安装项目、准备控制节点并校验标准清单 |
 | [`sty init`](#sty-init) | 下载并解压 Pigsty |
 | [`sty boot`](#sty-boot) | 在控制节点上准备 Ansible、软件仓库与离线软件包 |
 | [`sty conf`](#sty-conf) | 从模板生成并校验 `pigsty.yml` |
@@ -63,6 +74,79 @@ Grafana 之间同步 Pigsty 自带的监控仪表盘。
 | [`sty list`](#sty-list) / [`sty get`](#sty-get) | 查看或下载 Pigsty 发行版 |
 | [`sty grafana`](#sty-grafana) | 导入、导出和清理 Grafana 仪表盘，别名 `gf` |
 {.full-width}
+
+## sty setup {#sty-setup}
+
+`pig sty setup [CONF [IP...]]` 准备一个标准项目，完成后停下来供你检查。省略模板时使用 `meta`，
+新建清单默认生成随机密码。模板名遵循[相同的查找顺序](#template-and-output-paths)。
+
+```bash
+pig sty setup rich --pg 17                       # 使用 rich 模板和 PG 17
+pig sty setup meta 10.0.0.10 -m                  # 指定本机地址，使用中国镜像
+pig sty setup trio 10.0.0.10 10.0.0.11 10.0.0.12
+pig sty setup ha/trio 10.0.0.10,10.0.0.11,10.0.0.12 --plan
+pig sty setup -p /srv/pigsty -n -y -o json      # 非交互执行
+pig inv edit -H /srv/pigsty                      # 可选
+pig sty deploy -H /srv/pigsty                    # 确认就绪后部署
+```
+
+模板后可跟最多十个 IPv4 地址，按顺序替换模板占位符。只指定地址时也要写模板名。
+省略地址时自动探测。多个候选地址无法确定时，终端会提示选择，非交互模式须显式指定。
+`-s` 和显式地址互斥。构建模板不接受显式地址。
+
+| 参数 | 用法 |
+|:---|:---|
+| `-p, --path` | 项目目录，也可用全局 `-H`。两者必须一致。未指定时沿用 [Home 设置](/zh/inventory/#source-selection)，最终默认 `~/pigsty` |
+| `-v, --version` | Pigsty 版本或版本前缀。新装默认按 [init](#sty-init) 选版，已有项目默认复用 |
+| `-d, --dir` | 源码下载目录，默认 `/tmp` |
+| `-f, --force` | 重新铺设已有项目的源码，保留清单、ansible.cfg 和 PKI。Git 项目请用 Git 维护 |
+| `-m, --mirror` | 使用中国下载镜像与 china 区域，省略时自动判断 |
+| `-k, --keep` | 引导时保留现有仓库定义。默认在需要替换时先备份。离线包按 [boot 的规则](#source-selection-and-modes) 自动发现 |
+| `-V, --pg` | PostgreSQL 大版本，默认遵循模板约束 |
+| `--domain`、`-x, --proxy` | 替换 `i.pigsty`，或将代理环境写入新配置 |
+| `-g, --generate` | 为[已知密码项](#structural-mutations)生成随机值。需要保留自定义模板中的密码时用 `--generate=false` |
+| `--port`、`-s, --skip` | 指定 SSH 预检端口（1–65535），或保留占位 IP 并跳过管理地址预检。`-s` 与 IP 互斥，生成后仍需编辑 |
+| `--progress` | 默认 `auto`，交互终端显示动态面板。`plain` 只看摘要，`tui` 在可用终端请求动态面板 |
+| `--plan`、`-y, --yes` | 只读预览或确认执行，二选一。执行可能调整系统仓库、安装依赖和准备本机 SSH |
+| `-n, --non-interactive`、`--accept-eula` | 禁止询问。自动化执行须加 `-y`，安装 Pro 还须单独接受许可 |
+{.full-width}
+
+### 已有项目与离线安装 {#setup-reuse}
+
+- 目录不存在时，setup 在同一文件系统的临时目录中解包，忽略归档里的示例清单。新清单以 `0600` 权限写入，通过验收后才发布。
+- 已通过安装脚本、Git 或离线包解出的项目会复用本地源码。缺少 `pigsty.yml` 时可生成新清单。若有遗留 PKI，先恢复与之匹配的清单。
+  已有项目指定的 `-v` 必须与本地版本匹配。需要升级时，Git 工作区用 Git 维护，其他项目可以先预览 `--force --plan`。
+- 默认选取最新发行版。无法取得发行列表且未指定版本时，社区版会尝试 `/www/pigsty/` 中版本最高的源码归档。
+  也可以用 `-d` 和完整的 `-v` 复用已下载的源码包。执行时可能探测网络。指定离线仓库包路径请用 [sty boot](#sty-boot)。
+- 项目已有 `pigsty.yml` 时，即使是示例文件也会保留。重跑时省略模板、IP 和配置选项。若需重新生成，用 [sty conf](#sty-conf)
+  的 `-O` 指定一个未占用的路径，再用 [inv diff](/zh/inventory/#inv-diff) 比较。模板含有自定义密码时，显式选择 `--generate` 或 `--generate=false`。
+- setup 拒绝全局 `-i`。环境变量、PIG 配置或 `ansible.cfg` 指向其他清单、动态脚本或 CMDB 时，先用 `pig inv status -H <Home>` 核对，再分别使用独立命令。
+
+### 判断是否就绪 {#setup-result}
+
+终端面板按项目、控制端、清单、验收分四行。当前行显示正在执行的操作，下载时显示实际传输量。
+每步完成后保留结果和耗时，便于区分新安装与复用。查看 `!` 标记的注意事项或 `✗` 标记的失败步骤，再读下方的摘要。
+输入 `n` 取消时仅提示一次，退出码为 7。只看摘要可用以下命令。
+
+```bash
+pig sty setup --progress=plain
+```
+
+管道、CI 和非交互模式默认使用简洁文本。面板写入标准错误，遇到 `TERM=dumb` 或标准错误没有连接终端时自动关闭。
+`NO_COLOR` 关闭颜色。结构化输出始终关闭面板。
+
+`--plan` 不下载、不提权、不写项目，需解包后核实的条件标为 `deferred`。执行时仅引导阶段可提权。
+在非终端、`-n`、`PIG_NON_INTERACTIVE` 或结构化输出模式下，请用 `-y` 确认，否则退出码为 7。
+
+`-o json` 或 `-o yaml` 返回单个结果，`data.kind` 为 `pig.sty.setup/v1`。自动化应同时检查 `success` 和 `data.local_ready`。
+通过完整静态校验及 [inv check 的 Ansible 检查](/zh/inventory/#inv-check) 后，仍含示例密码或占位地址的清单，以及用 `-s` 生成的草稿，
+会返回成功且 `local_ready=false`。
+
+终端和 `next_actions` 的顺序一致。就绪时先列出可选的 `pig inv edit`，再提示 `pig sty deploy`。
+草稿只提示 `pig inv edit`，需先修正清单。显式指定或使用非默认项目目录时，后续命令带上 `-H`。
+
+失败时查看 `data.stages`、`data.changed`、`data.repository_rollback` 和 `data.warnings`。
+项目未发布时，已经安装的软件包、locale 和本机 SSH 变更仍可能保留。选择模板不会切换 [deploy](#sty-deploy) 的剧本，例如精简安装应单独执行 `slim.yml`。
 
 ## sty init {#sty-init}
 
@@ -132,7 +216,13 @@ Ansible 装不上或无法运行时命令失败。SSH、locale 或 `~/pigsty` �
 `/www/pigsty` 已经是一个完整的本地仓库，boot 直接复用它，不动软件包。即使 Ansible 已经可用，boot
 也会准备离线仓库，所以在已就绪的控制节点上也可以用它来部署离线软件包。
 
-离线模式只启用本地 `pigsty-local` 仓库。在线模式配置所选区域的 `node` 与 `pigsty` 模块，并采用目录中为各仓库指定的签名公钥。[仓库密钥](/zh/repo/#repo-key)
+在线引导时，boot 和 setup 使用所选区域的 `node` 与 `pigsty` 模块，复用 [PIG 仓库公钥](/zh/repo/#repo-key)。
+APT 使用发行版密钥环和 `signed-by`，EL 使用 `gpgkey` 和包签名校验。切换到中国镜像仍使用原发布方公钥。
+旧版或自定义目录若关闭校验、缺少必要公钥，命令会在备份和写入源定义之前停止。请更新 `repo.yml` 或改用内置目录。
+`--keep` 保留已有源，对本次新增的上游源仍做同样检查。
+
+离线安装控制端软件包时仅使用本地 `pigsty-local` 仓库。它的索引没有上游签名，仍使用原有的本地信任策略。
+请确认离线包来源可靠。
 
 结果中会注明实际采用的模式：
 

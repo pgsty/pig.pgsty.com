@@ -2,7 +2,7 @@
 title: "Bootstrapping a Pigsty Controller as a Recoverable Transaction"
 linkTitle: "Native sty boot"
 date: 2026-08-14
-lastmod: 2026-12-11
+lastmod: 2026-12-12
 description: "Why pig sty boot resolves sources before elevation, separates hard failures from finishing warnings, and restores repositories after failed setup."
 tags: [sty, repo, install]
 weight: 90
@@ -13,6 +13,7 @@ draft: false
 > **Decision date:** 2026-08-14<br>
 > **Status:** Implemented and released in [pig v1.8.0](/release/pig-1.8.0/). The 2026-11-11 offline-source refinement from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0).<br>
 > The 2026-12-11 P-384 SSH refinement is implemented in [`7f38447`](https://github.com/pgsty/pig/commit/7f3844738160cb5805bd74812c643fe01c742319) and shipped in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
+> The 2026-12-12 online signing refinement is implemented in [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1). See the [release history](/release/) for availability.<br>
 > **Current reference:** [`pig sty boot`](/sty/#sty-boot)<br>
 > **Scope:** Preparing a Pigsty controller and its package sources; not deploying a database cluster.
 
@@ -68,6 +69,12 @@ repository prepared for later nodes.
 - hard failures and finishing warnings are separate structured fields;
 - bootstrap does not claim that Pigsty deployment has succeeded.
 
+Online bootstrap reuses [repository signing keys](/design/repository-signing-keys/#contract) for `node` and `pigsty`.
+An upstream catalog cannot opt bootstrap out of verification. Missing or unusable keys, disabled verification
+and source trust conflicts stop the operation before repository backup, writes or package installation.
+The cache refresh fallback under `--keep` applies only after the signing policy check. Unrelated retained sources
+are outside this check. Offline bundles rebuild their indexes locally and retain their local trust policy.
+
 The P-384 default applies when localhost SSH repair needs a new key. Reuse the first usable
 key pair in ECDSA, Ed25519, RSA order. If only a usable private key remains, recover its missing
 public key. Generate an ECDSA P-384 pair only when both `id_ecdsa` paths are free. A conflict
@@ -108,6 +115,9 @@ and [PIG v1.12.2 source](https://github.com/pgsty/pig/blob/v1.12.2/cli/sty/boot_
 Run `go test -race -count=1 ./cli/sty -run LocalSSH` at the P-384 implementation revision.
 The tests check the generated key with OpenSSH, exercise reuse of existing identities and
 verify that restricted entries and concurrent repairs produce no duplicate authorization.
+
+The online signing tests cover APT and EL sources and verify that `--keep` stops on a signing failure.
+Run `go test -count=1 ./cli/repo ./cli/sty -run "Test(SignedBootstrapRepositories|OnlineBootStopsOnSigningFailureEvenWithKeep)"`.
 
 ## Current status {#status}
 
