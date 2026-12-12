@@ -2,7 +2,7 @@
 title: "先编译和校验，再提交：原生 sty conf 流水线"
 linkTitle: "原生 sty conf"
 date: 2026-02-18
-lastmod: 2026-12-09
+lastmod: 2026-12-12
 description: "pig sty conf 如何校验模板、修改配置、保护凭据，并原子写入 Inventory。"
 tags: [sty, inventory]
 weight: 15
@@ -12,6 +12,7 @@ draft: false
 
 > **决策日期：** 2026-02-18；生产契约于 2026-08-14 定稿。<br>
 > **状态：** 原生流水线已随 [pig v1.8.0](/zh/release/pig-1.8.0/) 发布；有序模板查找已在 [`ba771a5`](https://github.com/pgsty/pig/commit/ba771a587ec11a55dd43350cce4e9ce36586b308) 实现，2026-11-11 的区域修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现；两项修订均已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。下述 locale 与大版本继承规则已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
+> **按作用域替换包别名：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），尚未发布。<br>
 > **当前参考：** [`pig sty conf`](/zh/sty/#sty-conf)<br>
 > **范围：** 从受信 Pigsty 模板生成一份经过校验的静态 Inventory，不是任意 YAML 转换器。
 
@@ -49,6 +50,8 @@ Pigsty 将模板分组放入子目录，同时接受 `full` 这样的简写。�
   `app/mssql` 不应继承 `fork/mssql` 的规则。
 
 ## 契约 {#contract}
+
+2026-12-12 的修订将大版本替换限定在包字段中的完整 Pigsty 别名。模板显式指定或继承大版本时遵循同一规则，其他数据和注释保持原样。重复指定同一版本应得到相同结果。
 
 模板可以显式指定 locale，配置命令只补缺失的键。模板省略全局 `pg_version` 时，指定大版本会改写沿用默认大版本的软件包别名，同时保留组内显式固定的大版本。生成密码时也会轮换已有的 `mysql_root_password`、`mysql_monitor_password` 和 `mysql_cluster_password`。 [模板处理与测试](https://github.com/pgsty/pig/commit/28bef587c9b9b56584c5f40a99548b62541587a5)
 

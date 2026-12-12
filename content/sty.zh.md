@@ -220,6 +220,8 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 
 不带 `-r` 或 `-m` 时，conf 根据网络状况判断区域并写入，覆盖模板里原有的值。`conf/build/` 下的构建机模板保留占位 IP，跳过控制节点的 SSH/sudo 检查。
 
+切换大版本只会更新目标范围内的标准版本化包别名，例如 `pg18-main`。适用字段为 `repo_packages`、`repo_extra_packages`、`node_packages`、`node_default_packages`、`pg_packages` 和 `pg_extensions`。`fat` 只更新后两项。自定义包名、主机名、数据库名、路径和注释保持原样。
+
 生成 PG 19 配置时，conf 保留 Citus 的包、预加载库和数据库扩展，并从该大版本的声明中移除可选的 TimescaleDB。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
 
 `ha/citus` 和 `build/oss` 接受 15–19。`fat`、`rich`、`vibe`、`docker`、`supabase`、`app/supa`、`fork/pgsql`、`demo/demo` 和 `demo/saas` 接受 15–18。`app/jumpserver` 接受 16–19。`pg19` 固定使用 19。`demo/kernel` 使用各集群自己的版本，请省略 `-v`。不支持的组合在预检前以退出码 2 结束。OpenHalo 默认使用 19。当前 Pigsty 配置目录如包含 `fork/mimus`，该模板固定使用 19，安装 `mimus` 和 `mimus-extra` 两个包组。Babelfish 默认使用 18，也可选 17。

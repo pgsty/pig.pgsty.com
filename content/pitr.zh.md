@@ -218,6 +218,10 @@ pig pg start -U "$dbsu" -D "$side" &&
 
 ## 执行流程 {#execution-flow}
 
+自动启动的恢复流程会在停服务和写入数据目录之前核对备份大版本、目标目录与服务端工具。备份跨大版本时，用 `--set` 选定备份集。恢复清除了 `postmaster.opts` 时，PIG 仍会核对恢复后的 `PG_VERSION` 和预检选中的安装。无法确认归属时，先手动停妥目标实例，再用 `--no-restart` 恢复并自行核实启动路径。若仍需 PIG 停库，它会先核对 `pg_ctl`，工具选择失败时 `--force-stop` 也不会升级停库方式。
+
+自动启动且使用 `--default` 或 `--target-action=promote` 时，PIG 还会在停服务前检查 `psql` 是否可用。每次查询恢复状态或 LSN 时，PIG 都会在同一行结果中核对数据目录。只有目标实例的结果才能确认恢复完成。绑定实例的客户端会忽略 `PGHOSTADDR`、`PGSERVICE` 和 `PGSERVICEFILE`。
+
 1. 校验参数、配置文件、目标目录、stanza 状态与备份；指定了 `--set` 时确认该备份集存在。
 2. 显示执行计划并请求确认，指定 `--yes` 时跳过。
 3. 原地恢复时，如果本机 `patroni` systemd 单元在运行，先停止它。旁路恢复时该单元可继续运行。

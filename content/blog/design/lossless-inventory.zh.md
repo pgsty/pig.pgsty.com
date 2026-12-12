@@ -2,7 +2,7 @@
 title: "编辑声明，保留文档：无损 Pigsty Inventory"
 linkTitle: "无损 Inventory"
 date: 2026-07-18
-lastmod: 2026-12-11
+lastmod: 2026-12-12
 description: "为什么 pig inventory 将 YAML 语义与源字节分离，让局部编辑能够保留注释、顺序、锚点与格式。"
 tags: [inventory, sty]
 weight: 50
@@ -12,7 +12,8 @@ draft: false
 
 > **决策日期：** 2026-07-18<br>
 > **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布；2026-10-16 至 2026-10-17 的验收修订已随 [pig v1.10.0](/zh/release/pig-1.10.0/) 发布。 PostgreSQL 成员标识继承和数据库 schema 映射已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
-> **最新修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。多行编辑和导出校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
+> **此前修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。多行编辑和导出校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
+> **集群标识和主库计数：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），尚未发布。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
 
@@ -41,7 +42,9 @@ Pigsty Inventory 是长期存在的运维资产，包含拓扑、调优、凭据
 
 ## 契约 {#contract}
 
-静态校验按组层级解析 PostgreSQL 成员的 `pg_seq` 和 `pg_role`。距离主机最近的声明优先，显式空值会触发校验错误。仅有继承默认值的主机不会因此成为集群成员。数据库 schema 可以声明为名称或带名称的映射。
+2026-12-12 的修订只在校验完整清单时检查主库数量。按有效 `pg_cluster` 汇总主机并去重。遍历只声明子组的父组，在引用处解析集群标识和角色中直接指向字符串标量的别名。归属未定的主库可能属于其他组声明的集群。已知多个主库，或成员均可确定却没有主库时，报告 `PIG_PG_PRIMARY_COUNT`。无法解析的集群标识或角色标为 `UNVERIFIABLE`。局部编辑的文档可以缺少成员。
+
+静态校验按组层级解析 PostgreSQL 成员的 `pg_cluster`、`pg_seq` 和 `pg_role`。距离主机最近的声明优先，显式空值会触发校验错误。只继承序号或角色默认值的主机不会因此成为集群成员。数据库 schema 可以声明为名称或带名称的映射。
 
 显式指定的 Pigsty home 始终指向选定的部署，即使目录尚不存在。命令行、环境变量和配置文件中的 `~/` 都按当前用户家目录展开。编辑器按物理行定位折叠的普通标量，支持 CRLF。删除紧凑列表映射的首键若会连同列表标记一起删掉，编辑器会拒绝。CMDB 导出将长的普通字符串写在一行，并重新解析生成的 YAML，验证与原声明等价。 [部署目录解析](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [YAML 编辑与导出](https://github.com/pgsty/pig/commit/87d671b20151e2b51724f02ce07bd2c041d174b6)
 

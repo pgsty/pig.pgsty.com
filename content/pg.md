@@ -106,14 +106,16 @@ How the target is chosen:
   act on `-D`, which defaults to `/pg/data`.
 - SQL commands (`psql`, `ps`, `kill`, `vacuum`, `analyze`, `freeze`, `repack`) use a data directory
   only when you pass `-D`. PIG then reads that instance's `postmaster.pid`, checks that it is
-  running, and connects to its port and socket; if it cannot, the command fails rather than
-  connecting somewhere else. Without `-D` they connect like plain `psql`, including any
-  `PGHOST` and `PGPORT` in the environment.
+  running, and connects to its port and socket. If the target is ambiguous, the command fails.
+  After switching to the database OS user, PIG clears `PGHOSTADDR`, `PGSERVICE` and
+  `PGSERVICEFILE` for that client. Without `-D`, the normal libpq connection defaults apply.
+- If the preferred installation lacks an executable `psql`, PIG looks for one the database OS user can run in another installation of the same major. This preserves the server tool selection.
 - `clone` selects the server with `--port`. `fork` uses `--src-data` and `--src-port`; `-D` also
   sets the fork source.
 - Commands such as `start` and `stop` read `PG_VERSION` to select the binaries when `-v` is omitted.
   `init` uses the detected default installation even when replacing an existing cluster. Pass `-v` to select the new cluster's major.
-- When PGDG and Mimus both provide the selected major, PIG uses the installation whose `postgres` path matches the one recorded in the instance's `postmaster.opts`. If the path is missing or unrecognized, use the owning installation's `pg_ctl` by absolute path. PostgreSQL writes `postmaster.opts` when the server starts.
+- `PG_VERSION` determines the server major. Even a single installation must match the `postgres` path in `postmaster.opts`. Without that record, PIG can select a unique installation of the right major. If PGDG and Mimus coexist and ownership is unclear, verify the original installation and use its absolute `pg_ctl` path for the first start. PostgreSQL writes `postmaster.opts` on startup.
+- For a running instance, `stop --plan` and `restart --plan` check `pg_ctl`. Restart also checks `postgres`. A failed check leaves the plan without a required execution step.
 
 PIG runs the PostgreSQL tools as the database OS user and resolves relative paths from your current
 directory before switching; see [Running as the database user](/cmd/#run-as-dbsu).
@@ -212,6 +214,11 @@ pig pg stop --plan        # show what would run
 Restart the instance with `pg_ctl restart`. It takes the same options as `stop`, plus `-O` to pass
 new options to `postgres`.
 
+Without `-O`, both the plan and the command check the saved options before stopping the server.
+`postmaster.opts` must contain one readable, newline-terminated record of at most 1 MiB.
+If the check fails, verify the original startup settings. Use `-O` only when you know the full
+replacement options. PIG still checks the installation against any recorded executable.
+
 ```bash
 pig pg restart               # fast restart
 pig pg restart -m immediate  # immediate restart
@@ -278,6 +285,8 @@ pig pg role -V  # explain how the role was determined
 PIG checks the selected instance's running postmaster first, then asks the server with
 `pg_is_in_recovery()`, and finally looks for `standby.signal`, `recovery.signal`, or
 `recovery.conf`. A stopped instance can still report its configured role from those files.
+
+PIG can query the role and timeline over the instance’s local socket even with several installations of the same major. If SQL is unavailable and neither processes nor recovery files indicate a standby, a running instance reports `unknown`.
 
 ## Connect and query {#connection-and-query-commands}
 
@@ -548,6 +557,8 @@ not appear in `fork list`, and you address it with `--dst-data` in later command
 `fork.json` into each fork and replaces or deletes only directories that carry it, or empty ones;
 `fork rm NAME -f` also cleans up an orphaned `/pg/data-NAME`. It never replaces a running fork,
 and the target cannot overlap the source data directory.
+
+A fork can retain the source server path in `fork.json` as `target.server_path`. PIG checks local installations again for `--start`, a later start, or a port change. A copy alone can proceed without server tools. If an older fork has no path record and several installations match its major, start it once with the correct installation’s `pg_ctl`.
 
 Create options (`pig pg fork <name>` is short for `pig pg fork init <name>`):
 

@@ -223,6 +223,8 @@ pig ext import mimus mimus-extra            # 为离线仓库下载两个包组
 
 在同一台主机上安装 Mimus 和标准 PostgreSQL 19 时，`pig status` 的文本输出会列出两套安装的路径。用 `pig ext scan -p /usr/mimus-19/bin/pg_config` 查看 Mimus 安装的扩展。
 
+只请求固定使用 PG 19 的 Mimus 或 OpenHalo 包时，`ext add`、`rm`、`update` 和 `import` 均报告 PG 19。显式选择 PG 18 会报错。若活动版本为 18，`mimus vector` 仍会同时选择 Mimus 19 和标准 PG 18 的向量扩展。请按大版本分别预览和执行卸载，混合计划中的固定版本命令无法直接重放。
+
 #### 分类别名 {#category-aliases}
 
 分类别名会按目标 PostgreSQL 大版本、本机操作系统和架构选择该分类的可用包，跳过标记为 `hide` 的包和服务端自带的 contrib 模块。

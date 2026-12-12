@@ -239,6 +239,8 @@ Without `-r` or `-m`, conf detects the region from network conditions and writes
 template's own value. Build templates under `conf/build/` keep their placeholder IPs and skip
 the controller's SSH/sudo checks.
 
+A major change updates complete versioned package aliases such as `pg18-main` in the target scope. This applies to `repo_packages`, `repo_extra_packages`, `node_packages`, `node_default_packages`, `pg_packages` and `pg_extensions`. The `fat` template updates only the last two. Custom package names, hostnames, database names, paths and comments stay intact.
+
 On PG 19, conf retains the Citus packages, preload libraries, and database extensions. It removes optional TimescaleDB entries from declarations targeting that major. Older `pg19.yml` templates also drop the `beta` repository.
 
 `ha/citus` and `build/oss` accept 15–19. `fat`, `rich`, `vibe`, `docker`, `supabase`, `app/supa`, `fork/pgsql`, `demo/demo`, and `demo/saas` accept 15–18. `app/jumpserver` accepts 16–19. `pg19` selects 19. Omit `-v` for `demo/kernel`, which sets each cluster's major independently. Unsupported combinations exit with code 2 before preflight. OpenHalo defaults to 19. If your Pigsty checkout includes `fork/mimus`, it requires 19 and installs the `mimus` and `mimus-extra` package groups. Babelfish defaults to 18 and also accepts 17.

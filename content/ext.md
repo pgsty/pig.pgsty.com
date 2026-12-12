@@ -241,6 +241,8 @@ When there is no explicit selector or active `pg_config`, either Mimus alias or 
 
 If Mimus and standard PostgreSQL 19 share a host, the text output of `pig status` lists both installation paths. Use `pig ext scan -p /usr/mimus-19/bin/pg_config` to inspect the Mimus installation.
 
+When every operand targets Mimus or OpenHalo on PG 19, `ext add`, `rm`, `update` and `import` report PG 19. Explicitly selecting PG 18 fails. With PG 18 active, `mimus vector` still selects both Mimus 19 and the standard PG 18 vector extension. Preview and remove each major separately. The pinned command in such a mixed plan cannot be replayed as written.
+
 #### Category aliases {#category-aliases}
 
 A category alias selects packages in that category for the target PostgreSQL major, OS, and
