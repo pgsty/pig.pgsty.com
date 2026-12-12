@@ -2,7 +2,7 @@
 title: "危险操作只有一套语法：PIG 运维 CLI 安全契约"
 linkTitle: "运维 CLI 安全"
 date: 2026-07-02
-lastmod: 2026-12-06
+lastmod: 2026-12-13
 description: "PIG 如何分离底层原语与编排器、显式表达破坏性意图，并防止别名或结构化输出改变操作含义。"
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -13,6 +13,7 @@ draft: false
 > **决策日期：** 2026-07-02<br>
 > **状态：** `pg`、`pb`、`pt`、`pitr` 已于 v1.5.0 交付；2026-08-29 的 `do` 与 `build proxy` 修订随 [v1.8.1](/zh/release/pig-1.8.1/) 发布，2026-10-16 至 2026-10-17 的验收修订随 [v1.10.0](/zh/release/pig-1.10.0/) 发布。2026-11-10 的移除修订与 2026-11-11 的执行修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) 实现，并随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。<br>
 > **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 至 2026-12-05 的修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布，实现提交见[验证章节](#verification)。<br>
+> **删除预览与确认：** 已在 [`c05d802`](https://github.com/pgsty/pig/commit/c05d80289109256125f8b78e8bb8523809db0273) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
 > **当前参考：** [`pig pg`](/zh/pg/)、[`pig pb`](/zh/pb/)、[`pig pitr`](/zh/pitr/)、[`pig do`](/zh/do/)、[`pig build`](/zh/build/)、[`pig repo`](/zh/repo/) 与 [`pig ext`](/zh/ext/)<br>
 > **范围：** PIG 实现的运维命令；透明上游命令继续采用上游的确认与退出行为。
 
@@ -141,6 +142,12 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
   通用文件写入在无法读取原权限时，不猜测并改用 `0644`。
 
 2026-12-04 确定具名 `repo rm`（包括 `all`）直接删除模块文件，必须由操作者确认。脚本传 `-y`。无参数的 `repo rm` 和 `repo set` 自动备份，现有无人值守调用继续有效。两种 `repo rm` 均可用 `--plan` 核对范围与缓存刷新。
+
+[四个删除操作](/zh/do/#removal-confirmation)在同一套命令参数上生成预览、确认提示和实际调用。
+`--plan` 不运行 Ansible，计划保留清单、限制条件和每次调用，最终匹配结果由 Ansible 决定。
+交互文本需明确确认，非终端、结构化输出和 `PIG_NON_INTERACTIVE` 需要 `--yes`。缺少确认返回 `211001`，退出 7。
+`--plan` 与 `--yes` 互斥，`--uninstall` 只影响软件包。确认提示列出操作者选择的对象和清单，完整 Ansible 参数留给计划。结构化执行结果省略子进程原文。
+保留其他 `do` 操作的执行方式，避免把添加从库等任务一起改成需要确认的接口。
 
 ## 影响 {#impact}
 

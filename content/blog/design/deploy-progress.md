@@ -2,7 +2,7 @@
 title: "Showing Pigsty deployment progress from Ansible events"
 linkTitle: "Deployment progress"
 date: 2026-12-12
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "How pig sty deploy tracks a single Ansible run, displays progress and saves the original output for diagnosis."
 tags: [sty, cli]
 weight: 104
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-12-12<br>
 > **Status:** Implemented in [`e3a8ceb`](https://github.com/pgsty/pig/commit/e3a8cebe66f6ca59f382f316580c56a30522f1b0). Release pending.<br>
+> **Static preview and empty recaps:** Implemented in [`f897da3`](https://github.com/pgsty/pig/commit/f897da3a1f8a1c1326c3ae46b579f44c54d3bc19). See [release history](/release/) for availability.<br>
 > **Current reference:** [`pig sty deploy`](/sty/#sty-deploy)<br>
 > **Scope:** Progress, terminal output and the recap of one deployment on the controller.
 
@@ -92,6 +93,10 @@ and permissions, refuses symlinks in the log directories below the home director
 each file with mode `0600`. A logging error leaves Ansible running and produces a warning in
 text mode. Use [`--no-log`](/sty/#deploy-log) to disable this copy.
 
+[Static deployment preview](/design/sty-deployment-flow/) reads the project, Inventory and playbook without a callback or log.
+Only execution opens an event channel. Raw and structured modes observe the recap silently. A complete zero-host recap returns `200818` and exits 1.
+Unavailable callbacks or incomplete observations preserve the Ansible outcome and never trigger a retry.
+
 ## Impact {#impact}
 
 Operators can identify a slow replica directly. Screenshots and plain progress output can
@@ -102,7 +107,7 @@ Only the explicitly requested native displays expose this content on the termina
 
 Unknown plays use ordinals. Concurrent strategies show play-level activity.
 The callback writes without blocking. Gaps in sequence numbers or a missing recap make
-incomplete observations visible. Ansible's exit status determines whether the command succeeded.
+incomplete observations visible. Ansible failure fails the command. A complete recap reporting zero processed hosts also fails the command, even after a successful Ansible exit.
 The recap separates failures from rescues and ignored errors.
 
 The last observed readiness result per checked host can be summarized for primaries, replicas

@@ -17,6 +17,7 @@ tags: [inventory, sty]
 | 命令 | 别名 | 用途 |
 |:---|:---|:---|
 | [`inv status`](#inv-status-list-show) | | 查看当前使用的是哪一份配置清单 |
+| [`inv summary`](#inv-summary) | | 核对主机、分组、模块和 PostgreSQL 角色 |
 | [`inv list`](#inv-status-list-show) | `ls` | 列出分组、主机和键及其取值类型，不显示取值 |
 | [`inv show`](#inv-status-list-show) | | 原样打印 YAML，包括密码 |
 | [`inv edit`](#inv-edit) | `e` | 在 `$EDITOR` 中编辑整个文件或其中一个片段 |
@@ -30,6 +31,7 @@ tags: [inventory, sty]
 
 ```bash
 pig inv status                           # 当前用的是哪个文件？
+pig inv summary                          # 部署前核对主机和角色
 pig inv list --depth 2                   # 声明了哪些集群和主机？
 pig inv edit pg-meta                     # 只编辑 pg-meta 集群
 pig inv validate                         # 部署前先校验
@@ -54,8 +56,23 @@ pig inv check -p ssh --sudo              # 控制节点能否登录各主机并�
 
 Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME` 和配置项 `home`。三者都支持 `~/`，相对路径从当前工作目录解析。只有都未指定时才查找 `~/pigsty`。要使用部署目录以外的清单，可以用 `-i` 指定文件。
 
-本页的命令只处理静态 YAML 文件。Ansible 还接受目录或可执行脚本形式的配置清单：[`pig do`](/zh/do/)
-会把它们原样交给 Ansible，而 [`pig sty deploy`](/zh/sty/#sty-deploy) 要求必须是普通文件。
+`pig inv status` 能识别动态来源，查看和编辑内容需要静态 YAML 文件。
+[`pig do`](/zh/do/) 也能把目录或脚本交给 Ansible。[`pig sty deploy`](/zh/sty/#sty-deploy) 要求来源是普通文件。
+
+## inv summary {#inv-summary}
+
+```bash
+pig inv summary
+pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+```
+
+查看一份静态清单中声明的 IPv4 主机、分组、模块和 PostgreSQL 角色。命令不展开 Ansible 变量，不联系主机，也不输出密码或原始变量。
+同一主机加入多个组时，总数只计算一次，各组仍列出自己的直接成员。终端最多显示 12 组，每组最多 3 个成员。
+JSON 和 YAML 在 `data.kind=pig.inventory.summary/v1` 下返回完整的 `hosts`、`groups`、计数、`draft` 和 `review`。
+
+没有声明 IPv4 主机、主机名无法解析为 IPv4、仍有已知样例地址或样例密码时，摘要会提示草稿。
+例如 `10.10.10.10` 即使是实验室实际使用的地址，也会触发样例提示。请核对配置并按需用 [`pig inv edit`](#inv-edit) 修改。
+摘要成功表示可以读取，部署就绪状态由 [`pig inv check`](#inv-check) 判断。查看某个键的类型用 `pig inv list`。
 
 ## inv status / list / show {#inv-status-list-show}
 
@@ -66,7 +83,8 @@ pig inv list pg-meta --depth 1          # 单个集群，只看一层
 pig inv show pg-meta                    # 该集群的原始 YAML
 ```
 
-`status` 报告选中的路径以及它是怎么被选中的，不会执行动态配置清单。`list` 展示结构，即分组、主机、
+`status` 显示路径和来源，不执行动态清单。可读的静态 YAML 来源会在 `static_commands` 中列出 `summary` 等可用操作。
+`list` 展示结构，即分组、主机、
 键，以及每个值是字符串、数字还是列表等类型。输出中仍含组名、主机名和 IP 地址。
 
 `show` 原样打印 YAML，密码也在其中。对待它的输出要像对待文件本身一样，避免写入日志。指定 `-o json` 或 `-o yaml` 时，命令在读取文件前便返回参数错误。
@@ -155,6 +173,9 @@ SSH 探测在每台主机上只执行 `true`（加 `--sudo` 时再执行 `sudo -
 认证日志，并计入登录锁定次数。`--user` 和 `--port` 只取命令行的值，不会从配置清单的 `ansible_user`、
 `ansible_port` 推断。
 
+[草稿](#inv-summary) 会让 `check` 返回非零状态和 `ready=false`，即使静态校验已通过。
+本地工具和所选的 Ansible 解析仍会检查，网络、SSH 和 sudo 探测跳过。部署后检查服务用 [`pig sty verify`](/zh/sty/#sty-verify)。
+
 ## inv diff {#inv-diff}
 
 将当前配置清单与另一个文件对比，按路径和取值类型列出新增、删除和变更的声明，不打印任何取值。替换文件之前，
@@ -208,5 +229,6 @@ PIG 在提交 `load` 前回读写入的声明，并核对动态清单中的组�
 
 ## 设计记录 {#design-records}
 
+- [部署范围与验收](/zh/design/sty-deployment-flow/)
 - [无损 Pigsty Inventory](/zh/design/lossless-inventory/)
 - [复用 Pigsty 已经拥有的 CMDB](/zh/design/existing-cmdb-boundary/)

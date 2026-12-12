@@ -41,7 +41,7 @@ and agents read results. Commands without a page of their own, such as `pig inst
 | Option | Purpose |
 |:---|:---|
 | `-o, --output FORMAT` | `text` (default), `json`, `yaml`, or `json-pretty`; see [scripts and agents](#automation) |
-| `-H, --home PATH` | Pigsty home for deployment lookup. Set the installation destination separately with `pig sty init -p PATH` |
+| `-H, --home PATH` | Select the Pigsty project directory. On `sty init` and `sty setup`, `-p` also selects this directory. The two flags must agree |
 | `-i, --inventory PATH` | Pigsty inventory file; see [source selection](/inventory/#source-selection) |
 | `--log-level LEVEL` | `debug`, `info` (default), `warn`, `error`, `fatal`, or `panic` |
 | `--log-path PATH` | Write logs to a file instead of the terminal |
@@ -86,6 +86,15 @@ Preview flags are command-specific. [`pig pg init --force`](/pg/#pg-init) requir
 when overwriting an existing data directory and has no `--plan` flag.
 [`pig sty grafana clean`](/sty/#sty-grafana) previews dashboard removal with `--dry-run`.
 
+Pigsty commands use the following confirmation rules. You cannot combine `--plan` and `--yes`.
+
+| Operation | Preview | Unattended execution |
+|:---|:---|:---|
+| [`sty setup`](/sty/#sty-setup) | `--plan` | `--yes` confirms project and controller changes |
+| [`sty conf`](/sty/#sty-conf) | Write a different file with `-O`, then run `inv diff` | Replacing an existing file requires `--force` |
+| [`sty deploy`](/sty/#sty-deploy) | `--plan` | Omit `--plan` to execute immediately. No `--yes` option |
+| [Four `do` removals](/do/#removal-confirmation) | `--plan` | `--yes` confirms removal |
+
 ## Scripts and agents {#automation}
 
 ### Structured output {#structured-output}
@@ -123,10 +132,14 @@ Check the output mode when scripting these commands:
 | `4` | Missing dependency | Install the required tool or package |
 | `5` | Network error | Check connectivity or switch mirrors |
 | `6` | Resource not found | Check the name, path, or backup label |
-| `7` | Confirmation required | Review the plan, then rerun with `--yes` |
+| `7` | Confirmation required | Review the scope and use the [confirmation option for the command](#plan-and-confirm) |
 | `8` | Configuration error | Fix the configuration file |
 | `9` | Wrong state | For example, the instance is running when it must be stopped |
 {.full-width}
+
+Check each deployment step separately. A successful `sty setup` also needs `data.local_ready=true` before deployment.
+A draft returns `8` from `inv check` and `sty verify`. A complete zero-host recap returns `1` from `sty deploy`.
+`sty verify` returns `1` for failed checks and `9` for incomplete results without failures or no applicable checks.
 
 On success, `code` is `0`. A PIG error uses six digits (`MMCCNN`). The middle pair identifies
 the error category. For example, `100101` denotes an argument error (category `01`) and maps to
@@ -323,10 +336,12 @@ pig pe reload  # reload exporter configuration
 ### pig sty {#pig-sty}
 
 ```bash
-pig sty init     # download Pigsty to ~/pigsty
-pig sty boot     # install Ansible and prepare the controller
-pig sty conf -g  # generate pigsty.yml with random passwords
-pig sty deploy   # run the deployment playbook
+pig sty template meta  # inspect address slots and PG versions
+pig sty setup          # prepare the default single-node project
+pig inv summary        # review declared hosts
+pig sty deploy --plan  # preview the playbook and targets
+pig sty deploy         # start deployment immediately
+pig sty verify         # check services from the controller
 ```
 
 ### pig inventory {#pig-inventory}
@@ -343,6 +358,7 @@ pig inventory validate      # check the whole file before deploying
 pig do pgsql-add pg-test              # create the cluster declared in the inventory
 pig do pgsql-db pg-meta app           # create or update a declared database
 pig do pgsql-user pg-meta dbuser_app  # create or update a declared user
+pig do pgsql-rm pg-test --plan        # preview removal only
 ```
 
 ## Design records {#design-records}

@@ -2,7 +2,7 @@
 title: "Prepare a Pigsty controller with one command"
 linkTitle: "sty setup"
 date: 2026-12-12
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "Compose installation, bootstrap and configuration around one Inventory, preserve existing projects and leave deployment to the operator."
 tags: [sty, inventory, install]
 weight: 12
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-12-12<br>
 > **Status:** Implemented in [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1). See the [release history](/release/) for availability.<br>
+> **Host and playbook scope:** Implemented in [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004). See [release history](/release/) for availability.<br>
 > **Current reference:** [pig sty setup](/sty/#sty-setup) and [Inventory sources](/inventory/#source-selection)<br>
 > **Scope:** Prepare one standard Pigsty project on a controller through local verification.
 
@@ -62,14 +63,15 @@ active passwords. Permission to generate a new Inventory depends on whether the 
 - Verify the complete static Inventory, controller tools and Ansible parsing before publication. Write new inventories with mode `0600`.
   Mark placeholder configurations as unready. Emit one structured result with stages, incomplete work and next actions.
   Exclude declaration values, credentials and raw subprocess output.
-- Match terminal hints and `next_actions`. When ready, offer `pig inv edit` (optional) followed by `pig sty deploy` (separate invocation).
-  For drafts, require editing and omit deployment. Carry explicit and non-default project paths forward with `-H`.
+- Only consecutive declared host keys take addresses. Excess addresses fail. Remaining sample hosts mark a draft. Confirm capacity against the actual project template.
+- Match terminal hints and `next_actions`. Carry explicit or non-default `-H` forward. For a ready new Inventory suggest an optional edit and a separate deployment.
+  Require the corresponding installation playbook for `slim` and `infra`. Suggest `deploy --plan` on reuse and only an edit for drafts.
 
 ## Impact {#impact}
 
 The default workflow covers standard projects. Dynamic inventories stay with their existing source of truth.
 No persistent project marker is needed. A retry never treats an existing file as a sample it just extracted.
-Local checks cannot establish remote reachability. Selecting a template does not change the deployment playbook.
+Local checks cannot establish remote reachability. Select the playbook explicitly at deployment. See [deployment scope](/design/sty-deployment-flow/).
 
 ## Verification {#verification}
 
@@ -81,4 +83,4 @@ Test doubles verify the privilege boundary and guard against running a deploymen
 ## Status {#status}
 
 This decision accepts the standard installation workflow from the [PIG 2.0 direction](/design/pig-2-product-direction/).
-Catalog locking, runtime diagnostics and deployment acceptance remain separate decisions.
+Catalog locking and runtime diagnostics remain separate decisions. Run [`sty verify`](/sty/#sty-verify) independently after deployment.

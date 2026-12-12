@@ -2,7 +2,7 @@
 title: "Bootstrapping a Pigsty Controller as a Recoverable Transaction"
 linkTitle: "Native sty boot"
 date: 2026-08-14
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "Why pig sty boot resolves sources before elevation, separates hard failures from finishing warnings, and restores repositories after failed setup."
 tags: [sty, repo, install]
 weight: 90
@@ -14,6 +14,7 @@ draft: false
 > **Status:** Implemented and released in [pig v1.8.0](/release/pig-1.8.0/). The 2026-11-11 offline-source refinement from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0).<br>
 > The 2026-12-11 P-384 SSH refinement is implemented in [`7f38447`](https://github.com/pgsty/pig/commit/7f3844738160cb5805bd74812c643fe01c742319) and shipped in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
 > The 2026-12-12 online signing refinement is implemented in [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1). See the [release history](/release/) for availability.<br>
+> **Project selection:** Implemented in [`20fb724`](https://github.com/pgsty/pig/commit/20fb7241046fe91d14d0f00972b18904c681a588). See [release history](/release/) for availability.<br>
 > **Current reference:** [`pig sty boot`](/sty/#sty-boot)<br>
 > **Scope:** Preparing a Pigsty controller and its package sources; not deploying a database cluster.
 
@@ -85,6 +86,11 @@ Even when boot elevates through `sudo`, the invoking account generates keys and 
 
 Only one boot process can repair the same SSH directory at a time. A competing repair
 reports a warning and can be retried after the first finishes.
+
+Explicit `-H` and `-p` on `sty init` must resolve to the same directory. Refreshing an installation retains `ansible.cfg` to preserve Inventory selection.
+On `boot`, `-p` identifies the offline package. Forward the invoking user's selected Home across sudo.
+An unavailable selected directory prompts initialization at that path. Implicit initialization of the invoking user's default project is reserved for callers without a selection.
+See [deployment scope](/design/sty-deployment-flow/) for the next action.
 
 ## Consequences {#impact}
 

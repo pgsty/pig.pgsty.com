@@ -2,7 +2,7 @@
 title: "用一条命令准备 Pigsty 控制节点"
 linkTitle: "sty setup"
 date: 2026-12-12
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "把安装、引导和配置合并为标准流程，固定目标清单，保护已有项目，并把部署交给操作者。"
 tags: [sty, inventory, install]
 weight: 12
@@ -12,6 +12,7 @@ draft: false
 
 > **决策日期：** 2026-12-12<br>
 > **状态：** 已在 [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1) 实现（Implemented）。发布情况见[发布历史](/zh/release/)。<br>
+> **主机与剧本范围：** 已在 [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
 > **当前参考：** [pig sty setup](/zh/sty/#sty-setup) 和 [Inventory 来源](/zh/inventory/#source-selection)<br>
 > **范围：** 在一台控制节点准备一个标准 Pigsty 项目，至本地验收结束。
 
@@ -52,12 +53,14 @@ draft: false
 - 复用已有项目和清单。显式要求重写已有清单时拒绝执行。`--force` 只刷新源码，保留清单、ansible.cfg 和 PKI，不覆盖 Git 工作区。
 - 在提交前验证完整静态清单、控制端工具和 Ansible 解析。新清单权限为 `0600`。占位配置可供编辑，必须标示尚未就绪。
   结构化输出只含一份结果，报告阶段、未完成项和下一步，不含声明值、凭据或子进程正文。
-- 终端与 `next_actions` 同步。就绪后依次提示 `pig inv edit`（可选）和 `pig sty deploy`（单独执行）。草稿只列必需的编辑步骤。显式或非默认目录沿用 `-H`。
+- 只有连续声明的主机键能接收显式地址。多给地址报错，少给地址且仍有样例时标记草稿。读取项目模板后再确认实际容量。
+- 终端与 `next_actions` 同步。保留显式或非默认 `-H`。新清单就绪时允许先编辑，并给出单独的部署命令。
+  `slim` 和 `infra` 必须有对应的安装剧本。复用清单先建议 `deploy --plan`，草稿只提示编辑。
 
 ## 影响 {#impact}
 
 默认入口只处理标准项目。已有动态清单继续由其权威来源维护。没有持久化项目标记，已有文件不会因重试被当成本次生成的样例。
-本地验收不能证明远程主机可达，模板选择也不改变 deploy 的剧本。
+本地验收无法证明远程主机可达。安装剧本由后续命令显式选择，见[部署范围与验收](/zh/design/sty-deployment-flow/)。
 
 ## 验证 {#verification}
 
@@ -68,4 +71,4 @@ draft: false
 ## 当前状态 {#status}
 
 本决策接受了 [PIG 2.0 方向](/zh/design/pig-2-product-direction/)中的标准安装流程。
-Catalog 锁定、运行状态诊断和部署验收各自独立决策。
+Catalog 锁定和运行状态诊断另行决策。部署结束后可单独运行 [`sty verify`](/zh/sty/#sty-verify)。
