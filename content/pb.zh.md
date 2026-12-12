@@ -150,7 +150,7 @@ repo1-retention-full=2
 repo1-retention-diff=4
 ```
 
-省略 `-r` 时，即使结构化计划的 `affects` 显示 `repo1`，pgBackRest 也可能清理所有已配置的仓库。[示例配置](#quick-start)中 repo1 位于 `/pg/backup`，`lab` stanza 的 `pg1-path=/pg/data-lab`。在同一 Bash 会话中查看备份、预览和执行，始终选定同一仓库和 stanza。
+省略 `-r` 时，结构化计划将仓库标为 `auto`，pgBackRest 可能清理多个仓库。[示例配置](#quick-start)中 repo1 位于 `/pg/backup`，`lab` stanza 的 `pg1-path=/pg/data-lab`。在同一 Bash 会话中查看备份、预览和执行，始终选定同一仓库和 stanza。
 
 ```bash
 cfg=/etc/pgbackrest/pgbackrest.conf
@@ -365,7 +365,7 @@ pig pb log tail        # 跟踪日志（别名 t、f、follow）
 | 恢复数据目录 | 依次取 `--data`、所选 stanza 中的第一条 PostgreSQL 路径、`$PGDATA`、`/pg/data` |
 {.full-width}
 
-PIG 只从 pgBackRest 主配置文件探测 stanza 和目录，按文件顺序取所选 stanza 中第一条 `pgN-path`（也接受 `pg-path`）。请在主文件的相应 stanza 中把本机 `pg1-path` 放在其他实例路径之前。如果用 `-s` 选定的 stanza 只在 `conf.d` 里配置了路径，PIG 可能回退到 `$PGDATA` 或 `/pg/data`。恢复时用 `-D` 指定已核实的目录，并核对计划。
+PIG 只从 pgBackRest 主配置文件探测 stanza 和目录，按文件顺序取所选 stanza 中第一条 `pgN-path`（也接受 `pg-path`）。`pig pb ls stanza` 显示这条路径和同一实例的端口。请在主文件的相应 stanza 中把本机 `pg1-path` 放在其他实例路径之前。如果用 `-s` 选定的 stanza 只在 `conf.d` 里配置了路径，PIG 可能回退到 `$PGDATA` 或 `/pg/data`。恢复时用 `-D` 指定已核实的目录，并核对计划。
 
 pgBackRest 以[数据库操作系统用户](/zh/cmd/#run-as-dbsu)身份运行，该用户需要能读取配置文件，
 并能访问数据目录和备份仓库。相对路径的 `-c` 与 `-D` 以当前目录为基准解析。PIG 没有封装的

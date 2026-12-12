@@ -401,6 +401,12 @@ shows the plan and asks for confirmation first.
 string; use the native client tools for anything else. For a name that starts with `-`, put the
 options first and the name after `--`, as in `pig pg vacuum --full -- -weird-db`.
 
+Choose a database name or `--all`. For `vacuum`, `analyze` and `freeze`, `--all -t orders`
+selects the table in each database. PostgreSQL folds unquoted names in the generated SQL
+to lowercase, so `-t Orders` selects `orders`. For a case-sensitive table name, use the
+native SQL command with a quoted identifier. With `analyze --schema` alone, the schema
+name must match the catalog spelling exactly.
+
 ### pg vacuum {#pg-vacuum}
 
 Run `VACUUM` to reclaim dead tuples.
@@ -458,6 +464,8 @@ Options: `-a`, `--schema`, `-t`, and `-V`, as for `vacuum`; `--schema` needs `--
 Rebuild bloated tables and indexes online with `pg_repack`, which holds an exclusive lock only
 briefly at the start and end. Install the `pg_repack` package (`pig ext add pg_repack`) and run
 `CREATE EXTENSION pg_repack` in each target database first.
+Use `--all` on its own for the target. To restrict the operation to a schema or table,
+select one database and omit `--all`.
 
 ```bash
 pig pg repack mydb --plan        # list the tables without repacking
@@ -473,7 +481,7 @@ pig pg repack -a -j 4            # every database, 4 parallel jobs
 | `--schema` | | Every table in a schema |
 | `--table` | `-t` | One table |
 | `--jobs` | `-j` | Parallel jobs; default 1 |
-| `--verbose` | `-V` | Verbose output |
+| `--verbose` | `-V` | Set `pg_repack` message level to `DEBUG` |
 | `--plan` | | Show the tables without repacking |
 {.full-width}
 

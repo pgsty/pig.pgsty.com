@@ -379,6 +379,10 @@ PostgreSQL 无法复制仍有会话连接的数据库，所以 PIG 会在复制�
 处理所有数据库。这里只接受数据库名，不接受连接串；需要连接串时请直接用原生客户端工具。数据库名
 以 `-` 开头时，把选项放在前面，库名放在 `--` 之后，例如 `pig pg vacuum --full -- -weird-db`。
 
+库名与 `--all` 互斥。`vacuum`、`analyze` 和 `freeze` 可以用 `--all -t orders` 逐库处理同名表。
+这三个命令生成的 SQL 按 PostgreSQL 的规则把未加引号的名字转成小写，因此 `-t Orders` 会选中 `orders`。
+要区分表名大小写，请直接执行原生 SQL 并给标识符加双引号。单独使用 `analyze --schema` 时，模式名须与系统目录中的大小写完全一致。
+
 ### pg vacuum {#pg-vacuum}
 
 执行 `VACUUM`，回收死元组占用的空间。
@@ -435,6 +439,7 @@ pig pg freeze -a
 
 用 `pg_repack` 在线重建膨胀的表和索引，只在开始和结束时短暂持有排他锁。使用前先安装
 `pg_repack` 软件包（`pig ext add pg_repack`），并在每个目标库中执行 `CREATE EXTENSION pg_repack`。
+使用 `--all` 时不能限定模式或表。只重建某个模式或某张表时，请选择单个数据库。
 
 ```bash
 pig pg repack mydb --plan         # 只列出要处理的表
@@ -450,7 +455,7 @@ pig pg repack -a -j 4             # 所有库，4 个并行任务
 | `--schema` | | 一个模式下的所有表 |
 | `--table` | `-t` | 指定表 |
 | `--jobs` | `-j` | 并行任务数，默认 1 |
-| `--verbose` | `-V` | 详细输出 |
+| `--verbose` | `-V` | 将 `pg_repack` 消息级别设为 `DEBUG` |
 | `--plan` | | 只列出表，不执行 |
 {.full-width}
 

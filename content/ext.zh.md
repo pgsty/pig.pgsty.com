@@ -124,6 +124,7 @@ pig ext list --pkg               # 只列目录中标为软件包主条目的记
 ```bash
 pig ext info postgis
 pig ext info vector timescaledb
+pig ext info pg_statecharts_dev   # 安装开发包，构建时使用 pg_statecharts 源包
 ```
 
 查询单个扩展时，`pig ext info postgis -o json` 会在 `data.operations` 中列出安装、配置、建扩展和构建命令。
@@ -345,6 +346,7 @@ pig ext import pg18 pgsql-common             # 别名同样可用
 pig ext import -d /srv/repo postgis          # 下载到其他目录
 ```
 
+多个名字解析到同一个包时，PIG 只计一次，也只请求一次。
 请在与目标主机相同的操作系统版本和架构上执行。下载完成后，按[离线仓库](/zh/repo/#offline-repository)中的步骤建索引、打包。
 
 PIG 先解析整批请求，再创建目标目录并启动下载。遇到非法包名或只展开为分隔符的目录条目时，命令以退出码 2 结束。如果所有名称都无法解析出当前平台的包名，退出码为 6。PIG 会在下载前检查 PGTDE、OpenHalo 和 Mimus。所选平台没有对应的内核包时，整批导入以退出码 6 结束。显式指定内核不支持的大版本时，退出码为 2。

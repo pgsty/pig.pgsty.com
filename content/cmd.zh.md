@@ -104,6 +104,9 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 
 ### 退出码 {#exit-status}
 
+单独运行 `pig ext` 这类命令组会显示帮助并以 0 退出。子命令拼错（如 `pig ext typo`）、
+同时使用互斥选项，或指定的日志行数小于 1，都会以 2 退出。
+
 | 退出码 | 含义 | 通常的处理 |
 |:---|:---|:---|
 | `0` | 成功 | |

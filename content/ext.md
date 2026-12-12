@@ -137,6 +137,7 @@ names, supported PostgreSQL versions, dependencies, and the commands to install 
 ```bash
 pig ext info postgis
 pig ext info vector timescaledb
+pig ext info pg_statecharts_dev   # install the dev package, build from pg_statecharts
 ```
 
 For one extension, `pig ext info postgis -o json` returns the install, configuration, SQL, and
@@ -379,6 +380,7 @@ pig ext import pg18 pgsql-common             # aliases work too
 pig ext import -d /srv/repo postgis          # into another directory
 ```
 
+When several names resolve to the same package, PIG counts and requests it once.
 Run it on the same OS release and architecture as the hosts that will install the packages. Then
 index and pack the directory as described in [Offline repository](/repo/#offline-repository).
 

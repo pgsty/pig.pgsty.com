@@ -62,7 +62,12 @@ pig do pgsql-svc pg-meta                  # 应用修改后的 pg_services
 ```
 
 `pgsql-db` 和 `pgsql-user` 只应用配置清单里已有的声明，不会替你添加声明。先把数据库加进 `pg_databases`、
-把用户加进 `pg_users`，再执行命令。`pgsql-ext` 只安装软件包，还需要在各数据库中执行 `CREATE EXTENSION` 才能启用。
+把用户加进 `pg_users`，再执行命令。
+
+向 `pgsql-db` 或 `pgsql-user` 转发额外参数时，JSON 和 YAML 结果只保留 PIG 的两个位置参数，省略 Ansible 输出。
+文本模式会直接显示 Ansible 的输出，其中可能含有剧本中的变量值。
+
+`pgsql-ext` 只安装软件包，还需要在各数据库中执行 `CREATE EXTENSION` 才能启用。
 
 > [!WARNING]
 > `pgsql-rm` 会从选中的主机上移除 PostgreSQL。按 Pigsty 的默认值，它还会删除数据目录（`pg_rm_data: true`），

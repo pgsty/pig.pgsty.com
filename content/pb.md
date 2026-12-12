@@ -155,7 +155,7 @@ repo1-retention-full=2
 repo1-retention-diff=4
 ```
 
-Without `-r`, pgBackRest can expire backups across all configured repositories, even if the structured plan lists `repo1` in `affects`. The [example config](#quick-start) uses repo1 at `/pg/backup` and stanza `lab` with `pg1-path=/pg/data-lab`. Use one Bash session and select that repository and stanza for inspection, preview and execution.
+Without `-r`, the structured plan reports the repository as `auto`. pgBackRest can expire backups across multiple repositories. The [example config](#quick-start) uses repo1 at `/pg/backup` and stanza `lab` with `pg1-path=/pg/data-lab`. Use one Bash session and select that repository and stanza for inspection, preview and execution.
 
 ```bash
 cfg=/etc/pgbackrest/pgbackrest.conf
@@ -376,7 +376,7 @@ pig pb log tail    # follow (aliases: t, f, follow)
 | Restore data directory | `--data`, then the first PostgreSQL path in the selected stanza, then `$PGDATA`, then `/pg/data` |
 {.full-width}
 
-PIG reads only the main pgBackRest config for stanza and path discovery. In the selected stanza it takes the first `pgN-path` (or `pg-path`) in file order. Put the local `pg1-path` first in that stanza in the main file. A stanza supplied with `-s` whose path exists only in `conf.d` can fall back to `$PGDATA` or `/pg/data`. Pass the verified target with `-D` and check the plan before restoring.
+PIG reads only the main pgBackRest config for stanza and path discovery. In the selected stanza it takes the first `pgN-path` (or `pg-path`) in file order. `pig pb ls stanza` shows that path and the port for the same instance. Put the local `pg1-path` first in that stanza in the main file. A stanza supplied with `-s` whose path exists only in `conf.d` can fall back to `$PGDATA` or `/pg/data`. Pass the verified target with `-D` and check the plan before restoring.
 
 pgBackRest runs as the [database OS user](/cmd/#run-as-dbsu), which must be able to read the
 config file and reach the data directory and repository. Relative `-c` and `-D` paths are

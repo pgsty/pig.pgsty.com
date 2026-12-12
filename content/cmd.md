@@ -114,6 +114,10 @@ Check the output mode when scripting these commands:
 
 ### Exit status {#exit-status}
 
+A command group such as `pig ext` shows help and exits 0 when run on its own. An unknown
+subcommand such as `pig ext typo` exits 2, as do mutually exclusive flags and a nonpositive
+line count for a log snapshot.
+
 | Exit | Meaning | Typical response |
 |:---|:---|:---|
 | `0` | Success | |

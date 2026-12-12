@@ -2,7 +2,7 @@
 title: "From Human-Friendly to Agent-Native: PIG's CLI Contract"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-06
+lastmod: 2026-12-12
 description: "How PIG separates terminal text, structured results, execution plans, and environment context."
 tags: [cli]
 weight: 10
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-02-12<br>
 > **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The collection, output, and input validation refinements through 2026-12-05 shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
+> **2026-12-12:** Implemented locally. See [verification](#verification) for the revisions.<br>
 > **Current reference:** [`pig` command overview](/cmd/)<br>
 > **Scope:** PIG-owned commands and their machine-consumption contract; opaque passthrough commands keep their native interface.
 
@@ -95,6 +96,17 @@ The `os_user` field for `build spec` is `current`. PIG initializes the recipe tr
 
 PIG v1.12.0 omits `args` on commands with zero positional operands and mark repeatable operands as variadic. Native arguments that require the literal `--` separator carry `after_dash: true`. A fork operand that is mutually exclusive with `--list` or `--dst-data` identifies the alternative flag in `required_unless`.
 
+The 2026-12-12 refinement keeps help available on a bare command group. Unknown
+subcommands, conflicting flags and invalid log line counts exit 2 so automation can
+distinguish an input error from success or an operational failure. Native Patronictl
+forwarding and executable parent commands keep their own argument rules.
+
+For [`pig do`](/do/), the two declared operands identify the request. Extra Ansible arguments
+can contain private values and the child can echo them. When `pgsql-user` or `pgsql-db`
+forwards such arguments, PIG keeps them out of its logs, omits them from `data.args` and
+withholds captured output and error details in structured mode. The child receives the
+original arguments and its text output still goes to the terminal.
+
 ## Consequences {#impact}
 
 This split makes scripts more reliable and lets agents choose commands based on risk and output
@@ -167,6 +179,12 @@ In `7582fe6d624a`, `TestExtPackageCommandsRejectOptionLikeNames` verifies that r
 In `b2f2b62acf9b`, `pg psql` passes a literal database name as one argument and quotes it when needed in command hints. In `e96797677445`, `go test ./cmd -run '^TestConnectionInputPrivacy$'` checks the exporter port exit codes and input redaction in text, JSON and YAML. The RPM setup and command annotation tests in `9f5038e5afb3` cover the build user's privileges.
 
 On 2026-12-04, `go test ./internal/ancs ./cmd` checked argument serialization in JSON and YAML throughout the public command tree. Focused cases cover repeated `pt set` assignments, native forwarding boundaries, and conditional fork selectors. In a PostgreSQL container, `pg fork --list` returned an empty list and an explicit name with `--list` returned a usage error (exit 2). [0e3b82f](https://github.com/pgsty/pig/commit/0e3b82fdc47c6f3492ff24ab3764c91a7daf34fb) · [49f6911](https://github.com/pgsty/pig/commit/49f69118cac8b58b90fadac2fa6836f18ef548ff)
+
+On 2026-12-12, `go test ./cmd ./cli/do ./cli/ext` at [`b74a010`](https://github.com/pgsty/pig/commit/b74a01045cc821a095c2ed88c06f645f62e142b1) covered ten groups with and
+without a misspelled child. An Ansible substitute verified forwarding, redaction and
+failure reporting in [`45b1c08`](https://github.com/pgsty/pig/commit/45b1c08068cc8d61cc29b443cbf7fe5026825367). Catalog tests for [`abf784b`](https://github.com/pgsty/pig/commit/abf784b3fd5e49dd968aa04347300103ce3244b1) resolved the installation advice
+for available entries on simulated Debian 13 and EL9 amd64 targets. PostgreSQL 18.7
+accepted the generated `CREATE EXTENSION "uuid-ossp";` statement.
 
 ## Current status {#status}
 

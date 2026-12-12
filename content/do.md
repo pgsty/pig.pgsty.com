@@ -66,6 +66,10 @@ pig do pgsql-svc pg-meta                  # apply changed pg_services
 
 `pgsql-db` and `pgsql-user` apply what the Inventory already declares; they do not add the
 declaration for you. Add the database to `pg_databases` or the user to `pg_users` first.
+When you forward extra arguments to `pgsql-db` or `pgsql-user`, JSON and YAML results
+retain the two PIG operands and withhold the Ansible output. Text mode shows Ansible's
+own output, which may include values from the playbook.
+
 `pgsql-ext` installs packages only; enable each extension in its database with `CREATE EXTENSION`.
 
 > [!WARNING]

@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-06
+lastmod: 2026-12-12
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -12,6 +12,7 @@ draft: false
 
 > **决策日期：** 2026-02-12<br>
 > **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-05 的采集、输出和输入校验修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
+> **2026-12-12 修订：** 已在本地实现（Implemented），提交见[验证章节](#verification)。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 
@@ -87,6 +88,10 @@ Exporter 端口无效时，所有输出格式都在发起 HTTP 请求前返回�
 
 PIG v1.12.0 的机器帮助省略零位置参数命令的 `args`，可重复的参数声明 `variadic`。对于必须经 `--` 转交的原生参数，帮助返回 `after_dash: true`。fork 的位置参数与 `--list` 或 `--dst-data` 互斥，`required_unless` 标识替代选项。
 
+2026-12-12 的修订保留单独调用命令组时的帮助。拼错子命令、使用冲突选项或指定无效日志行数时，PIG 以 2 退出，脚本据此区分输入有误、执行失败和成功。Patronictl 原生透传和本身能执行的父命令沿用各自的参数规则。
+
+[`pig do`](/zh/do/) 的两个位置参数已能说明 `pgsql-user` 和 `pgsql-db` 的操作目标。转发的 Ansible 参数可能带有私密值，子进程也可能回显这些值。转发额外参数时，PIG 日志和 `data.args` 省略转发部分，结构化结果隐藏捕获输出和错误详情。子进程仍收到原始参数，文本模式仍向终端显示 Ansible 的输出。
+
 ## 影响 {#impact}
 
 这种分离让脚本更可靠，也让 Agent 能够依据风险与输出能力选择命令。与此同时，每个结构化字段都需要保持兼容，
@@ -136,6 +141,8 @@ JSON/YAML 解码会清空私有行指针，在名称和软件包两个索引中�
 修订 `b2f2b62acf9b` 中，`pg psql` 将库名作为单个参数传入，并在命令提示中按需加引号。修订 `e96797677445` 的 `go test ./cmd -run '^TestConnectionInputPrivacy$'` 检查文本、JSON 和 YAML 下的 exporter 端口退出码及输入脱敏。修订 `9f5038e5afb3` 的 RPM 初始化测试和命令注解测试验证构建用户的权限要求。
 
 2026-12-04 用 `go test ./internal/ancs ./cmd` 核对公开命令树的 JSON 与 YAML 参数序列化。定向测试涵盖 `pt set` 的重复赋值、原生参数边界和 fork 的条件参数。在 PostgreSQL 容器中，`pg fork --list` 可返回空列表，同时指定名字和 `--list` 会以参数错误退出（状态 2）。 [0e3b82f](https://github.com/pgsty/pig/commit/0e3b82fdc47c6f3492ff24ab3764c91a7daf34fb) · [49f6911](https://github.com/pgsty/pig/commit/49f69118cac8b58b90fadac2fa6836f18ef548ff)
+
+2026-12-12 在 [`b74a010`](https://github.com/pgsty/pig/commit/b74a01045cc821a095c2ed88c06f645f62e142b1) 上运行 `go test ./cmd ./cli/do ./cli/ext`，覆盖 10 个命令组的空调用与拼写错误。Ansible 替身验证了 [`45b1c08`](https://github.com/pgsty/pig/commit/45b1c08068cc8d61cc29b443cbf7fe5026825367) 的参数转发、脱敏和失败报告。[`abf784b`](https://github.com/pgsty/pig/commit/abf784b3fd5e49dd968aa04347300103ce3244b1) 的目录测试在模拟的 Debian 13 和 EL9 amd64 环境逐条解析可用扩展的安装建议。独立的 PostgreSQL 18.7 实例成功执行了生成的 `CREATE EXTENSION "uuid-ossp";`。
 
 ## 当前状态 {#status}
 

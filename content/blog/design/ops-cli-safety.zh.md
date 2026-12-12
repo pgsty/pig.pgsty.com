@@ -2,7 +2,7 @@
 title: "危险操作只有一套语法：PIG 运维 CLI 安全契约"
 linkTitle: "运维 CLI 安全"
 date: 2026-07-02
-lastmod: 2026-12-06
+lastmod: 2026-12-12
 description: "PIG 如何分离底层原语与编排器、显式表达破坏性意图，并防止别名或结构化输出改变操作含义。"
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -12,7 +12,8 @@ draft: false
 
 > **决策日期：** 2026-07-02<br>
 > **状态：** `pg`、`pb`、`pt`、`pitr` 已于 v1.5.0 交付；2026-08-29 的 `do` 与 `build proxy` 修订随 [v1.8.1](/zh/release/pig-1.8.1/) 发布，2026-10-16 至 2026-10-17 的验收修订随 [v1.10.0](/zh/release/pig-1.10.0/) 发布。2026-11-10 的移除修订与 2026-11-11 的执行修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) 实现，并随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。<br>
-> **最新修订：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 至 2026-12-05 的修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布，实现提交见[验证章节](#verification)。<br>
+> **此前发布：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 至 2026-12-05 的修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布，实现提交见[验证章节](#verification)。<br>
+> **2026-12-12 修订：** 已在本地实现（Implemented），提交见[验证章节](#verification)。<br>
 > **当前参考：** [`pig pg`](/zh/pg/)、[`pig pb`](/zh/pb/)、[`pig pitr`](/zh/pitr/)、[`pig do`](/zh/do/)、[`pig build`](/zh/build/)、[`pig repo`](/zh/repo/) 与 [`pig ext`](/zh/ext/)<br>
 > **范围：** PIG 实现的运维命令；透明上游命令继续采用上游的确认与退出行为。
 
@@ -142,6 +143,10 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
 
 2026-12-04 确定具名 `repo rm`（包括 `all`）直接删除模块文件，必须由操作者确认。脚本传 `-y`。无参数的 `repo rm` 和 `repo set` 自动备份，现有无人值守调用继续有效。两种 `repo rm` 均可用 `--plan` 核对范围与缓存刷新。
 
+2026-12-12 的修订区分了省略参数和显式传入空值。脚本变量为空时，原本限定数据库、表、会话或备份集的操作不能扩大范围。目标冲突时，PIG 在生成计划前报错。`repack --all` 不能再限定库名、模式或表，另外三个维护命令仍可以逐库处理同名表。枚举数据库时以零字节分隔记录，保留库名中的空格与换行。
+
+列出 stanza 时，第一条 PostgreSQL 路径和对应端口必须来自同一实例。改为按实例编号选择路径会改变已有配置的恢复目的地，因此沿用文件顺序，恢复前仍须核对目录。未选定仓库时，清理计划将仓库标为 `auto`，因为 pgBackRest 可能处理多个仓库。PITR 在操作服务之前确定恢复日期和整秒时间，避免停服等待跨过午夜时恢复目标跟着改变。
+
 ## 影响 {#impact}
 
 部分历史缩写被移除，一些脚本需要采用 cluster-first 或显式目标语法。
@@ -209,6 +214,8 @@ Linux PostgreSQL 18.6 验收还检查私有 PGDATA、进程身份、跨用户写
 2026-12-03 用本地修订 `c566ce921107` 在 PostgreSQL 18.7 和 pgBackRest 2.60.0 上执行了命名还原点演练。全量备份后，源库在还原点前后各提交一行。用 `--no-restart` 旁路恢复，再单独启动恢复实例，回放在还原点暂停，只读到第一行，此时源库仍有两行。随后用 `--delta` 原地恢复，回放在同一处暂停，也只读到第一行。[恢复演练](/zh/pitr/#verify-a-restore-point)
 
 2026-12-04 在 Debian 容器验证了文本、JSON 和 YAML。拒绝确认及预览后原文件仍在，具名删除只移走选定的 `.list` 并报告保留的同名 `.sources`。结构化拒绝返回 `111001`（退出 7），重试命令保留模块和 `--update`。无参数备份实际移动的文件与预览逐项一致。 [c025d8a](https://github.com/pgsty/pig/commit/c025d8a1691e0f601793309f3c474f5a1afdfcb1)
+
+2026-12-12 在本地代码 [`b74a010`](https://github.com/pgsty/pig/commit/b74a01045cc821a095c2ed88c06f645f62e142b1) 上运行 `go test ./cmd ./cli/postgres ./cli/pgbackrest ./cli/pitr`，覆盖 [`1312ffa`](https://github.com/pgsty/pig/commit/1312ffa2e0e1a447620e3534a21a9d81986502e5) 和 [`e8691ca`](https://github.com/pgsty/pig/commit/e8691cadd83eeb10cbc5aad0dbfc782bb3b28753) 的改动。测试记录了 repack 的目标和 pgBackRest 的路径参数。在独立的 PostgreSQL 18.7 实例中，三个仅首尾空格不同的库各执行了一次 `ANALYZE`。恢复测试覆盖两种路径顺序和跨午夜的时间计算，未对运行中的实例执行恢复。
 
 ## 当前状态 {#status}
 

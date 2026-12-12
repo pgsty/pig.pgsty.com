@@ -159,7 +159,9 @@ Use a timestamp with an explicit timezone and whole seconds in scripts. PIG drop
 seconds from full timestamps. For example, `09:30:00.800+08` on a given date targets
 `09:30:00+08` on that date, which can exclude transactions committed during the next 800 ms.
 To distinguish changes within one second, use a named restore point or a known LSN.
-Check the expanded time in the plan before executing.
+Check the effective time in the plan before executing. When you supply only a clock time,
+PIG fixes the date at the start of the operation. Use the full timestamp from the plan
+when running the command later.
 
 ## Managed directory and side restore {#managed-directory-and-side-restore}
 
