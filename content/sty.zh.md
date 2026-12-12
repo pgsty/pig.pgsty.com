@@ -246,15 +246,85 @@ Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署�
 对当前配置清单执行 Pigsty 的 `deploy.yml` 剧本。较老的 Pigsty 版本只有 `install.yml` 时，执行它。
 
 ```bash
-pig sty deploy
+pig sty deploy                    # 在终端实时显示进度
+pig sty deploy --progress=plain   # 逐行打印部署进度
+pig sty deploy --progress=raw     # 使用 Ansible 原生输出和交互提示
 ```
 
 > [!WARNING]
-> deploy 会立即开始执行：没有确认提示，也没有 `--yes` 开关。它会安装并配置配置清单里的所有主机。
-> 执行前先跑 `pig inventory status` 和 `pig inventory validate`；误操作时按 Ctrl+C 中断。
+> 上面三条命令选一条执行。每次调用都会立即开始部署，可能修改清单中的所有主机。没有确认提示，也没有 `--yes` 开关。
+> 执行前先跑 `pig inventory status` 和 `pig inventory validate`。按 Ctrl+C 可中断部署。
+> 所有输出模式下，PIG 都会把 `SIGINT` 和 `SIGTERM` 转发给 `ansible-playbook` 并等待它退出。已完成的改动不会回滚。
 
 deploy 使用 `pig inventory status` 显示的那份配置清单（见[来源选择](/zh/inventory/#source-selection)），
 并显式传给 Ansible。它必须是普通文件；文件不存在会直接报错，不会退而使用别的配置清单。
+
+### 查看部署进度 {#deploy-progress}
+
+面板分为环境准备、平台配置、依赖服务和 PostgreSQL 四栏，共 24 步。
+`▶` 表示正在执行，`✓` 表示已完成，`–` 表示跳过，`·` 表示尚未观察到，`!` 表示出现过异常，
+`?` 表示结果尚不确定。部分错误可能已被恢复或忽略，以末尾的 Ansible 汇总为准。
+
+`Plan` 显示在 Ansible 已加载的静态任务中走到的最远位置。跳过一个 Play 时，进度条可能一次前进多格。
+动态加载任务、执行处理器或分批重复执行时，实际观察到的 `Task` 计数会增加，计划位置可以保持不动。
+同一项任务在四台主机上执行只占一格。各项任务耗时差异很大，遇到长时间等待时，
+可以查看当前任务耗时、仍在执行的主机数和距上次事件的时间。
+
+只有 Ansible 成功退出、事件完整、汇总确认有主机参与执行且没有失败或不可达的主机时，进度才会达到 100%。
+取不到计划、事件丢失或并行策略打乱任务顺序时，面板改为显示已观察到的任务数。
+
+面板、事件窗口和失败提示直接显示清单中的 IP 地址或 `localhost`。
+如果主机用的是 `pg-test-1` 这样的别名，PIG 优先显示该主机直接配置在 `ansible_host` 中的 IP。
+没有明确的 IP 时，显示符合 DNS 格式的简短清单主机名。只有取不到可用标识时才显示 `host #N`。
+终端空间足够时，面板最多同时列出四台主机。主机更多时，会标出等待最久的那台。
+
+如果剧本执行了主库、从库或 PgBouncer 就绪检查，末尾按服务列出通过检查的主机数和实际检查的主机数。
+同一台主机多次检查取最后一次结果。事件丢失时省略这组统计。这些结果反映部署期间的检查情况，
+PIG 不会额外建立连接探测服务当前状态。
+
+### 选择输出详略 {#deploy-verbosity}
+
+状态栏下方的滚动窗口最多保留最近 10 行。窄屏会压缩上方的面板，高度不足时自动减少事件行数。
+部署前选择一个级别即可。
+
+| 选项 | 显示内容 |
+|:---|:---|
+| `-qqq` | 成功时静默，失败时提示错误和可用的日志路径。 |
+| `-qq` | 只看最终汇总和日志路径。 |
+| `-q` | 只看面板，隐藏事件窗口。逐行模式显示 Play、主要步骤和异常。 |
+| 默认 | 面板和近期事件，包括 Play、任务、变更、重试和异常。 |
+| `-v` | 增加每台主机的任务开始、结果和循环事件。 |
+| `-vv` | 面板下滚动显示 Ansible 原文。逐行模式将原文输出到标准错误。 |
+| `-vvv` | 直接输出完整的 Ansible 原文，即使指定了面板模式也一样。 |
+
+`-q`（`--quiet`）和 `-v`（`--verbose`）各自最多重复三次，不能混用。
+PIG 会把相同数量的 `v` 传给 Ansible。`-q` 不能和 `--progress=raw` 一起使用。
+
+| `--progress` | 行为 |
+|:---|:---|
+| `auto`（默认） | 终端实时刷新。管道、CI 和非交互环境使用逐行输出。 |
+| `tui` | 请求实时刷新。标准错误被重定向或 `TERM=dumb` 时改为逐行输出。 |
+| `plain` | 在标准错误中逐行打印进度，不刷新屏幕。 |
+| `raw` | 直接使用 Ansible，适合需要交互的剧本或自定义配置。原始输出可能含有敏感信息。 |
+
+JSON 和 YAML 优先于所有显示选项，只返回一个 `pig.sty.deploy/v1` 结果，不含子进程输出和日志路径。
+
+PIG 临时加载进度回调，无需额外安装 Python 包或修改剧本。事件丢失不会触发重新部署。
+
+如果你在 `ansible.cfg` 中设置了 `callback_plugins`，PIG 会用 `ansible-config dump --format json` 查询回调目录。
+查询失败时，PIG 保留原配置，只执行一次剧本，停用进度事件。旧版控制节点如果不支持 JSON 查询，
+可将回调目录用冒号分隔，写入环境变量 `ANSIBLE_CALLBACK_PLUGINS`，让自定义回调和进度面板同时生效。
+
+### 查找 Ansible 日志 {#deploy-log}
+
+每次启动 Ansible 时，PIG 默认将标准输出和标准错误合并保存到控制节点的 `~/.pig/logs/deploy/`，
+安静模式、原生模式和结构化输出也会记录。目录权限为 `0700`，每次生成一个带时间戳的独立文件，权限为 `0600`。
+文本模式下可在末尾查看 `Ansible log` 路径。部署失败时，先查看这份日志再决定是否重跑。
+日志无法创建或写入不完整时，PIG 在文本模式下发出警告，保留剧本本身的执行结果。
+
+> [!WARNING]
+> 日志和原生输出都可能包含敏感信息。使用 `--no-log` 可关闭本次部署的原文记录。
+> 该选项与 PIG 的 `--log-path` 和 Ansible 自身的日志配置相互独立。日志需自行清理，分享前请先检查内容。
 
 ## sty list {#sty-list}
 
@@ -346,5 +416,6 @@ pig sty grafana style dark       # dark、light 或 auto
 
 - [原生 sty boot](/zh/design/native-sty-boot/)
 - [原生 sty conf](/zh/design/native-sty-conf/)
+- [部署进度](/zh/design/deploy-progress/)
 - [原生 Grafana 管理](/zh/design/native-grafana-management/)
 - [复用 Pigsty 已经拥有的 CMDB](/zh/design/existing-cmdb-boundary/)

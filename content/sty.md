@@ -269,17 +269,97 @@ Run Pigsty's `deploy.yml` playbook against the active Inventory. Older Pigsty re
 only `install.yml` run that instead.
 
 ```bash
-pig sty deploy
+pig sty deploy                    # live progress in a terminal
+pig sty deploy --progress=plain   # one event per line
+pig sty deploy --progress=raw     # native Ansible output and prompts
 ```
 
 > [!WARNING]
-> Deploy starts immediately: there is no confirmation prompt and no `--yes` gate. It installs and
-> configures every host in the Inventory. Run `pig inventory status` and `pig inventory validate`
-> first, and press Ctrl+C if you started it by mistake.
+> Choose one invocation. Each starts deployment immediately and can change every host in the Inventory.
+> There is no confirmation prompt or `--yes` gate. Run `pig inventory status` and `pig inventory validate`
+> first. To interrupt, press Ctrl+C. In every output mode PIG forwards `SIGINT` and `SIGTERM` to
+> `ansible-playbook` and waits for it to exit. Changes already made remain in place.
 
 Deploy uses the Inventory that `pig inventory status` reports (see [source
 selection](/inventory/#source-selection)) and passes it to Ansible explicitly. That source must be
 a regular file; a missing file is an error, not a fallback to another inventory.
+
+### Reading deployment progress {#deploy-progress}
+
+The board tracks 24 steps across preparation, platform setup, services and PostgreSQL.
+`▶` marks current work, `✓` a completed step, `–` a step with no work, `·` an unobserved step,
+`!` a task issue and `?` an uncertain result. Check the recap for rescued or ignored failures.
+
+`Plan` shows the furthest position reached in the static tasks Ansible loaded. A skipped play
+can advance the bar by several tasks at once. A dynamic include, handler or repeated batch
+can advance the observed `Task` counter while the bar stays still. Running the same task on
+four hosts consumes one plan position. Task durations vary, so use the elapsed time, pending
+hosts and time since the last event to judge a long wait.
+
+The bar reaches 100% only after a successful exit and a complete recap with participating hosts
+and no failed or unreachable hosts.
+If the plan is unavailable, events are missing or tasks run out of order under a parallel strategy,
+PIG shows the observed task count.
+
+The board, event window and failure messages identify hosts by their Inventory IP address or
+`localhost`. For an alias such as `pg-test-1`, PIG prefers a literal IP set directly on that host
+in `ansible_host`. Otherwise it shows a short, valid DNS-style Inventory name. Only hosts without
+a usable label appear as `host #N`. With enough space, the board lists up to four hosts together.
+For larger batches it highlights the host that has been waiting longest.
+
+When the playbook runs primary, replica or PgBouncer readiness checks, the recap shows passes
+over checked hosts for each service. A recheck replaces the previous result for that host. PIG omits
+these counts if events were lost. The numbers describe checks during deployment. PIG does not
+open extra connections to check current service health.
+
+### Choosing the level of detail {#deploy-verbosity}
+
+The live window below the status area holds up to ten recent lines. Narrow terminals compress
+the board. Short terminals show fewer lines. Choose one level before starting the deployment.
+
+| Option | What you see |
+|:---|:---|
+| `-qqq` | Silent on success. Failures include the log path when available. |
+| `-qq` | Final recap and log path. |
+| `-q` | Board without the event window. Plain output shows plays, milestones and issues. |
+| Default | Board with plays, tasks, changes, retries and issues. |
+| `-v` | Add per-host starts, results and loop events. |
+| `-vv` | Show recent native Ansible lines below the board. Plain mode streams them to stderr. |
+| `-vvv` | Stream the full native output, even when a board was requested. |
+
+Repeat either `-q` (`--quiet`) or `-v` (`--verbose`) up to three times. PIG forwards the selected
+number of `v` flags to Ansible. Combining the two families or using `-q` with `--progress=raw` is an error.
+
+| `--progress` | Behavior |
+|:---|:---|
+| `auto` (default) | Live board on a terminal. Pipelines, CI and non-interactive sessions use plain output. |
+| `tui` | Request a live board. Falls back to plain output if stderr is redirected or `TERM=dumb`. |
+| `plain` | Print events to stderr without redrawing the screen. |
+| `raw` | Use Ansible directly for interactive or custom plays. Native output may contain secrets. |
+
+JSON and YAML take precedence over all display options and return one `pig.sty.deploy/v1` result
+without subprocess output or a log path.
+
+PIG supplies a temporary callback for progress. No extra Python package or playbook edit is required.
+Missing events never cause PIG to restart the playbook.
+
+If you set `callback_plugins` in `ansible.cfg`, PIG uses `ansible-config dump --format json` to find
+your callback directories. If that lookup fails, PIG keeps your configuration and runs the playbook
+once without progress events. On older controllers without JSON support, set
+`ANSIBLE_CALLBACK_PLUGINS` to your colon-separated callback directories to keep both features.
+
+### Finding the Ansible log {#deploy-log}
+
+Each invocation that starts Ansible saves its stdout and stderr together in a new file under
+`~/.pig/logs/deploy/` on the controller, including quiet, raw and structured runs. The directory
+is private (`0700`) and each timestamped file has mode `0600`. In text mode look for
+`Ansible log` at the end of the run. Check that file before considering another deployment.
+If PIG cannot create or finish the log, it warns in text mode and preserves the playbook result.
+
+> [!WARNING]
+> The transcript and native output may contain secrets. Use `--no-log` to disable PIG's
+> transcript for this run. It is separate from `--log-path` and any logging configured in
+> Ansible itself. PIG keeps these files until you remove them. Review them before sharing.
 
 ## sty list {#sty-list}
 
@@ -375,5 +455,6 @@ resource. Other `dashboard.grafana.app` versions are not supported.
 
 - [Native sty boot](/design/native-sty-boot/)
 - [Native sty conf](/design/native-sty-conf/)
+- [Deployment progress](/design/deploy-progress/)
 - [Native Grafana Management](/design/native-grafana-management/)
 - [Use the CMDB Pigsty Already Has](/design/existing-cmdb-boundary/)
