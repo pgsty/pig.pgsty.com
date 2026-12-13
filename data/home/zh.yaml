@@ -239,7 +239,7 @@ faq:
       open: true
     - question: 支持哪些 Linux 发行版与内核版本？
       answer: >-
-        PIG v1.13 支持 **PostgreSQL 15–19**，覆盖 **EL 8 / 9 / 10**（RHEL、Rocky、AlmaLinux）、
+        PIG 支持 **PostgreSQL 15–19**，覆盖 **EL 8 / 9 / 10**（RHEL、Rocky、AlmaLinux）、
         **Debian 12 / 13** 与 **Ubuntu 22.04 / 24.04 / 26.04**，均提供 **x86_64** 与 **ARM64** 原生包。
         平台矩阵详见[简介](intro/#linux-compatibility)。
       open: true
@@ -257,8 +257,8 @@ faq:
         校验配置清单（`pig inventory`）及查询结构化命令帮助。PostgreSQL 的 RPM / DEB 安装在 Linux 主机上执行。
     - question: 历史版本的文档在哪里查阅？
       answer: >-
-        本站完整收录 **v1.0** 至 **v1.13** 各版本的中英文手册。可通过顶栏版本菜单在同页切换，
-        或打开 [PIG v1.13 文档](docs/#historical-manuals)直达任意版本。
+        本站完整收录 **v1.0** 至 **v1.14** 各版本的中英文手册。可通过顶栏版本菜单在同页切换，
+        或打开 [PIG v1.14 文档](docs/#historical-manuals)直达任意版本。
 
 cta:
   class: pig-home-cta

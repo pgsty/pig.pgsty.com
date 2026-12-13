@@ -1,5 +1,5 @@
 ---
-title: "PIG v1.13 Documentation"
+title: "PIG v1.14 Documentation"
 linkTitle: "Docs"
 description: "Install PostgreSQL extensions by name on any major Linux distribution, then run, back up, and restore PostgreSQL with the same CLI"
 search_keywords: [pig, PostgreSQL, extension, package manager, CLI]
@@ -18,7 +18,7 @@ stop instances, back up and restore with pgBackRest, operate Patroni, and deploy
 
 This manual covers PIG v{{< param source_version >}} and PostgreSQL 15–19. A fresh host defaults to PostgreSQL 18. The current [extension catalog](/ext/#catalog-count) has {{< param pgext_count >}} entries.
 
-Run `pig version` to check your installation. If you use an earlier release, choose its [archived manual](#historical-manuals). Published binaries and checksums are in the [release notes](/release/).
+The [download page](/download/) offers stable PIG v{{< param version >}}. Check `pig version` and use the [matching manual](#historical-manuals). For the current source, see [module operations](/ops/) and [Pigsty setup](/sty/#sty-setup).
 
 ## Try it {#install-postgresql-and-extensions}
 

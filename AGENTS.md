@@ -68,10 +68,10 @@ front matter 与正文的具体形态见下面「发布注记写成 OINK 的原�
 - `{{< param pigsty_version >}}` —— pig 内嵌的 Pigsty 版本（`internal/config.PigstyVersion`）
 - `{{< param pgext_count >}}` —— 已打包扩展数量
 
-当前 v1.13 中英文手册维护在 `content/`。自 v1.0 起，每个历史小版本放在 `archive/vX.Y/`
+当前 v1.14 中英文手册维护在 `content/`。自 v1.0 起，每个历史小版本放在 `archive/vX.Y/`
 目录下，对应该系列最后一个正式发布的补丁版，共用首页占位放在 `archive/common/`。
 `archive/v1.0/` 至 `archive/v1.10/` 的命令参考逐页附有当时的资料来源，`archive/v1.11/`
-取自 v1.11.0 的文档提交 `038631f`，`archive/v1.12/` 取自 v1.12.2 的文档提交 `1dc8db1`。Hugo 按版本独立挂载，归档入口为 `/vX.Y/docs/` 和
+取自 v1.11.0 的文档提交 `038631f`，`archive/v1.12/` 取自 v1.12.2 的文档提交 `1dc8db1`，`archive/v1.13/` 取自 v1.13.0 的文档提交 `1b51e48`。Hugo 按版本独立挂载，归档入口为 `/vX.Y/docs/` 和
 `/vX.Y/zh/docs/`。各版 PIG、Pigsty 版本和目录条数在 `hugo.yaml` 的 cascade 中固定。
 更新当前手册和发布草稿时维护 `content/` 中的正文。实际发布后再切换稳定版下载参数。
 

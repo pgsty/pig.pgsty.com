@@ -241,7 +241,7 @@ faq:
       open: true
     - question: Which Linux distros and PG majors are supported?
       answer: >-
-        PIG v1.13 supports **PostgreSQL 15–19** on **EL 8 / 9 / 10** (RHEL, Rocky, AlmaLinux),
+        PIG supports **PostgreSQL 15–19** on **EL 8 / 9 / 10** (RHEL, Rocky, AlmaLinux),
         **Debian 12 / 13**, and **Ubuntu 22.04 / 24.04 / 26.04**, across **x86_64** (`amd64`) and
         **ARM64** (`aarch64`). See [Linux Compatibility](intro/#linux-compatibility).
       open: true
@@ -262,8 +262,8 @@ faq:
         schemas. Native PostgreSQL RPM and DEB installation runs on Linux hosts.
     - question: Where are manuals for earlier PIG releases?
       answer: >-
-        Complete bilingual manuals from **v1.0** through **v1.13** are published on this site. Use the
-        version menu in the top bar or open [PIG v1.13 Documentation](docs/#historical-manuals) to switch.
+        Complete bilingual manuals from **v1.0** through **v1.14** are published on this site. Use the
+        version menu in the top bar or open [PIG v1.14 Documentation](docs/#historical-manuals) to switch.
 
 cta:
   class: pig-home-cta

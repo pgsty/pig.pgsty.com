@@ -1,5 +1,5 @@
 ---
-title: "PIG v1.13 文档"
+title: "PIG v1.14 文档"
 linkTitle: "文档"
 description: "在主流 Linux 发行版上按名字安装 PostgreSQL 扩展，再用同一个命令行工具运行、备份和恢复 PostgreSQL"
 search_keywords: [pig, PostgreSQL, 扩展, 包管理器, 命令行]
@@ -17,7 +17,7 @@ PIG 是 PostgreSQL 扩展的包管理器。说出扩展的名字，比如 `vecto
 
 本手册对应 PIG v{{< param source_version >}}，覆盖 PostgreSQL 15–19。新装主机默认选择 PostgreSQL 18。当前[扩展目录](/zh/ext/#catalog-count)共 {{< param pgext_count >}} 条记录。
 
-用 `pig version` 查看本机版本。如果安装的是旧版，请查阅对应的[历史版本手册](#historical-manuals)。安装包和校验和见[发布注记](/zh/release/)。
+[下载页](/zh/download/)提供正式版 PIG v{{< param version >}}。先用 `pig version` 查看本机版本，再选择[对应手册](#historical-manuals)。当前源码的用法见[模块运维](/zh/ops/)和 [Pigsty 项目准备](/zh/sty/#sty-setup)。
 
 ## 试一试 {#install-postgresql-and-extensions}
 

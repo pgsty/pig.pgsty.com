@@ -17,7 +17,7 @@ Documentation pages live at the **site root** — `/install/`, `/repo/`,
 documentation overview page, and the sidebar tree is built from the top-level
 pages by front-matter `weight`.
 
-The current manual lives in `content/`. Hugo mounts it as the default edition, v1.13.
+The current manual lives in `content/`. Hugo mounts it as the default edition, v1.14.
 Earlier minor series from v1.0 onward live under `archive/vX.Y/`, sharing common
 archived-home metadata in `archive/common/`. Each directory name supplies the menu
 label, and installation examples, downloads, and catalog counts correspond to the
@@ -26,7 +26,8 @@ manuals reconstructed from the tagged commands and contemporary documentation, w
 each reference linking to its sources and historical downloads listing the files from
 the corresponding GitHub release. `archive/v1.11/` comes from
 [the v1.11.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/038631f63197a0cc9953b8024d0e90b2089d4a85/content). The v1.12 archive comes from
-[the v1.12.2 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/1dc8db1576bcdfc70f6aa6435adcf2ff13a01200/content).
+[the v1.12.2 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/1dc8db1576bcdfc70f6aa6435adcf2ff13a01200/content). The v1.13 archive uses
+[the v1.13.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/1b51e481ee3a8babbbc5e61029085fd2e86254c9/content).
 
 The version menu switches between matching pages, such as `/zh/pg/` and `/v1.0/zh/pg/`.
 If a command did not exist in that release, the menu opens its documentation overview
@@ -51,8 +52,8 @@ content/
   release/             # /release/ and /release/pig-X.Y.Z/
   authors/vonng/       # /authors/vonng/ — an author profile (the `authors` taxonomy term)
 archive/
-  common/              # shared archived-home metadata for v1.0–v1.12
-  v1.0/ .. v1.12/      # bilingual archived manuals mounted by minor series
+  common/              # shared archived-home metadata for v1.0–v1.13
+  v1.0/ .. v1.13/      # bilingual archived manuals mounted by minor series
 data/
   home/{en,zh}.yaml    # OINK 1.9.1 native homepage sections
   footer/{en,zh}.yaml  # shared fat footer
