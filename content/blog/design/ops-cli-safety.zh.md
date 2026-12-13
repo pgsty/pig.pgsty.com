@@ -13,7 +13,7 @@ draft: false
 > **决策日期：** 2026-07-02<br>
 > **状态：** `pg`、`pb`、`pt`、`pitr` 已于 v1.5.0 交付；2026-08-29 的 `do` 与 `build proxy` 修订随 [v1.8.1](/zh/release/pig-1.8.1/) 发布，2026-10-16 至 2026-10-17 的验收修订随 [v1.10.0](/zh/release/pig-1.10.0/) 发布。2026-11-10 的移除修订与 2026-11-11 的执行修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) 实现，并随 [v1.11.0](/zh/release/pig-1.11.0/) 发布。<br>
 > **此前发布：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 至 2026-12-05 的修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布，实现提交见[验证章节](#verification)。<br>
-> **2026-12-12 修订：** 已在本地实现（Implemented），提交见[验证章节](#verification)。<br>
+> **2026-12-12 和 2026-12-13 修订：** 已在本地实现（Implemented），提交见[验证章节](#verification)。<br>
 > **删除预览与确认：** 已在 [`c05d802`](https://github.com/pgsty/pig/commit/c05d80289109256125f8b78e8bb8523809db0273) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
 > **当前参考：** [`pig pg`](/zh/pg/)、[`pig pb`](/zh/pb/)、[`pig pitr`](/zh/pitr/)、[`pig do`](/zh/do/)、[`pig build`](/zh/build/)、[`pig repo`](/zh/repo/) 与 [`pig ext`](/zh/ext/)<br>
 > **范围：** PIG 实现的运维命令；透明上游命令继续采用上游的确认与退出行为。
@@ -154,6 +154,14 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
 `--plan` 与 `--yes` 互斥，`--uninstall` 只影响软件包。确认提示列出操作者选择的对象和清单，完整 Ansible 参数留给计划。结构化执行结果省略子进程原文。
 保留其他 `do` 操作的执行方式，避免把添加从库等任务一起改成需要确认的接口。
 
+2026-12-13 的修订保留了[实例控制](/zh/pg/#service-control-commands)的原生文本行为，包括确认、目标选择、等待选项与子进程退出码。
+结构化模式按需核验 PID 或角色。对 [备份查询](/zh/pb/#pb-info)，从一次响应中读取记录和状态，避免第二次读取观察到不同的目录。
+
+[`pb backup`](/zh/pb/#pb-backup) 的文本模式实时转发备份进度，只执行一次备份。结构化模式分开报告进程完成和记录核验。
+仓库中最新的记录可能来自上一次操作。
+先限定 stanza 并排除标记失败的记录。优先匹配本次新标签，缺少新标签时要求在执行时间窗口内唯一匹配。
+不能核实时返回失败并保留已完成的阶段，只建议只读核查，以免重试创建额外备份。记录核验也不能替代恢复演练。
+
 ## 影响 {#impact}
 
 部分历史缩写被移除，一些脚本需要采用 cluster-first 或显式目标语法。
@@ -223,6 +231,13 @@ Linux PostgreSQL 18.6 验收还检查私有 PGDATA、进程身份、跨用户写
 2026-12-04 在 Debian 容器验证了文本、JSON 和 YAML。拒绝确认及预览后原文件仍在，具名删除只移走选定的 `.list` 并报告保留的同名 `.sources`。结构化拒绝返回 `111001`（退出 7），重试命令保留模块和 `--update`。无参数备份实际移动的文件与预览逐项一致。 [c025d8a](https://github.com/pgsty/pig/commit/c025d8a1691e0f601793309f3c474f5a1afdfcb1)
 
 2026-12-12 在本地代码 [`b74a010`](https://github.com/pgsty/pig/commit/b74a01045cc821a095c2ed88c06f645f62e142b1) 上运行 `go test ./cmd ./cli/postgres ./cli/pgbackrest ./cli/pitr`，覆盖 [`1312ffa`](https://github.com/pgsty/pig/commit/1312ffa2e0e1a447620e3534a21a9d81986502e5) 和 [`e8691ca`](https://github.com/pgsty/pig/commit/e8691cadd83eeb10cbc5aad0dbfc782bb3b28753) 的改动。测试记录了 repack 的目标和 pgBackRest 的路径参数。在独立的 PostgreSQL 18.7 实例中，三个仅首尾空格不同的库各执行了一次 `ANALYZE`。恢复测试覆盖两种路径顺序和跨午夜的时间计算，未对运行中的实例执行恢复。
+
+2026-12-13 在本地验证了[实例控制](https://github.com/pgsty/pig/commit/9eee6c557f27ed96f222e74c1c82d22ddca8a4ba)、[备份查询](https://github.com/pgsty/pig/commit/d9b3146f033144f4c26746465231e592c50bd45f)和[备份核验](https://github.com/pgsty/pig/commit/fd742651e26ac187ad97b3ff43f34287188eb510)。
+通过替身记录四种输出格式下的子进程参数、调用次数和退出码。提升实例须先确认。实例已停止时，确认后的文本命令交给 `pg_ctl` 判断，结构化命令在调用前退出。
+停机模式无效时，即使带 `--plan` 也以 2 退出。
+
+文本备份只调用一次备份命令。结构化备份成功但回读为空时，记录到一次备份和一次查询，结果码为 `140802`，退出码为 1，后续建议只包含只读检查。
+本轮测试未连接真实备份仓库。
 
 ## 当前状态 {#status}
 

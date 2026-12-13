@@ -105,6 +105,11 @@ pig pb info --raw --raw-output json    # pgBackRest 原生 JSON
 | `--raw-output` | | 配合 `--raw` 使用的格式：`text` 或 `json` |
 {.full-width}
 
+文本模式按 stanza 显示状态。查询成功时，即使某个 stanza 异常，命令也可能以 0 退出。响应无法解析时，PIG 会发出警告并省略正文。可用 `--raw` 查看原文。
+自动化请使用 [结构化输出](/zh/cmd/#automation)。`pb info` 和 `pb list backup` 在结果为空或唯一的 stanza 异常时返回失败。返回多个 stanza 时，请逐条检查状态。
+
+`--raw` 保留上游输出，跳过上述状态判定。显式的 `--raw-output` 优先。省略时，`-o json` 和 `-o json-pretty` 选择原生 JSON，`-o yaml` 报参数错误。
+
 ### pb list {#pb-ls}
 
 列出备份集（默认）、已配置的仓库或 stanza。
@@ -114,6 +119,9 @@ pig pb ls              # 备份集，来自 pgbackrest info
 pig pb ls repo         # pgbackrest.conf 中定义的仓库
 pig pb ls stanza       # pgbackrest.conf 中定义的 stanza
 ```
+
+`pb list backup` 直接显示 `pgbackrest info` 的原生文本。要看 PIG 整理的摘要，请用 `pb info`。
+机器输出中，`pb list backup` 把上游数组放在 `data.backups`，`pb info` 则放在 `data`。
 
 ## 备份 {#backup-commands}
 
@@ -137,6 +145,13 @@ pig pb backup incr     # 增量：自上次任意类型备份以来的变化
 {.full-width}
 
 如果 pgBackRest 已配置为从备库备份，可用 `--force` 跳过 PIG 的角色检查。pgBackRest 仍按自身配置选择备份来源。
+
+文本模式实时显示 pgBackRest 进度，退出状态取自备份进程。要查看备份记录，请再运行 `pig pb info`。
+使用结构化输出时，备份进程成功后 PIG 会再查询一次所选 stanza，返回本次备份的标签和实际类型。
+
+> [!WARNING]
+> 如果命令失败且 `data.backup_completed=true`、`data.info_verified=false`，备份进程已经成功，PIG 还无法核实记录。
+> 先运行 `next_actions` 中的只读 `pig pb info`，核对相同的 stanza 和仓库，避免自动重试产生第二份备份。
 
 ### pb expire {#pb-expire}
 

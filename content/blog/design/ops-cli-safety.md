@@ -13,7 +13,7 @@ draft: false
 > **Decision date:** 2026-07-02<br>
 > **Status:** Released for `pg`, `pb`, `pt`, and `pitr` by v1.5.0; the 2026-08-29 `do` and `build proxy` refinements shipped in [v1.8.1](/release/pig-1.8.1/), and the 2026-10-16 to 2026-10-17 acceptance refinements shipped in [v1.10.0](/release/pig-1.10.0/). The 2026-11-10 removal and 2026-11-11 execution refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) shipped in [v1.11.0](/release/pig-1.11.0/).<br>
 > **Previous releases:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the refinements from 2026-11-27 through 2026-12-05 shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). Implementation commits are listed under [verification](#verification).<br>
-> **2026-12-12:** Implemented locally. See [verification](#verification) for the revisions.<br>
+> **2026-12-12 and 2026-12-13:** Implemented locally. See [verification](#verification) for the revisions.<br>
 > **Removal preview and confirmation:** Implemented in [`c05d802`](https://github.com/pgsty/pig/commit/c05d80289109256125f8b78e8bb8523809db0273). See [release history](/release/) for availability.<br>
 > **Current reference:** [`pig pg`](/pg/), [`pig pb`](/pb/), [`pig pitr`](/pitr/), [`pig do`](/do/), [`pig build`](/build/), [`pig repo`](/repo/), and [`pig ext`](/ext/)<br>
 > **Scope:** PIG-owned operational commands; transparent upstream commands retain upstream confirmation and exit behavior.
@@ -193,6 +193,15 @@ Interactive text requires explicit consent. Non-terminal input, structured modes
 Missing consent returns `211001` and exit 7. `--plan` and `--yes` are mutually exclusive. `--uninstall` controls packages only.
 The prompt names the selected operation and Inventory. The plan retains full Ansible arguments. Structured execution results omit raw subprocess output. Other `do` tasks, including replica addition, retain their existing invocation model.
 
+The 2026-12-13 revision preserves confirmation, target selection, wait options, and native text exit codes
+for [instance control](/pg/#service-control-commands). Structured commands may also verify the PID or role.
+For [backup queries](/pb/#pb-info), derive the records and status from one response to avoid observing two catalog states.
+
+[`pb backup`](/pb/#pb-backup) streams one backup command in text mode. Structured output separates process completion from record verification.
+The newest visible backup could belong to a previous run. Restrict matches to the selected stanza and exclude failed entries. Match the new label when
+available. Without it, require one candidate in the execution window. If verification fails, retain the completed stage
+and recommend a read-only check to avoid creating an extra backup. Record verification cannot establish recoverability.
+
 ## Consequences {#impact}
 
 Some historical shorthand disappeared and some scripts had to adopt cluster-first or explicit
@@ -274,6 +283,15 @@ in the local tree at [`b74a010`](https://github.com/pgsty/pig/commit/b74a01045cc
 path. A disposable PostgreSQL 18.7 instance confirmed that three database names differing
 only by leading or trailing spaces each received one `ANALYZE`. The recovery tests covered
 both path orders and a clock crossing midnight. They did not perform a live restore.
+
+On 2026-12-13, local tests covered [instance control](https://github.com/pgsty/pig/commit/9eee6c557f27ed96f222e74c1c82d22ddca8a4ba), [backup queries](https://github.com/pgsty/pig/commit/d9b3146f033144f4c26746465231e592c50bd45f) and [backup verification](https://github.com/pgsty/pig/commit/fd742651e26ac187ad97b3ff43f34287188eb510).
+Instrumented substitutes recorded child arguments, call counts and exit status across four output formats.
+Promotion required confirmation. For a stopped instance, the text command deferred to `pg_ctl` after confirmation
+and the structured command stopped before invoking it. Invalid shutdown modes exited 2 even with `--plan`.
+
+A text backup ran once with no follow-up query. In machine formats, a successful backup followed by an empty result
+produced one backup call, one query, code `140802`, exit status 1 and a read-only next action.
+These checks did not exercise a live backup repository.
 
 ## Current status {#status}
 

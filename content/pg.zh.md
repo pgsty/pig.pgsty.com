@@ -114,6 +114,13 @@ PIG 以数据库系统用户身份运行 PostgreSQL 工具，相对路径在切�
 
 ## 实例控制 {#service-control-commands}
 
+`stop` 和 `restart` 遇到无效的 `--mode` 时以 2 退出，使用 `--plan` 时也一样。
+文本模式直接显示 `pg_ctl` 的输出。启动和重启按 `pg_ctl` 的等待选项执行，返回后不再轮询 PID。
+实例已停止时，`stop` 返回成功，`restart` 拒绝启动实例。确认提升后，文本模式由 `pg_ctl` 判断能否提升。
+
+使用 [结构化输出](/zh/cmd/#automation) 时，PIG 还会核实实例状态。实例已停止时，`restart`、`reload` 和已确认的 `promote` 都会在调用 `pg_ctl` 前退出。
+需要等待结果时，PIG 还会检查启动或重启后的 PID，以及提升后的实例角色。
+
 ### pg init {#pg-init}
 
 用 `initdb` 创建新的数据目录，默认设置由 PIG 决定：

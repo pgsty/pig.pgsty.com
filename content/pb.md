@@ -107,6 +107,11 @@ pig pb info --raw --raw-output json  # pgBackRest's native JSON
 | `--raw-output` | | Raw format with `--raw`: `text` or `json` |
 {.full-width}
 
+Text mode shows the status of each stanza. A successful query can exit 0 even if a stanza is unhealthy. If PIG cannot parse the response, it prints a warning and omits the body. Use `--raw` to inspect it.
+For automation, use [structured output](/cmd/#automation). Both `pb info` and `pb list backup` report failure for an empty result or a single unhealthy stanza. With multiple stanzas, check each status individually.
+
+Use `--raw` to bypass these status checks and keep the upstream output. An explicit `--raw-output` takes precedence. Otherwise `-o json` and `-o json-pretty` select native JSON, and `-o yaml` is a usage error.
+
 ### pb list {#pb-ls}
 
 List backups (the default), configured repositories, or stanzas.
@@ -116,6 +121,9 @@ pig pb ls         # backup sets, from pgbackrest info
 pig pb ls repo    # repositories defined in pgbackrest.conf
 pig pb ls stanza  # stanzas defined in pgbackrest.conf
 ```
+
+`pb list backup` streams the native text from `pgbackrest info`. Use `pb info` for the summary formatted by PIG.
+In machine output, the upstream array is under `data.backups` for `pb list backup` and under `data` for `pb info`.
 
 ## Backup commands {#backup-commands}
 
@@ -141,6 +149,13 @@ weekly full backup with daily incrementals.
 
 If pgBackRest is configured to back up from a standby, `--force` bypasses PIG's role check.
 pgBackRest still selects the backup source according to its configuration.
+
+Text mode streams pgBackRest progress and returns the backup process exit status. Run `pig pb info` separately to check the record.
+With structured output, PIG queries the selected stanza once after a successful backup to report the new label and actual backup type.
+
+> [!WARNING]
+> A failed result with `data.backup_completed=true` and `data.info_verified=false` means the backup process succeeded but PIG could not verify the record.
+> Run the read-only `pig pb info` command in `next_actions` against the same stanza and repository before retrying. An automatic retry could create a second backup.
 
 ### pb expire {#pb-expire}
 

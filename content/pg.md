@@ -122,6 +122,13 @@ directory before switching; see [Running as the database user](/cmd/#run-as-dbsu
 
 ## Instance control {#service-control-commands}
 
+An invalid `--mode` makes `stop` and `restart` exit 2, including with `--plan`.
+Text mode streams `pg_ctl` output. Startup and restart honor the wait options passed to `pg_ctl` without polling the PID again.
+On a stopped instance, `stop` succeeds and `restart` refuses to start the server. After confirmation, `pg_ctl` decides whether promotion can proceed.
+
+With [structured output](/cmd/#automation), PIG also checks the instance state. On a stopped server, `restart`, `reload`,
+and a confirmed `promote` exit before invoking `pg_ctl`. When waiting for completion, PIG verifies the PID after startup or restart and the role after promotion.
+
 ### pg init {#pg-init}
 
 Create a new data directory with `initdb`. PIG picks the defaults:
