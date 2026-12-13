@@ -15,6 +15,7 @@ draft: false
 > **Earlier refinements:** The 2026-11-12 CMDB scalar fixes from [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) are Released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Multiline editing and export checks shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Cluster identity and primary counts:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12. Release pending.<br>
 > **Declaration summary and draft classification:** Implemented in [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713). See [release history](/release/) for availability.<br>
+> **Node table and module details** were implemented in [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) on 2026-12-13. Release pending.<br>
 > **PostgreSQL parameter and object validation** is implemented in [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) and pending release.<br>
 > **Current reference:** [`pig inventory`](/inventory/)<br>
 > **Scope:** Static Pigsty Inventory inspection, scoped editing, validation, comparison, and safe writes.
@@ -118,6 +119,29 @@ values that cannot round-trip. This formatting applies to generated CMDB YAML, n
 Template binding, `inv check` and [deployment preview](/design/sty-deployment-flow/) share these declarations.
 The summary never executes Inventory scripts, inspects runtime state or returns arbitrary variables.
 
+The 2026-12-13 revision keeps `st`, `su` and `ls` as short forms of `status`, `summary` and `list`.
+The default table keeps five columns in a fixed order so readers can compare hosts across files.
+Additional modules take space only when declared. A Redis node can run several processes, so the
+table shows the node once and `inv su redis` expands the port map. A JUICE filesystem can span hosts,
+so its name groups the mount declarations. A case-insensitive module selector changes the unit of
+comparison to a cluster and its instances.
+
+Module ownership follows the [CMDB parameter catalog](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/files/cmdb.sql#L1284-L1297).
+Prefix matching would miss Patroni, PgBouncer and pgBackRest settings owned by PGSQL. A built-in
+index stores each key's ID, module, section and type. This keeps inspection offline and leaves the
+default values out of the binary index. Refresh the index with `go generate ./internal/pigstyparam`
+against the pinned Pigsty checkout.
+
+The cluster view starts with the module's explicit `all.vars` entries and replaces each key with
+its nearest group declaration, including empty collections, false, zero and null. A host override
+belongs on its own row. Showing these layers separately keeps a single host's port or role from
+appearing to apply to its peers. Peers that disagree on a displayed setting at the same depth produce `?`.
+
+The default `pig.inventory.summary/v1` result retains its original fields. Module queries use
+`pig.inventory.module/v1` for counts, membership and key names. Text can display validated identities
+and selected instance settings. Unknown scalar values stay hidden, and no group-wide configuration
+is expanded into the instance rows.
+
 The sample address heuristic checks host keys and administrative addresses in `10.10.10.0/24` with final octets
 9–19, 21–29, 31–33, 41–43, 51–52, 61–62 or 71–72. Sample credential checks examine scalar values and ignore comments.
 Drafts remain editable. On a draft, `inv check` suppresses remote probes and returns `200708` with exit 8 when no other error takes precedence.
@@ -130,9 +154,15 @@ unselected parts of the Inventory remain byte-for-byte stable, invalid YAML cann
 and a concurrent edit cannot be overwritten silently.
 
 Inventory can contain custom credential fields, so field names alone cannot reliably identify secrets.
-For this reason, `show` prints the selected declaration as raw text. Metadata and validation commands omit declaration values.
+Use `show` for the selected declaration as raw text. Structured inspection and validation results omit arbitrary declaration values.
 
 ## Verification and evolution {#verification}
+
+Compare `pig inv su` and `pig inv su redis` on the [full HA template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/ha/full.yml).
+The four Redis nodes declare eleven ports across three clusters. Check the labels against
+[Redis monitoring targets](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/roles/redis/tasks/main.yml#L60-L68).
+Use [the Vibe template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/vibe.yml#L108)
+to check that `pig inv su juice` identifies the mount while hiding its metadata URL.
 
 The 2026-12-12 validation cases cover nested declarations, instance overrides, encrypted settings, invalid names, and failed edits.
 Use the [Pigsty template corpus](https://github.com/pgsty/pigsty/tree/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/conf) to check for spurious warnings on `NOLOGIN` roles.

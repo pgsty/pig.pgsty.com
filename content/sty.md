@@ -17,7 +17,7 @@ Older builds may lack some commands and options. Check `pig sty --help` and `pig
 
 ```bash
 pig sty setup           # prepare the project, Ansible and Inventory
-pig inv summary         # check hosts and roles, complete drafts with pig inv edit
+pig inv summary         # check the instances and roles on each node
 pig sty deploy --plan   # review the playbook and targets
 ```
 
@@ -151,7 +151,7 @@ and the [Ansible profile of inv check](/inventory/#inv-check) with `local_ready=
 
 `data.hosts` counts declared hosts. The terminal and `next_actions` include `-H` for an explicit or non-default Home.
 
-- Drafts suggest only `pig inv edit`. See [`pig inv summary`](/inventory/#inv-summary) for sample settings that need attention.
+- Drafts suggest only `pig inv edit`. Check `data.review` in [`pig inv summary -o json`](/inventory/#inv-summary) for sample addresses or credentials.
 - A ready new Inventory suggests an optional edit and a deployment or preview command. For `slim` and `infra`, it includes the appropriate `--playbook`.
 - A reused Inventory may have no reliable template history. Review the scope with `pig sty deploy --plan` first.
 

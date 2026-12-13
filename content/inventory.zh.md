@@ -16,8 +16,8 @@ tags: [inventory, sty]
 
 | 命令 | 别名 | 用途 |
 |:---|:---|:---|
-| [`inv status`](#inv-status-list-show) | | 查看当前使用的是哪一份配置清单 |
-| [`inv summary`](#inv-summary) | | 核对主机、分组、模块和 PostgreSQL 角色 |
+| [`inv status`](#inv-status-list-show) | `st` | 查看当前使用的是哪一份配置清单 |
+| [`inv summary [MODULE]`](#inv-summary) | `su` | 按节点查看实例，或按集群查看指定模块的详情 |
 | [`inv list`](#inv-status-list-show) | `ls` | 列出分组、主机和键及其取值类型，不显示取值 |
 | [`inv show`](#inv-status-list-show) | | 原样打印 YAML，包括密码 |
 | [`inv edit`](#inv-edit) | `e` | 在 `$EDITOR` 中编辑整个文件或其中一个片段 |
@@ -30,9 +30,10 @@ tags: [inventory, sty]
 ## 快速上手 {#quick-start}
 
 ```bash
-pig inv status                           # 当前用的是哪个文件？
-pig inv summary                          # 部署前核对主机和角色
-pig inv list --depth 2                   # 声明了哪些集群和主机？
+pig inv st                               # 当前用的是哪个文件？
+pig inv su                               # 每台主机上有哪些实例？
+pig inv su PGSQL                         # 每个 PostgreSQL 集群有哪些实例？
+pig inv ls --depth 2                     # 声明了哪些分组和主机？
 pig inv edit pg-meta                     # 只编辑 pg-meta 集群
 pig inv validate                         # 部署前先校验
 pig inv check -p ssh --sudo              # 控制节点能否登录各主机并使用 sudo？
@@ -63,16 +64,49 @@ Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME` 和
 
 ```bash
 pig inv summary
+pig inv su PGSQL
+pig inv summary redis
 pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
-查看一份静态清单中声明的 IPv4 主机、分组、模块和 PostgreSQL 角色。命令不展开 Ansible 变量，不联系主机，也不输出密码或原始变量。
-同一主机加入多个组时，总数只计算一次，各组仍列出自己的直接成员。终端最多显示 12 组，每组最多 3 个成员。
-JSON 和 YAML 在 `data.kind=pig.inventory.summary/v1` 下返回完整的 `hosts`、`groups`、计数、`draft` 和 `review`。
+每个 IPv4 地址占一行，同一节点属于多个组时仍然只列一次。前五列固定为 `NODE`、`PGSQL`、`INFRA`、`ETCD` 和 `MINIO`。
+清单中声明了 `VAULT`、`REDIS`、`KAFKA`、`MYSQL`、`JUICE`、`MONGO` 或 `APP` 时，表格会追加对应的列。
+例如 `pg-meta-1` 是 `pg-meta` 集群的 1 号实例。`-` 表示没有可确定的实例名，`?` 表示声明冲突。
+终端宽度不够时，表格分段显示，每段都保留 `NODE` 列。
 
-没有声明 IPv4 主机、主机名无法解析为 IPv4、仍有已知样例地址或样例密码时，摘要会提示草稿。
-例如 `10.10.10.10` 即使是实验室实际使用的地址，也会触发样例提示。请核对配置并按需用 [`pig inv edit`](#inv-edit) 修改。
-摘要成功表示可以读取，部署就绪状态由 [`pig inv check`](#inv-check) 判断。查看某个键的类型用 `pig inv list`。
+PostgreSQL 主库显示为橙色，从库显示为绿色。设置 `NO_COLOR=1` 或重定向输出时，角色写在实例名后面，例如 `pg-meta-1 (primary)`。
+角色来自静态清单。PIG 不运行 Ansible，也不连接主机。检查部署就绪状态用 [`pig inv check`](#inv-check)。
+
+**模块详情**　传入任一列名即可查看详情，大小写不限，例如 `pig inv su MinIO`。
+首行给出集群数和实例总数。每个集群先列出显式配置的参数，再逐行显示实例名、地址和实例变量。未声明的模块返回 0 个集群、0 个实例。
+
+PIG 从 `all.vars` 中选出属于该模块的参数，再依次应用父组和子组的 `vars`。同名参数只显示覆盖后的值，列表和映射也按整个参数替换。
+例如，全局设置了 `pg_version: 17` 和 `pg_conf: oltp.yml`，集群只改了 `pg_version: 18`，就会沿用全局调优模板。
+如果单独给某个从库改了端口，这个端口只出现在该实例所在行。
+
+```text
+pg-sales · 2 instances
+│  ID         pg_cluster=pg-sales
+│  INSTALL    pg_version=18
+│  BOOTSTRAP  pg_conf=oltp.yml
+├─ pg-sales-1  192.0.2.1  pg_seq=1  pg_role=primary
+╰─ pg-sales-2  192.0.2.2  pg_seq=2  pg_role=replica  pg_port=5433
+```
+
+参数按内置的 Pigsty CMDB 目录归类、分区。例如 `patroni_port`、`pgbouncer_enabled` 和 `pgbackrest_method` 都属于 `PGSQL`。
+省略未显式设置的默认值和无法识别的全局变量。凭据、连接串和无法安全展示的标量显示为 `<hidden>`，映射和列表只显示元素个数。
+
+- `NODE` 按 `node_cluster` 分组，默认组名为 `nodes`，每台主机只出现一次。
+- `REDIS` 在总览中用 `redis_cluster` 和 `redis_node` 组成节点名。详情按 `redis_instances` 中的端口逐个统计实例，例如 `redis-ms-1-6379`。
+- `JUICE` 按 `juice_instances` 中的文件系统名归组，列出各主机上的挂载实例。
+
+**结构化输出**　指定模块时，`-o json` 和 `-o yaml` 返回 `data.kind=pig.inventory.module/v1`、
+`module`、`cluster_count`、`instance_count` 和 `clusters`。各集群包含实例数与成员列表。
+结果保留来源组、主机地址、已知的 PostgreSQL 角色和变量名，省略变量值以及从变量值生成的显示名称。
+
+不指定模块时，用 `-o json` 或 `-o yaml` 查看完整的 `hosts`、`groups`、各组直接成员、计数、`draft` 和 `review`，结果类型为 `data.kind=pig.inventory.summary/v1`。
+没有声明 IPv4 主机、主机键无法解析为 IPv4、仍有已知样例地址或样例密码时，`data.draft` 为 `true`。
+实验室实际使用的地址也可能命中样例规则，例如 `10.10.10.10`。用 `data.review` 核对原因，按需用 [`pig inv edit`](#inv-edit) 修改。
 
 ## inv status / list / show {#inv-status-list-show}
 

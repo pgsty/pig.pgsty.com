@@ -17,7 +17,7 @@ tags: [sty]
 
 ```bash
 pig sty setup           # 准备项目、Ansible 和清单
-pig inv summary         # 核对主机和角色，有草稿提示时先用 pig inv edit
+pig inv summary         # 逐台核对实例和角色
 pig sty deploy --plan   # 核对剧本和目标
 ```
 
@@ -140,7 +140,7 @@ pig sty setup --progress=plain
 
 `data.hosts` 是声明的主机数。`next_actions` 与终端里的后续命令一致，显式选择或使用非默认项目时会带上 `-H`。
 
-- 草稿只提示 `pig inv edit`。用 [`pig inv summary`](/zh/inventory/#inv-summary) 查看哪些样例内容仍需处理。
+- 草稿只提示 `pig inv edit`。查看 [`pig inv summary -o json`](/zh/inventory/#inv-summary) 的 `data.review`，核对是否还留有样例地址或密码。
 - 新清单就绪时，先提示可选的编辑操作，再给出部署或预览命令。`slim` 和 `infra` 会带上对应的 `--playbook`。
 - 复用清单时无法可靠判断原模板，先用 `pig sty deploy --plan` 核对范围。
 

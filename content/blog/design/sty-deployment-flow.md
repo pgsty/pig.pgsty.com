@@ -37,11 +37,12 @@ Ansible can exit successfully when no hosts match. Even a real playbook run yiel
 ## Contract {#contract}
 
 - [`sty template`](/sty/#sty-template) uses the project's template lookup and version rules. Without a template directory it offers labeled examples. `setup` binds consecutive host keys, rejects excess addresses and marks remaining samples as drafts.
-- [`inv summary`](/inventory/#inv-summary) projects a limited set of declarations. `inv check` shares its draft classification. A draft may pass static validation but fails readiness and suppresses remote probes. The sample address rule is a heuristic. A lab can use the same addresses.
+- For [`inv summary`](/inventory/#inv-summary), use one row per node, following the [Pigsty home page](https://github.com/pgsty/pigsty/blob/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/roles/infra/templates/nginx/index.html.j2#L603-L652). A group preview can hide instances that share a host. Derive display names only from literal identifiers and sequence numbers. Keep group membership and draft details in the structured result.
+- `inv check` shares the summary's draft classification. A draft may pass static validation but fails readiness and suppresses remote probes. The sample address rule is a heuristic. A lab can use the same addresses.
 - Next actions retain the selected project and candidate file. Explicit playbook arguments cover `slim` and `infra`. Reusing an Inventory or choosing a template with specific prerequisites suggests a preview first. PIG lists separate playbooks and never executes commands from template comments.
 - [`sty deploy --plan`](/sty/#sty-deploy) shares project, Inventory and arguments with execution. Preview reads local files only. Omitting `--plan` authorizes one execution. A complete zero-host recap fails the command. Missing events never trigger a retry.
 - [`sty verify`](/sty/#sty-verify) derives fixed protocol and health checks from static declarations. It contacts resolved IPv4 host keys with bounded concurrency, time and response size. Disabled checks are skipped. Unresolved checks stay unknown. An empty observation set cannot pass. Patroni checks count leaders per cluster to allow switchovers. Without a usable project CA, a TLS check skips the connection and reports `unknown`.
-- Structured results use `pig.sty.template/v1`, `pig.inventory.summary/v1`, the existing plan format and `pig.sty.verify/v1`. Text abbreviates long lists. Structured results retain members and individual checks while omitting raw variables and response bodies.
+- Structured results use `pig.sty.template/v1`, `pig.inventory.summary/v1`, the existing plan format and `pig.sty.verify/v1`. Deployment previews abbreviate long host lists. Structured results retain members and individual checks while omitting raw variables and response bodies.
 
 ## Impact {#impact}
 

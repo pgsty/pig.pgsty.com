@@ -35,11 +35,12 @@ draft: false
 ## 契约 {#contract}
 
 - [`sty template`](/zh/sty/#sty-template) 使用本地项目的模板查找和版本规则。没有模板目录时只提供明确标注的内置示例。`setup` 依据主机键分配连续地址，超量报错，残留样例标为草稿。
-- [`inv summary`](/zh/inventory/#inv-summary) 返回受限的声明摘要。`inv check` 复用同一份草稿判断。草稿可以通过静态校验，但不能通过就绪检查，也不触发目标探测。样例地址判断是启发式的，实验环境可能实际使用这些地址。
+- [`inv summary`](/zh/inventory/#inv-summary) 沿用 [Pigsty 首页](https://github.com/pgsty/pigsty/blob/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/roles/infra/templates/nginx/index.html.j2#L603-L652) 的排法，每个节点一行。分组预览容易漏掉同机部署的实例。实例名只用静态可读的标识和序号拼出，组成员和草稿详情留在结构化结果中。
+- `inv check` 复用摘要的草稿判断。草稿可以通过静态校验，但不能通过就绪检查，也不触发目标探测。样例地址判断是启发式的，实验环境可能实际使用这些地址。
 - 终端给出当前能执行的下一步。自定义项目和候选清单保留各自的选择器。`slim` 和 `infra` 明示安装剧本，复用清单或模板有特定前置步骤时先建议预览。附加剧本单独列出，模板注释中的命令不会自动执行。
 - [`sty deploy --plan`](/zh/sty/#sty-deploy) 与执行共用项目、清单和参数。预览只读本地文件。省略 `--plan` 就授权执行一次。完整汇总明确报告零主机时返回失败。缺失事件不构成重试理由。
 - [`sty verify`](/zh/sty/#sty-verify) 从静态声明生成固定的协议和健康检查。只访问能确定的 IPv4 主机，限制并发、时长和响应大小。禁用项跳过，未知项保留。没有可用观测时不报成功。Patroni 允许切主，按集群检查主节点数量。启用 TLS 后缺少可用的项目 CA 时，跳过连接并报告 `unknown`。
-- 结构化输出分别使用 `pig.sty.template/v1`、`pig.inventory.summary/v1`、现有计划格式和 `pig.sty.verify/v1`。终端缩短长列表，结构化结果保留成员和逐项检查，省略原始变量和响应正文。
+- 结构化输出分别使用 `pig.sty.template/v1`、`pig.inventory.summary/v1`、现有计划格式和 `pig.sty.verify/v1`。部署预览会缩短过长的主机列表，结构化结果保留成员和逐项检查，省略原始变量和响应正文。
 
 ## 影响 {#impact}
 

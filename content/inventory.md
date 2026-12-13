@@ -19,8 +19,8 @@ PostgreSQL CMDB.
 
 | Command | Alias | Purpose |
 |:---|:---|:---|
-| [`inv status`](#inv-status-list-show) | | Show which Inventory file is in use |
-| [`inv summary`](#inv-summary) | | Review hosts, groups, modules and PostgreSQL roles |
+| [`inv status`](#inv-status-list-show) | `st` | Show which Inventory file is in use |
+| [`inv summary [MODULE]`](#inv-summary) | `su` | See instances by node or inspect one module by cluster |
 | [`inv list`](#inv-status-list-show) | `ls` | Show groups, hosts, and keys with their value types, not their values |
 | [`inv show`](#inv-status-list-show) | | Print the YAML as is, passwords included |
 | [`inv edit`](#inv-edit) | `e` | Edit the whole file or one fragment in `$EDITOR` |
@@ -33,9 +33,10 @@ PostgreSQL CMDB.
 ## Quick start {#quick-start}
 
 ```bash
-pig inv status               # which file is active?
-pig inv summary              # which hosts and roles will I deploy?
-pig inv list --depth 2       # what clusters and hosts does it declare?
+pig inv st                   # which file is active?
+pig inv su                   # which instances share each host?
+pig inv su PGSQL             # which instances belong to each PostgreSQL cluster?
+pig inv ls --depth 2         # what groups and hosts does the Inventory declare?
 pig inv edit pg-meta         # edit only the pg-meta cluster
 pig inv validate             # check it before deploying
 pig inv check -p ssh --sudo  # can the controller reach the hosts and use sudo?
@@ -66,18 +67,57 @@ Select the Pigsty directory with `-H, --home`, `PIGSTY_HOME`, or the `home` conf
 
 ```bash
 pig inv summary
+pig inv su PGSQL
+pig inv summary redis
 pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
-Review declared IPv4 hosts, groups, modules and PostgreSQL roles in one static Inventory.
-PIG does not expand Ansible variables, contact hosts or print passwords or raw variables.
-A host in several groups counts once in the total and appears in each group's direct membership.
-Text shows up to 12 groups and three members per group. JSON and YAML return the full `hosts` and `groups`,
-counts, `draft` and `review` under `data.kind=pig.inventory.summary/v1`.
+The table shows one row per IPv4 address, even when a node belongs to several groups.
+The first five columns are `NODE`, `PGSQL`, `INFRA`, `ETCD` and `MINIO`.
+PIG adds `VAULT`, `REDIS`, `KAFKA`, `MYSQL`, `JUICE`, `MONGO` and `APP` only when declared.
+For example, `pg-meta-1` is instance 1 of the `pg-meta` cluster. A `-` means no instance name
+could be determined. A `?` marks a conflict. Narrow terminals repeat `NODE` beside the remaining columns.
 
-PIG flags a draft for missing IPv4 hosts, unresolved host keys, known sample addresses or sample credentials.
-A real lab address such as `10.10.10.10` can trigger the same warning. Review the file with [`pig inv edit`](#inv-edit).
-A successful summary means PIG could read the declarations. Use [`pig inv check`](#inv-check) for readiness or `pig inv list` for key types.
+PostgreSQL primaries appear in orange and replicas in green. With `NO_COLOR=1` or redirected output,
+the name includes the role, such as `pg-meta-1 (primary)`. Roles come from the static Inventory.
+PIG does not run Ansible or contact hosts. Use [`pig inv check`](#inv-check) to check deployment readiness.
+
+**Module details.** Pass a column name in any case, such as `pig inv su MinIO`. The heading gives
+the cluster and instance totals. Each cluster shows its explicit settings once, followed by the
+instances and their own settings. An undeclared module returns zero clusters and zero instances.
+
+PIG starts with the module's keys in `all.vars` and applies parent and child group `vars` in order.
+Each override replaces the entire value, including a list or map. Host overrides stay on the instance
+row. For example, if `all.vars` sets `pg_version: 17` and `pg_conf: oltp.yml`, a cluster that sets
+`pg_version: 18` inherits the tuning profile. A custom port on one replica appears only on its row.
+
+```text
+pg-sales · 2 instances
+│  ID         pg_cluster=pg-sales
+│  INSTALL    pg_version=18
+│  BOOTSTRAP  pg_conf=oltp.yml
+├─ pg-sales-1  192.0.2.1  pg_seq=1  pg_role=primary
+╰─ pg-sales-2  192.0.2.2  pg_seq=2  pg_role=replica  pg_port=5433
+```
+
+PIG uses a built-in index of Pigsty CMDB parameter names and sections. For example, `patroni_port`,
+`pgbouncer_enabled` and `pgbackrest_method` all belong to `PGSQL`. Undeclared defaults and
+unrecognized global keys are omitted. PIG hides credentials, connection strings and unsupported
+scalar values as `<hidden>`. Maps and lists show their size.
+
+- `NODE` groups hosts by `node_cluster`, defaulting to `nodes`. A host appears once.
+- `REDIS` uses `redis_cluster` and `redis_node` in the table. In detail, each port in `redis_instances` counts as an instance, such as `redis-ms-1-6379`.
+- `JUICE` groups mounts by the filesystem names in `juice_instances`.
+
+**Structured output.** With a module, `-o json` and `-o yaml` return `data.kind=pig.inventory.module/v1`,
+`module`, `cluster_count`, `instance_count` and `clusters`. Each cluster reports its instance count and
+members. Results include source groups, host addresses, known PostgreSQL roles and variable names.
+Display labels derived from values and the settings themselves stay out of structured output.
+
+Without a module, use `-o json` or `-o yaml` for the full `hosts` and `groups`, direct group membership, counts,
+`draft` and `review` under `data.kind=pig.inventory.summary/v1`. PIG sets `draft` when there are no IPv4 hosts,
+host keys cannot be resolved, or the file contains known sample addresses or credentials.
+A lab address such as `10.10.10.10` can match this rule. Check `data.review` and edit the file with [`pig inv edit`](#inv-edit).
 
 ## inv status / list / show {#inv-status-list-show}
 

@@ -15,6 +15,7 @@ draft: false
 > **此前修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。多行编辑和导出校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **集群标识和主库计数：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），尚未发布。<br>
 > **声明摘要与草稿判断：** 已在 [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
+> **节点总览与模块详情** 已于 2026-12-13 在 [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) 中实现（Implemented），尚未发布。<br>
 > **PostgreSQL 参数与对象校验** 已在 [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) 实现（Implemented），尚未发布。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
@@ -101,6 +102,24 @@ CMDB 导出将规范 JSON 数字转换为 YAML 1.1 格式：普通整数仍为�
 [`inv summary`](/zh/inventory/#inv-summary) 从文档中投影去重后的 IPv4 主机、组的直接成员、模块和受限角色。
 同一份声明供模板地址绑定、`inv check` 和[部署预览](/zh/design/sty-deployment-flow/)使用。摘要不执行清单脚本、不读取运行状态，也不回显任意变量。
 
+2026-12-13 的修订将 `st`、`su`、`ls` 分别作为 `status`、`summary`、`list` 的简写。
+总览固定前五列，方便对照不同清单上的主机。其他模块只在声明时占一列。
+一个 Redis 节点可以运行多个进程，因此总览只列一次节点名，`inv su redis` 再按端口展开。
+同一个 JUICE 文件系统可以挂载到多台主机，因此用文件系统名将这些挂载归到一起。
+传入模块名后，查看的单位变为集群及其成员，模块名不区分大小写。
+
+参数归属依据 [CMDB 参数目录](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/files/cmdb.sql#L1284-L1297)。
+只匹配前缀会漏掉属于 PGSQL 的 Patroni、PgBouncer 和 pgBackRest 参数。
+内置索引为每个参数名保存编号、模块、分区和类型，支持离线查看，也避免把默认值带进索引。
+用固定版本的 Pigsty 源码运行 `go generate ./internal/pigstyparam` 可重新生成索引。
+
+集群视图先从 `all.vars` 选出本模块显式声明的参数，再由最近一层组声明逐键覆盖。
+空集合、`false`、`0` 和 `null` 都能覆盖上层的值。主机对参数的覆盖留在实例行，避免把单台主机的端口或角色当成整个集群的设置。
+同一集群在同层分组中对同一参数给出不同的显示值时，用 `?` 标记冲突。
+
+默认的 `pig.inventory.summary/v1` 保留原有字段。模块查询用 `pig.inventory.module/v1` 返回计数、成员关系和变量名。
+文本视图可显示经过校验的标识和部分实例设置，隐藏未知标量的取值，避免把整组配置展开到每个实例上。
+
 样例地址检查限定在 `10.10.10.0/24` 的已知位置，末段为 9–19、21–29、31–33、41–43、51–52、61–62、71–72。
 只在主机键和管理地址查找这些位置。在标量中检查已知样例密码，跳过注释。草稿仍可编辑。
 `inv check` 在草稿上跳过远端探测，若没有其他错误则返回 `200708`，退出 8。
@@ -111,9 +130,15 @@ CMDB 导出将规范 JSON 数字转换为 YAML 1.1 格式：普通整数仍为�
 换来的结果是可审阅差异：未选择部分逐字节稳定，无效 YAML 无法落盘，并发修改不会被静默覆盖。
 
 Inventory 可以包含自定义凭据字段，无法仅凭字段名可靠脱敏。
-因此，`show` 输出所选声明的原始文本；元数据与校验命令则省略声明值。
+用 `show` 查看所选声明的原始文本。结构化查询和校验结果省略任意变量的取值。
 
 ## 验证与演进 {#verification}
+
+用[完整高可用模板](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/ha/full.yml)
+对照 `pig inv su` 和 `pig inv su redis`。4 个 Redis 节点分属 3 个集群，共声明了 11 个端口。
+实例名可与 [Redis 监控目标](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/roles/redis/tasks/main.yml#L60-L68)核对。
+用 [Vibe 模板](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/vibe.yml#L108)
+检查 `pig inv su juice` 能否识别挂载并隐藏元数据连接地址。
 
 2026-12-12 的校验用例覆盖嵌套声明、实例覆盖、加密设置、非法参数名和编辑失败。
 使用 [Pigsty 配置模板](https://github.com/pgsty/pigsty/tree/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/conf) 检查 `NOLOGIN` 角色是否触发了多余的密码警告。
