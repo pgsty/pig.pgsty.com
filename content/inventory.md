@@ -1,45 +1,40 @@
 ---
 title: "pig inventory"
-description: "View, edit, and validate the Pigsty Inventory (pigsty.yml) without breaking its formatting or exposing its passwords"
+description: "Identify the active Pigsty Inventory, review declared instances, and edit, validate or compare configuration files"
 weight: 155
 icon: fas fa-list-check
 categories: [Reference]
 tags: [inventory, sty]
 ---
 
-`pigsty.yml` declares every host, cluster, and parameter that Pigsty deploys, and it also holds
-the passwords. Editing it by hand is easy to get wrong: a stray indent or a duplicate key can break
-the next deployment, and printing the file to look at its structure prints every secret too.
-
-`pig inventory` (alias `pig inv`) gives you safer tools for that file. It lists the topology
-without values, edits one fragment while leaving the rest of the file, comments and formatting
-included, as it was, validates the result against Pigsty's rules before you deploy, and compares two inventories without
-showing their values. The experimental `cmdb` commands move the Inventory into and out of Pigsty's
-PostgreSQL CMDB.
+Use `pig inventory` (alias `pig inv`) to inspect and edit Pigsty's deployment declarations in `pigsty.yml`.
+Start with `inv info` to identify the source, then use `inv desc` to see which instances belong on each host.
+Use `inv validate` to check the file and [`sty check`](/sty/#sty-check) to check deployment readiness.
 
 | Command | Alias | Purpose |
 |:---|:---|:---|
-| [`inv status`](#inv-status-list-show) | `st` | Show which Inventory file is in use |
-| [`inv summary [SELECTOR]...`](#inv-summary) | `su` | See instances by node or inspect modules and named clusters |
+| [`inv info`](#inv-status-list-show) | `i` | Identify the selected source, its path and readability |
+| [`inv desc [MODULE\|CLUSTER]...`](#inv-desc) | `d`, `de` | See instances by node or inspect modules and named clusters |
 | [`inv list`](#inv-status-list-show) | `ls` | Show groups, hosts, and keys with their value types, not their values |
-| [`inv show`](#inv-status-list-show) | | Print the YAML as is, passwords included |
+| [`inv show`](#inv-status-list-show) | `s` | Print the YAML as is, passwords included |
 | [`inv edit`](#inv-edit) | `e` | Edit the whole file or one fragment in `$EDITOR` |
 | [`inv validate`](#inv-validate) | `v` | Check the file against Pigsty's rules |
-| [`inv check`](#inv-check) | `ck` | Check that the controller, and optionally the targets, are ready to deploy |
-| [`inv diff`](#inv-diff) | | Compare declarations with another Inventory, without values |
-| [`inv cmdb`](#inv-cmdb) | | Exchange the Inventory with the PostgreSQL CMDB (experimental) |
+| [`inv diff FILE`](#inv-diff) | `df` | Compare declarations with another Inventory, without values |
+| [`inv cmdb`](#inv-cmdb) | `c` | Exchange the Inventory with the PostgreSQL CMDB (experimental) |
 {.full-width}
 
 ## Quick start {#quick-start}
 
 ```bash
-pig inv st                   # which file is active?
-pig inv su                   # which instances share each host?
-pig inv su PGSQL             # which instances belong to each PostgreSQL cluster?
+pig inv i                    # which file is active?
+pig inv d                    # which instances share each host?
+pig inv d PGSQL              # which instances belong to each PostgreSQL cluster?
+pig inv de pg-meta           # which settings does pg-meta declare?
 pig inv ls --depth 2         # what groups and hosts does the Inventory declare?
 pig inv edit pg-meta         # edit only the pg-meta cluster
-pig inv validate             # check it before deploying
-pig inv check -p ssh --sudo  # can the controller reach the hosts and use sudo?
+pig inv validate             # validate the file on its own
+pig inv df candidate.yml     # compare the active Inventory with a candidate
+pig sty check -p ssh --sudo  # can the controller reach the hosts and use sudo?
 ```
 
 `show` and interactive `edit` require text output. For a structured edit result, supply the YAML with `--from FILE` or `--from -`. See [scripts and agents](/cmd/#automation).
@@ -60,18 +55,23 @@ Every PIG command that reads the Inventory, including [`pig sty deploy`](/sty/#s
 
 Select the Pigsty directory with `-H, --home`, `PIGSTY_HOME`, or the `home` configuration key, in that order. Each accepts `~/` and resolves relative paths from the caller's working directory. PIG searches `~/pigsty` only when all three are unset. An explicit `-i` can select a file outside that directory.
 
-`pig inv status` identifies dynamic sources. Content inspection and editing require a static YAML file.
+`pig inv info` identifies dynamic sources. Content inspection and editing require a static YAML file.
 [`pig do`](/do/) can also pass a directory or script to Ansible. [`pig sty deploy`](/sty/#sty-deploy) requires a regular file.
 
-## inv summary {#inv-summary}
+<div id="inv-summary"></div>
+
+## inv desc {#inv-desc}
+
+Use `pig inv desc`, `pig inv d` or `pig inv de` to read one static Inventory. With no arguments, each shows the instances on every node.
+Pass a module or cluster name to inspect its declared members and settings. Use [`pig inv df FILE`](#inv-diff) to compare two files.
 
 ```bash
-pig inv summary
-pig inv su PGSQL ETCD MINIO
-pig inv su infra etcd minio
-pig inv su pg-meta pg-test ETCD
-pig inv su kf-test redis-ms jfs
-pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+pig inv desc
+pig inv d PGSQL ETCD MINIO
+pig inv d infra etcd minio
+pig inv de pg-meta pg-test ETCD
+pig inv d kf-test redis-ms jfs
+pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
 The table shows one row per IPv4 address, even when a node belongs to several groups.
@@ -82,7 +82,7 @@ could be determined. A `?` marks a conflict. Narrow terminals repeat `NODE` besi
 
 PostgreSQL primaries appear in orange and replicas in green. With `NO_COLOR=1` or redirected output,
 the name includes the role, such as `pg-meta-1 (primary)`. Roles come from the static Inventory.
-PIG does not run Ansible or contact hosts. Use [`pig inv check`](#inv-check) to check deployment readiness.
+PIG does not run Ansible or contact hosts. Use [`pig sty check`](/sty/#sty-check) to check deployment readiness.
 
 **Choosing what to inspect.** Pass one or more module names or cluster names.
 PIG prints each selection in order, including repeats. An unknown name fails the whole command
@@ -100,7 +100,7 @@ If several modules declare the same name, a PostgreSQL cluster takes precedence.
 cluster takes precedence over a matching `node_cluster`. For other conflicts, select one of
 the uppercase modules listed in the error. An Ansible group name alone does not select a cluster.
 
-**Module details.** Pass a column name such as `pig inv su MINIO`. The heading gives
+**Module details.** Pass a column name such as `pig inv d MINIO`. The heading gives
 the cluster and instance totals. Each cluster lists its instances, addresses and host overrides first.
 The merged cluster settings follow, with related parameters on the same line where space permits.
 An undeclared module returns zero clusters and zero instances.
@@ -112,7 +112,7 @@ row. For example, if `all.vars` sets `pg_version: 17` and `pg_conf: oltp.yml`, a
 
 **PostgreSQL cluster details.** Selecting a cluster by name expands `pg_users` and `pg_databases`
 in text output. The names appear in declaration order. Only the `name` field is shown, with
-`<hidden>` for entries without a readable, safe name. For example, `pig inv su pg-sales` can show
+`<hidden>` for entries without a readable, safe name. For example, `pig inv de pg-sales` can show
 the following cluster.
 
 ```text
@@ -163,22 +163,25 @@ Without arguments, use `-o json` or `-o yaml` for the full `hosts` and `groups`,
 host keys cannot be resolved, or the file contains known sample addresses or credentials.
 A lab address such as `10.10.10.10` can match this rule. Check `data.review` and edit the file with [`pig inv edit`](#inv-edit).
 
-## inv status / list / show {#inv-status-list-show}
+## inv info / list / show {#inv-status-list-show}
 
 ```bash
-pig inv status                  # active path and source type
-pig inv list                    # whole topology with value types
-pig inv list pg-meta --depth 1  # one cluster, one level deep
-pig inv show pg-meta            # the cluster's YAML, as written
+pig inv info                    # active path and source type
+pig inv list                    # YAML paths and value types
+pig inv list pg-meta --depth 1  # one level under the pg-meta group
+pig inv show pg-meta            # the group's YAML, as written
 ```
 
-`status` reports the selected path and its source without executing a dynamic Inventory.
-For readable static YAML, `static_commands` lists `summary` and the other available operations.
+`info` reports the selected source without executing it. Even a missing file can be reported successfully.
+Check `data.source.exists` and `data.source.readable` in the `pig.inventory.status/v1` result.
+For readable static YAML, `static_commands` lists `desc` and the other available operations.
+
 `list` shows the structure (groups, hosts, keys, and whether each value is a string, number, list,
 and so on). Its output includes group names, host names, and IP addresses.
 
-`show` prints the YAML exactly as written, including passwords. Treat its output like the file
-itself. `show -o json` and `show -o yaml` return an argument error before reading the file.
+`inv s` prints the original YAML, including passwords. Treat this output like the file itself.
+`show -o json` and `show -o yaml` return an argument error before reading the file.
+Use `inv d` to inspect instances with sensitive values hidden.
 
 ## Selectors {#selectors}
 
@@ -268,46 +271,20 @@ For PostgreSQL cluster members, a host can inherit `pg_cluster`, `pg_seq` and `p
 
 A complete inventory must have exactly one `primary` per `pg_cluster`, including members declared in different groups. A parent group may contain only child groups. Leaf groups still need hosts. PIG follows direct YAML aliases to plain string values for `pg_cluster` and `pg_role`. If an unresolved identity could supply the primary, PIG reports `UNVERIFIABLE` and leaves the zero-primary check open. Two known primaries always fail validation. Use the rendered inventory to check unresolved members.
 
-## inv check {#inv-check}
+### Deployment readiness {#inv-check}
 
-Validation tells you whether the file is right; `check` tells you whether the environment is ready
-to use it. By default it runs only local checks: Inventory validation, the Pigsty directory layout,
-and the required tools on the controller. Profiles add more:
-
-```bash
-pig inv check                   # local checks only
-pig inv ck -p ansible           # also parse with ansible-inventory
-pig inv ck -p network           # also probe network reachability of the hosts
-pig inv ck -p ssh --user admin  # also try an SSH login to each host
-pig inv ck -p ssh --sudo        # SSH, plus sudo -n true on each host
-```
-
-| Option | Short | Description |
-|:---|:---|:---|
-| `--profile` | `-p` | Extra checks: `ansible`, `network`, `ssh`; combine with commas |
-| `--user` | | SSH user (default: the user running the command) |
-| `--port` | | SSH or TCP port to probe (default `22`) |
-| `--sudo` | | With `ssh`, also run `sudo -n true` |
-{.full-width}
-
-The SSH probe runs only `true` (and `sudo -n true` with `--sudo`) on each host. Failed logins still
-appear in the target's authentication logs and count toward lockout limits. `--user` and `--port`
-are taken from the command line only; they are not read from `ansible_user` or `ansible_port` in the
-Inventory.
-
-A [draft](#inv-summary) returns nonzero and `ready=false` even if validation passed.
-Local checks and the requested Ansible parse still run. Network, SSH and sudo probes are skipped.
-Use [`pig sty verify`](/sty/#sty-verify) for service checks after deployment.
+Use [`pig sty check`](/sty/#sty-check) to check the controller and optionally the target hosts.
+It includes the default checks from `pig inv validate`.
 
 ## inv diff {#inv-diff}
 
-Compare the active Inventory with another file. The output lists declarations that were added,
-removed, or changed, by path and value type, without printing any values, so you can review a
-change before you replace the file.
+`pig inv diff FILE` (alias `pig inv df FILE`) compares the active Inventory with another file.
+Use `-i` to select the first file explicitly. The output lists added, removed and changed
+declarations by path and value type without printing the values.
 
 ```bash
 pig inv diff other.yml
-pig inv diff other.yml -o json
+pig inv df -i current.yml other.yml -o json
 ```
 
 ## inv cmdb (experimental) {#inv-cmdb}
@@ -318,7 +295,7 @@ schemas defined in `files/cmdb.sql`, with `inventory.sh` as the Ansible inventor
 
 | Subcommand | What it does |
 |:---|:---|
-| `check` | Read-only: check the CMDB contents, optionally against a static Inventory |
+| `check [FILE]` / `ck` | Check the CMDB projection. Pass a file to compare its declarations with the CMDB |
 | `init` | Apply `files/cmdb.sql`, replacing the `pigsty` and `pglog` schemas |
 | `load` | Replace all declarations in the CMDB with the static Inventory, in one transaction |
 | `dump` | Write the CMDB contents out as a static Inventory file |
@@ -330,7 +307,7 @@ schemas defined in `files/cmdb.sql`, with `inventory.sh` as the Ansible inventor
 pig inv cmdb init --plan         # preview what init would replace
 pig inv cmdb init                # create the schemas
 pig inv cmdb load                # copy pigsty.yml into the CMDB
-pig inv cmdb check               # confirm the CMDB matches the file
+pig inv c ck ./pigsty.yml        # compare the CMDB with this file
 pig inv cmdb enable              # switch Ansible to the CMDB
 pig inv cmdb dump -f pigsty.yml  # export the CMDB back to a file
 pig inv cmdb disable             # switch back to pigsty.yml

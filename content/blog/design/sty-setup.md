@@ -83,4 +83,4 @@ Test doubles verify the privilege boundary and guard against running a deploymen
 ## Status {#status}
 
 This decision accepts the standard installation workflow from the [PIG 2.0 direction](/design/pig-2-product-direction/).
-Catalog locking and runtime diagnostics remain separate decisions. Run [`sty verify`](/sty/#sty-verify) independently after deployment.
+Catalog locking and runtime diagnostics remain separate decisions. Run [`sty status`](/sty/#sty-status) independently after deployment.

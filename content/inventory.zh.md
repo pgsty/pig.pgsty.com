@@ -1,42 +1,40 @@
 ---
 title: "pig inventory"
-description: "查看、编辑和校验 Pigsty 配置清单（pigsty.yml），不破坏格式，也不泄露密码"
+description: "确认 Pigsty 配置清单的来源，查看声明的实例，编辑、校验和比较配置文件"
 weight: 155
 icon: fas fa-list-check
 categories: [参考]
 tags: [inventory, sty]
 ---
 
-`pigsty.yml` 声明了 Pigsty 要部署的每台主机、每个集群和每项参数，密码也都写在里面。手工修改很容易出错：
-缩进错一格、多一个重复的键，下一次部署就可能失败；想看一眼集群结构而 `cat` 整个文件，又会把所有密码一起打印出来。
-
-`pig inventory`（别名 `pig inv`）为这个文件提供了更稳妥的工具：只列结构不显示取值；只编辑其中一个片段，
-文件其余部分连同注释和格式保持原样；部署前按 Pigsty 的规则校验；对比两份配置清单而不暴露取值。实验性的 `cmdb`
-子命令负责在配置清单和 Pigsty 的 PostgreSQL CMDB 之间导入导出。
+`pig inventory`（简写 `pig inv`）用来查看和编辑 Pigsty 的配置清单 `pigsty.yml`。
+先用 `inv info` 确认清单来源，再用 `inv desc` 核对每台主机上要部署的实例。
+检查文件用 `inv validate`，检查部署条件用 [`sty check`](/zh/sty/#sty-check)。
 
 | 命令 | 别名 | 用途 |
 |:---|:---|:---|
-| [`inv status`](#inv-status-list-show) | `st` | 查看当前使用的是哪一份配置清单 |
-| [`inv summary [SELECTOR]...`](#inv-summary) | `su` | 按节点查看实例，或按名称查看模块和集群的详情 |
+| [`inv info`](#inv-status-list-show) | `i` | 确认清单来源、路径和可读性 |
+| [`inv desc [MODULE\|CLUSTER]...`](#inv-desc) | `d`、`de` | 按节点查看实例，或按名称查看模块和集群的详情 |
 | [`inv list`](#inv-status-list-show) | `ls` | 列出分组、主机和键及其取值类型，不显示取值 |
-| [`inv show`](#inv-status-list-show) | | 原样打印 YAML，包括密码 |
+| [`inv show`](#inv-status-list-show) | `s` | 原样打印 YAML，包括密码 |
 | [`inv edit`](#inv-edit) | `e` | 在 `$EDITOR` 中编辑整个文件或其中一个片段 |
 | [`inv validate`](#inv-validate) | `v` | 按 Pigsty 的规则校验文件 |
-| [`inv check`](#inv-check) | `ck` | 检查控制节点（以及可选的目标主机）是否具备部署条件 |
-| [`inv diff`](#inv-diff) | | 与另一份配置清单对比声明差异，不输出取值 |
-| [`inv cmdb`](#inv-cmdb) | | 与 PostgreSQL CMDB 交换配置清单（实验性） |
+| [`inv diff FILE`](#inv-diff) | `df` | 与另一份配置清单对比声明差异，不输出取值 |
+| [`inv cmdb`](#inv-cmdb) | `c` | 与 PostgreSQL CMDB 交换配置清单（实验性） |
 {.full-width}
 
 ## 快速上手 {#quick-start}
 
 ```bash
-pig inv st                               # 当前用的是哪个文件？
-pig inv su                               # 每台主机上有哪些实例？
-pig inv su PGSQL                         # 每个 PostgreSQL 集群有哪些实例？
+pig inv i                                # 当前用的是哪个文件？
+pig inv d                                # 每台主机上有哪些实例？
+pig inv d PGSQL                          # 每个 PostgreSQL 集群有哪些实例？
+pig inv de pg-meta                       # pg-meta 声明了哪些参数？
 pig inv ls --depth 2                     # 声明了哪些分组和主机？
 pig inv edit pg-meta                     # 只编辑 pg-meta 集群
-pig inv validate                         # 部署前先校验
-pig inv check -p ssh --sudo              # 控制节点能否登录各主机并使用 sudo？
+pig inv validate                         # 单独校验清单文件
+pig inv df candidate.yml                 # 对比当前清单和候选文件
+pig sty check -p ssh --sudo              # 控制节点能否登录各主机并使用 sudo？
 ```
 
 `show` 和交互式 `edit` 只接受文本输出。需要结构化编辑结果时，用 `--from FILE` 或 `--from -` 提供 YAML。见[脚本与 Agent](/zh/cmd/#automation)。
@@ -57,18 +55,23 @@ pig inv check -p ssh --sudo              # 控制节点能否登录各主机并�
 
 Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME` 和配置项 `home`。三者都支持 `~/`，相对路径从当前工作目录解析。只有都未指定时才查找 `~/pigsty`。要使用部署目录以外的清单，可以用 `-i` 指定文件。
 
-`pig inv status` 能识别动态来源，查看和编辑内容需要静态 YAML 文件。
+`pig inv info` 能识别动态来源，查看和编辑内容需要静态 YAML 文件。
 [`pig do`](/zh/do/) 也能把目录或脚本交给 Ansible。[`pig sty deploy`](/zh/sty/#sty-deploy) 要求来源是普通文件。
 
-## inv summary {#inv-summary}
+<div id="inv-summary"></div>
+
+## inv desc {#inv-desc}
+
+`pig inv desc`、`pig inv d` 和 `pig inv de` 用法相同。无参数时按节点展示清单中声明的实例。
+指定模块或集群名后，显示对应的成员和配置。要比较两份文件，用 [`pig inv df FILE`](#inv-diff)。
 
 ```bash
-pig inv summary
-pig inv su PGSQL ETCD MINIO
-pig inv su infra etcd minio
-pig inv su pg-meta pg-test ETCD
-pig inv su kf-test redis-ms jfs
-pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+pig inv desc
+pig inv d PGSQL ETCD MINIO
+pig inv d infra etcd minio
+pig inv de pg-meta pg-test ETCD
+pig inv d kf-test redis-ms jfs
+pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
 每个 IPv4 地址占一行，同一节点属于多个组时仍然只列一次。前五列固定为 `NODE`、`PGSQL`、`INFRA`、`ETCD` 和 `MINIO`。
@@ -77,7 +80,7 @@ pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 终端宽度不够时，表格分段显示，每段都保留 `NODE` 列。
 
 PostgreSQL 主库显示为橙色，从库显示为绿色。设置 `NO_COLOR=1` 或重定向输出时，角色写在实例名后面，例如 `pg-meta-1 (primary)`。
-角色来自静态清单。PIG 不运行 Ansible，也不连接主机。检查部署就绪状态用 [`pig inv check`](#inv-check)。
+角色来自静态清单。PIG 不运行 Ansible，也不连接主机。检查部署就绪状态用 [`pig sty check`](/zh/sty/#sty-check)。
 
 **选择模块和集群**　可以混写一个或多个模块名和集群名。PIG 按输入顺序逐项显示，重复的参数也会重复显示。
 只要有一个名字无法识别，整个命令就会以退出码 2 结束，指出出错的参数位置，不输出部分结果。
@@ -92,7 +95,7 @@ PostgreSQL 主库显示为橙色，从库显示为绿色。设置 `NO_COLOR=1` �
 不同模块的集群重名时，PostgreSQL 集群优先。服务集群与 `node_cluster` 同名时，服务集群优先。
 其他重名情况会提示可用的大写模块名。单独的 Ansible 分组名不会当作集群名。
 
-**模块详情**　传入列名即可查看详情，例如 `pig inv su MINIO`。
+**模块详情**　传入列名即可查看详情，例如 `pig inv d MINIO`。
 首行给出集群数和实例总数。每个集群先逐行列出实例名、地址和实例变量，再显示合并后的集群参数。
 同组参数尽量排在一行，换组时另起一行。未声明的模块返回 0 个集群、0 个实例。
 
@@ -101,7 +104,7 @@ PIG 从 `all.vars` 中选出属于该模块的参数，再依次应用父组和�
 如果单独给某个从库改了端口，这个端口只出现在该实例所在行。
 
 **PostgreSQL 集群详情**　按集群名查询时，文本输出会展开 `pg_users` 和 `pg_databases`，按声明顺序列出用户名和数据库名。
-每项只取 `name` 字段，缺失或无法安全展示的名称显示为 `<hidden>`。例如，`pig inv su pg-sales` 可以看到下面的集群信息。
+每项只取 `name` 字段，缺失或无法安全展示的名称显示为 `<hidden>`。例如，`pig inv de pg-sales` 可以看到下面的集群信息。
 
 ```text
 pg-sales · 2 instances
@@ -147,20 +150,23 @@ PIG 按内置的 Pigsty CMDB 目录给参数分组。例如 `patroni_port`、`pg
 没有声明 IPv4 主机、主机键无法解析为 IPv4、仍有已知样例地址或样例密码时，`data.draft` 为 `true`。
 实验室实际使用的地址也可能命中样例规则，例如 `10.10.10.10`。用 `data.review` 核对原因，按需用 [`pig inv edit`](#inv-edit) 修改。
 
-## inv status / list / show {#inv-status-list-show}
+## inv info / list / show {#inv-status-list-show}
 
 ```bash
-pig inv status                          # 当前路径与来源类型
-pig inv list                            # 完整拓扑及取值类型
-pig inv list pg-meta --depth 1          # 单个集群，只看一层
-pig inv show pg-meta                    # 该集群的原始 YAML
+pig inv info                            # 当前路径与来源类型
+pig inv list                            # YAML 路径和取值类型
+pig inv list pg-meta --depth 1          # 只看 pg-meta 分组下的一层
+pig inv show pg-meta                    # 该分组的原始 YAML
 ```
 
-`status` 显示路径和来源，不执行动态清单。可读的静态 YAML 来源会在 `static_commands` 中列出 `summary` 等可用操作。
-`list` 展示结构，即分组、主机、
-键，以及每个值是字符串、数字还是列表等类型。输出中仍含组名、主机名和 IP 地址。
+`info` 显示清单来源，不执行动态脚本。文件缺失时也能成功返回来源信息。
+脚本需检查 `pig.inventory.status/v1` 结果中的 `data.source.exists` 和 `data.source.readable`。
+可读的静态 YAML 来源会在 `static_commands` 中列出 `desc` 等可用操作。
 
-`show` 原样打印 YAML，密码也在其中。对待它的输出要像对待文件本身一样，避免写入日志。指定 `-o json` 或 `-o yaml` 时，命令在读取文件前便返回参数错误。
+`list` 列出分组、主机、键及其取值类型。输出中仍含组名、主机名和 IP 地址。
+
+`inv s` 原样打印 YAML，密码也在其中。避免将原文写入日志。`show` 指定 `-o json` 或 `-o yaml` 时会在读取文件前返回参数错误。
+查看实例和脱敏后的参数用 `inv d`。
 
 ## 选择器 {#selectors}
 
@@ -246,42 +252,18 @@ PostgreSQL 集群成员可以从所在组、最近声明该字段的上级组或
 
 校验完整清单时，同一 `pg_cluster` 的成员合计必须恰有一个 `primary`，即使成员分布在多个组里。父组可以只包含子组，叶子组仍须声明主机。PIG 会解析 `pg_cluster` 和 `pg_role` 中直接指向普通字符串的 YAML 别名。如果无法确定归属的成员可能是主库，PIG 会报告 `UNVERIFIABLE`，暂不判定集群缺少主库。已经确认有两个主库时仍会报错。请在渲染后的清单中核对未确定的成员。
 
-## inv check {#inv-check}
+### 部署前检查 {#inv-check}
 
-校验回答「文件写得对不对」，`check` 回答「环境能不能用它部署」。默认只做本地检查：配置清单校验、
-Pigsty 目录结构，以及控制节点上必需的工具。用 profile 追加更多检查：
-
-```bash
-pig inv check                            # 只做本地检查
-pig inv ck -p ansible                    # 追加 ansible-inventory 解析
-pig inv ck -p network                    # 追加目标主机网络连通性探测
-pig inv ck -p ssh --user admin           # 追加到各主机的 SSH 登录探测
-pig inv ck -p ssh --sudo                 # SSH 探测，并在各主机上执行 sudo -n true
-```
-
-| 参数 | 简写 | 说明 |
-|:---|:---|:---|
-| `--profile` | `-p` | 追加检查：`ansible`、`network`、`ssh`，可用逗号组合 |
-| `--user` | | SSH 用户（默认为执行命令的用户） |
-| `--port` | | 探测的 SSH/TCP 端口（默认 `22`） |
-| `--sudo` | | 配合 `ssh`，额外执行 `sudo -n true` |
-{.full-width}
-
-SSH 探测在每台主机上只执行 `true`（加 `--sudo` 时再执行 `sudo -n true`）。但登录失败仍会记入目标主机的
-认证日志，并计入登录锁定次数。`--user` 和 `--port` 只取命令行的值，不会从配置清单的 `ansible_user`、
-`ansible_port` 推断。
-
-[草稿](#inv-summary) 会让 `check` 返回非零状态和 `ready=false`，即使静态校验已通过。
-本地工具和所选的 Ansible 解析仍会检查，网络、SSH 和 sudo 探测跳过。部署后检查服务用 [`pig sty verify`](/zh/sty/#sty-verify)。
+用 [`pig sty check`](/zh/sty/#sty-check) 检查控制节点和可选的目标主机。它已包含 `pig inv validate` 的默认校验。
 
 ## inv diff {#inv-diff}
 
-将当前配置清单与另一个文件对比，按路径和取值类型列出新增、删除和变更的声明，不打印任何取值。替换文件之前，
-可以先用它审一遍改动。
+`pig inv diff FILE`（简写 `pig inv df FILE`）将当前配置清单与另一个文件对比。
+用 `-i` 可以指定第一份文件。输出按路径和取值类型列出新增、删除和变更的声明，不打印任何取值。
 
 ```bash
 pig inv diff other.yml
-pig inv diff other.yml -o json
+pig inv df -i current.yml other.yml -o json
 ```
 
 ## inv cmdb（实验性） {#inv-cmdb}
@@ -292,7 +274,7 @@ Pigsty 可以把配置清单存进 PostgreSQL 而不是 `pigsty.yml`：使用 `f
 
 | 子命令 | 作用 |
 |:---|:---|
-| `check` | 只读：检查 CMDB 内容，可选与静态配置清单比对 |
+| `check [FILE]` / `ck` | 只读核对 CMDB 投影。给出文件时再对比清单声明 |
 | `init` | 执行 `files/cmdb.sql`，替换 `pigsty` 与 `pglog` 模式 |
 | `load` | 在一个事务内，用静态配置清单替换 CMDB 中的全部声明 |
 | `dump` | 把 CMDB 内容导出为静态配置清单文件 |
@@ -304,7 +286,7 @@ Pigsty 可以把配置清单存进 PostgreSQL 而不是 `pigsty.yml`：使用 `f
 pig inv cmdb init --plan                 # 预览 init 会替换什么
 pig inv cmdb init                        # 创建模式
 pig inv cmdb load                        # 把 pigsty.yml 写入 CMDB
-pig inv cmdb check                       # 确认 CMDB 与文件一致
+pig inv c ck ./pigsty.yml                # 将 CMDB 与指定文件对比
 pig inv cmdb enable                      # 让 Ansible 改用 CMDB
 pig inv cmdb dump -f pigsty.yml          # 把 CMDB 导出回文件
 pig inv cmdb disable                     # 切回 pigsty.yml

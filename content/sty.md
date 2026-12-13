@@ -17,11 +17,12 @@ Older builds may lack some commands and options. Check `pig sty --help` and `pig
 
 ```bash
 pig sty setup           # prepare the project, Ansible and Inventory
-pig inv summary         # check the instances and roles on each node
+pig inv desc            # check the instances and roles on each node
+pig sty check           # check local readiness after any edits
 pig sty deploy --plan   # review the playbook and targets
 ```
 
-Run `pig sty deploy` when the scope is correct. Then check services with `pig sty verify`.
+Run `pig sty deploy` when the scope is correct. Then check services with `pig sty status`.
 For `slim` or `infra`, include the [`--playbook`](#sty-deploy) suggested by setup in both commands that invoke deploy.
 
 To select an offline package or generate a candidate file, prepare the project in separate steps.
@@ -43,8 +44,9 @@ See the [Pigsty installation guide](https://pigsty.io/docs/setup/install/) for h
 | [`sty init`](#sty-init) | Download and extract Pigsty |
 | [`sty boot`](#sty-boot) | Prepare Ansible, repositories and offline packages |
 | [`sty conf`](#sty-conf) | Generate and validate an Inventory from a template |
+| [`sty check`](#sty-check) / `ck` | Check the Inventory, controller and optional target hosts |
 | [`sty deploy`](#sty-deploy) | Preview or run an installation playbook |
-| [`sty verify`](#sty-verify) | Check declared services from the controller |
+| [`sty status`](#sty-status) / `st` / [`sty verify`](#sty-verify) | Check declared services from the controller |
 | [`sty list`](#sty-list) / [`sty get`](#sty-get) | List or download Pigsty releases |
 | [`sty grafana`](#sty-grafana) | Load, export and clean Grafana dashboards. Alias `gf` |
 {.full-width}
@@ -125,7 +127,7 @@ Both `-s` and build templates reject explicit addresses.
   To regenerate, use [sty conf](#sty-conf) with `-O` and an unused path, then compare with [inv diff](/inventory/#inv-diff).
   For a template with custom passwords, choose `--generate` or `--generate=false` explicitly.
 - Setup rejects global `-i`. If the environment, PIG configuration or `ansible.cfg` selects another Inventory, a dynamic script or CMDB,
-  inspect `pig inv status -H <Home>` and use the individual commands.
+  inspect `pig inv info -H <Home>` and use the individual commands.
 
 ### Reading the result {#setup-result}
 
@@ -147,11 +149,11 @@ or with structured output. Missing confirmation exits with code 7.
 
 `-o json` or `-o yaml` returns a single result with `data.kind` set to `pig.sty.setup/v1`. In automation check both `success` and `data.local_ready`.
 A draft created with `-s` or an Inventory with sample credentials or placeholder addresses can pass full static validation
-and the [Ansible profile of inv check](/inventory/#inv-check) with `local_ready=false`.
+and the [Ansible profile of sty check](#sty-check) with `local_ready=false`.
 
 `data.hosts` counts declared hosts. The terminal and `next_actions` include `-H` for an explicit or non-default Home.
 
-- Drafts suggest only `pig inv edit`. Check `data.review` in [`pig inv summary -o json`](/inventory/#inv-summary) for sample addresses or credentials.
+- Drafts suggest only `pig inv edit`. Check `data.review` in [`pig inv desc -o json`](/inventory/#inv-desc) for sample addresses or credentials.
 - A ready new Inventory suggests an optional edit and a deployment or preview command. For `slim` and `infra`, it includes the appropriate `--playbook`.
 - A reused Inventory may have no reliable template history. Review the scope with `pig sty deploy --plan` first.
 
@@ -221,7 +223,7 @@ once. Set `PIG_NO_SUDO=1` to disable that.
    and neither `~/.ssh/id_ecdsa` nor `~/.ssh/id_ecdsa.pub` exists, it creates an ECDSA P-384 pair there.
 1. Keeps the selected project across sudo. If no project was selected and the invoking user's `~/pigsty` is missing, boot tries to initialize it.
 
-On boot, `-p` selects an offline package. Use `-H` for the project. If an Inventory exists, review it with `pig inv summary` before regenerating it.
+On boot, `-p` selects an offline package. Use `-H` for the project. If an Inventory exists, review it with `pig inv desc` before regenerating it.
 
 A failure to get Ansible working fails the command. Problems with SSH, the locale, or `~/pigsty`
 produce warnings so you can fix them by hand.
@@ -324,8 +326,8 @@ PIG stops if it detects a change after confirmation. To keep the current Invento
 
 ```bash
 pig sty conf trio -H /srv/pigsty -g -O candidate.yml --ip 10.0.0.10,10.0.0.11,10.0.0.12
-pig inv diff /srv/pigsty/candidate.yml -H /srv/pigsty
-pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml
+pig inv df /srv/pigsty/candidate.yml -H /srv/pigsty
+pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml
 ```
 
 `-O` selects the output file only. To continue with the candidate, select it with `-i` on later commands.
@@ -377,6 +379,39 @@ identifiers, and warnings.
 With standalone `conf`, `ip_replacements` can include substitutions in references or comments.
 If PIG warns about unused host addresses, review the deployment plan. Edit the Inventory first if `draft=true`.
 
+## sty check {#sty-check}
+
+Run `pig sty check` (alias `pig sty ck`) before deployment. By default it runs the static checks from
+[`inv validate`](/inventory/#inv-validate), checks the Pigsty project layout and verifies that the controller
+has `ansible-playbook` and `ssh`. Only `-p network` and `-p ssh` contact target hosts.
+
+```bash
+pig sty check                   # local checks only
+pig sty ck -p ansible           # also parse with ansible-inventory
+pig sty ck -p network           # also probe network reachability of the hosts
+pig sty ck -p ssh --user admin  # also try an SSH login to each host
+pig sty ck -p ssh --sudo        # SSH, plus sudo -n true on each host
+```
+
+| Option | Short | Description |
+|:---|:---|:---|
+| `--profile` | `-p` | Combine `ansible`, `network` and `ssh` with commas |
+| `--user` | | SSH user (default: the user running the command) |
+| `--port` | | SSH or TCP port to probe (default `22`) |
+| `--sudo` | | With `ssh`, also run `sudo -n true` |
+{.full-width}
+
+The SSH probe runs only `true` (and `sudo -n true` with `--sudo`) on each host. Failed logins still
+appear in the target's authentication logs and count toward lockout limits. `--user` and `--port`
+apply only to the requested probes. PIG does not infer them from `ansible_user` or `ansible_port`.
+
+A [draft](/inventory/#inv-desc) returns nonzero and `ready=false` even if validation passed.
+Local checks and the requested Ansible parse still run. Network, SSH and sudo probes are skipped.
+Use [`pig sty status`](#sty-status) for service checks after deployment.
+
+In JSON and YAML, read `data.ready` together with `data.profiles`. A passing `local` check alone gives no evidence of remote access.
+The result type remains `pig.inventory.check/v1`.
+
 ## sty deploy {#sty-deploy}
 
 Preview the project, Inventory and playbook. Remove `--plan` from the selected command when the scope is correct.
@@ -399,7 +434,7 @@ The only explicit choices are `deploy.yml`, `slim.yml` and `infra.yml`. Template
 A preview uses the same project, [Inventory source](/inventory/#source-selection) and arguments as execution.
 It reads local files without running an Inventory script, invoking Ansible, contacting hosts or creating a deployment log.
 `inventory hosts` counts declared IPv4 hosts. `direct play targets` estimates direct members of simple plays, with `localhost` shown separately.
-The preview abbreviates long host lists. Use [`pig inv summary -o json`](/inventory/#inv-summary) for all members.
+The preview abbreviates long host lists. Use [`pig inv desc -o json`](/inventory/#inv-desc) for all members.
 Dynamic sources or complex selectors appear as `deferred`. Ansible resolves membership, conditions and delegation at execution.
 The plan flags draft settings and static validation problems.
 
@@ -411,7 +446,7 @@ The plan flags draft settings and static validation problems.
 PIG passes the selected Inventory file to Ansible with `-i`. A missing file fails the command.
 If a complete Ansible recap reports zero processed hosts, PIG reports failure even when Ansible exits successfully.
 When the callback is unavailable or events are incomplete, PIG keeps Ansible's result. It never retries automatically.
-After success, regular text and structured output suggest [`sty verify`](#sty-verify) for static Inventories. Run additional playbooks separately,
+After success, regular text and structured output suggest [`sty status`](#sty-status) for static Inventories. Run additional playbooks separately,
 including `docker.yml` and `app.yml` for `supabase` or `juice.yml` and `vibe.yml` for `vibe`.
 
 ### Reading deployment progress {#deploy-progress}
@@ -491,14 +526,14 @@ If PIG cannot create or finish the log, it warns in text mode and preserves the 
 > transcript for this run. It is separate from `--log-path` and any logging configured in
 > Ansible itself. PIG keeps these files until you remove them. Review them before sharing.
 
-## sty verify {#sty-verify}
+## sty status {#sty-status}
 
-After deployment, check services declared in a static Inventory from the controller.
-If you deployed a candidate, use the same `-H` and `-i`.
+Check the supported services across a static Inventory from the controller at any time.
+If you deployed a candidate, use the same `-H` and `-i`. Use `pig status` to inspect the local environment.
 
 ```bash
-pig sty verify
-pig sty verify -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+pig sty status
+pig sty status -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
 | Service | Observation |
@@ -509,7 +544,7 @@ pig sty verify -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 | VictoriaMetrics | `/health` returns `OK` |
 | etcd | TCP reachability only. This gives no evidence of quorum |
 
-The Inventory must pass static validation and have no [draft warnings](/inventory/#inv-summary).
+The Inventory must pass static validation and have no [draft warnings](/inventory/#inv-desc).
 PIG contacts literal IPv4 host keys only, without SSH or login credentials. Disabled services are skipped.
 Redirected addresses, conflicting ports and unresolved probe settings produce `unknown`. PIG never guesses a target.
 For Patroni over TLS, PIG uses the project's `files/pki/ca/ca.crt`. If no usable project CA is available, PIG marks the check `unknown` and skips that connection.
@@ -518,7 +553,11 @@ PIG runs up to eight checks concurrently, allowing three seconds per check and 3
 The terminal summarizes services and lists issues. JSON and YAML use `data.kind=pig.sty.verify/v1`.
 Each entry in `checks` has status `passed`, `failed`, `unknown` or `disabled`. Failures, incomplete observations and an empty set of applicable checks all return nonzero.
 Application logins, replication lag, backups and recovery require separate checks.
-For controller and SSH readiness before deployment, use [`pig inv check`](/inventory/#inv-check).
+For controller and SSH readiness before deployment, use [`pig sty check`](#sty-check).
+
+### sty verify {#sty-verify}
+
+`pig sty verify` is an alias for `pig sty status` with the same options, result format and exit codes.
 
 ## sty list {#sty-list}
 
@@ -569,8 +608,8 @@ default is `<PIGSTY_HOME>/files/grafana`.
 
 | Command | What it does |
 |:---|:---|
-| `info` | Check Grafana health; with credentials, also report the organization, dashboard counts, and preferences |
-| `list` | List all dashboards in the current organization |
+| `info` / `i` | Check Grafana health; with credentials, also report the organization, dashboard counts, and preferences |
+| `list` / `ls` | List all dashboards in the current organization |
 | `load [PATH]` | Create or update dashboards from local files; other remote dashboards are kept |
 | `boot` | Rename the organization to Pigsty, star the `pigsty` dashboard, and make it the home page |
 | `init [PATH]` | `load` the whole directory, then `boot`; boot is skipped if any load fails |

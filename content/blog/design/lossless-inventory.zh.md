@@ -18,6 +18,7 @@ draft: false
 > **节点总览与模块详情** 已于 2026-12-13 在 [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) 中实现（Implemented），尚未发布。<br>
 > **多参数查询与跨模块按名称查看集群** 已于 2026-12-13 在 [`a756bc4`](https://github.com/pgsty/pig/commit/a756bc43d2306061a2ea82aed0e4ba9a4cf4aee4) 中实现（Implemented），尚未发布。<br>
 > **PostgreSQL 参数与对象校验** 已在 [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) 实现（Implemented），尚未发布。<br>
+> **命令命名** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现（Implemented），尚未发布。[`inv info`](/zh/inventory/#inv-status-list-show) 确认来源，[`inv desc`](/zh/inventory/#inv-desc) 查看实例与参数，[`sty check`](/zh/sty/#sty-check) 检查部署条件。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
 
@@ -100,12 +101,22 @@ CMDB 导出将规范 JSON 数字转换为 YAML 1.1 格式：普通整数仍为�
 与指数符号，有符号和无符号 64 位整数保留完整精度。导出仍校验语义等价性，拒绝不能往返还原的值。
 这项格式化只作用于生成的 CMDB YAML，不改写未编辑的源文本。
 
-[`inv summary`](/zh/inventory/#inv-summary) 从文档中投影去重后的 IPv4 主机、组的直接成员、模块和受限角色。
-同一份声明供模板地址绑定、`inv check` 和[部署预览](/zh/design/sty-deployment-flow/)使用。摘要不执行清单脚本、不读取运行状态，也不回显任意变量。
+[`inv desc`](/zh/inventory/#inv-desc) 从文档中投影去重后的 IPv4 主机、组的直接成员、模块和受限角色。
+同一份声明供模板地址绑定、`sty check` 和[部署预览](/zh/design/sty-deployment-flow/)使用。`inv desc` 不执行清单脚本、不读取运行状态，也不回显任意变量。
 
-2026-12-13 的修订将 `st`、`su`、`ls` 分别作为 `status`、`summary`、`list` 的简写。
+[v1.13.0 的命令树](https://github.com/pgsty/pig/blob/v1.13.0/cmd/inventory.go) 用 `inv status` 查看清单来源。
+即使文件缺失，PIG 也能说明选中了哪个来源。采用 `inv info`（`i`）与 `ext info`、`repo info` 一致。
+`status` 和 `st` 仅作隐藏兼容入口。结果类型沿用 `pig.inventory.status/v1`，`static_commands` 只列公开的静态清单操作。
+
+`desc`（`d`、`de`）既能按节点展示部署拓扑，也能查看指定模块和集群的成员与参数。
+`diff`（`df`）比较两份清单，不输出取值。两条命令使用不同的简写，`d` 后的参数始终按模块或集群名解析，
+即使当前目录有同名文件，执行的操作也不会改变。
+`list`（`ls`）展示 YAML 路径，`show`（`s`）会打印可能含密码的 YAML 原文。
+`cmdb`（`c`）仍须指定子命令，`inv c ck` 核对数据库投影。
+控制节点检查归入[部署流程](/zh/design/sty-deployment-flow/#contract)。
+
 总览固定前五列，方便对照不同清单上的主机。其他模块只在声明时占一列。
-一个 Redis 节点可以运行多个进程，因此总览只列一次节点名，`inv su REDIS` 再按端口展开。
+一个 Redis 节点可以运行多个进程，因此总览只列一次节点名，`inv d REDIS` 再按端口展开。
 同一个 JUICE 文件系统可以挂载到多台主机，因此用文件系统名将这些挂载归到一起。
 传入模块名后，按集群展示实例。
 
@@ -143,7 +154,7 @@ etcd 和 Vault 根据清单里的投票成员数推算 Raft 法定人数。未�
 
 样例地址检查限定在 `10.10.10.0/24` 的已知位置，末段为 9–19、21–29、31–33、41–43、51–52、61–62、71–72。
 只在主机键和管理地址查找这些位置。在标量中检查已知样例密码，跳过注释。草稿仍可编辑。
-`inv check` 在草稿上跳过远端探测，若没有其他错误则返回 `200708`，退出 8。
+`sty check` 在草稿上跳过远端探测，若没有其他错误则返回 `200708`，退出 8。
 
 ## 影响 {#impact}
 
@@ -155,14 +166,17 @@ Inventory 可以包含自定义凭据字段，无法仅凭字段名可靠脱敏�
 
 ## 验证与演进 {#verification}
 
+用 `go test ./cmd -run 'InventoryDesc|InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'`
+核对新旧入口在帮助中的可见性、选项映射、结果类型和退出码。
+
 用[完整高可用模板](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/ha/full.yml)
-对照 `pig inv su` 和 `pig inv su REDIS`。4 个 Redis 节点分属 3 个集群，共声明了 11 个端口。
+对照 `pig inv d` 和 `pig inv d REDIS`。4 个 Redis 节点分属 3 个集群，共声明了 11 个端口。
 实例名可与 [Redis 监控目标](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/roles/redis/tasks/main.yml#L60-L68)核对。
 用 [Vibe 模板](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/vibe.yml#L108)
-检查 `pig inv su JUICE jfs` 能否识别挂载并隐藏元数据连接地址。
+检查 `pig inv de JUICE jfs` 能否识别挂载并隐藏元数据连接地址。
 
-在 Vibe 上运行 `pig inv su pgsql PGSQL`，只有第一项应列出数据库名和用户名。
-在完整高可用模板上运行 `pig inv su pg-meta pg-test ETCD`，检查返回顺序。
+在 Vibe 上运行 `pig inv d pgsql PGSQL`，只有第一项应列出数据库名和用户名。
+在完整高可用模板上运行 `pig inv de pg-meta pg-test ETCD`，检查返回顺序。
 再核对末尾参数无法识别时整个查询失败，以及 JSON 和 YAML 都省略展开的名称。
 在 [Kafka 模板](https://github.com/pgsty/pigsty/blob/78795c9275c1b2b81a66135407dd73528522457b/conf/demo/kafka.yml)
 上查询 `kafka` 应回退到 `KAFKA`，查询 `kf-test` 则只展开该集群的主题。

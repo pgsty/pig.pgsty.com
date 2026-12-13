@@ -142,8 +142,8 @@ line count for a log snapshot.
 {.full-width}
 
 Check each deployment step separately. A successful `sty setup` also needs `data.local_ready=true` before deployment.
-A draft returns `8` from `inv check` and `sty verify`. A complete zero-host recap returns `1` from `sty deploy`.
-`sty verify` returns `1` for failed checks and `9` for incomplete results without failures or no applicable checks.
+A draft returns `8` from [`sty check`](/sty/#sty-check) and `sty status`. A complete zero-host recap returns `1` from `sty deploy`.
+`sty status` returns `1` for failed checks and `9` for incomplete results without failures or no applicable checks.
 
 On success, `code` is `0`. A PIG error uses six digits (`MMCCNN`). The middle pair identifies
 the error category. For example, `100101` denotes an argument error (category `01`) and maps to
@@ -343,18 +343,23 @@ pig pe reload  # reload exporter configuration
 ```bash
 pig sty template meta  # inspect address slots and PG versions
 pig sty setup          # prepare the default single-node project
-pig inv summary        # review declared hosts
+pig inv desc           # review declared hosts
+pig sty check          # validate the Inventory and controller
 pig sty deploy --plan  # preview the playbook and targets
 pig sty deploy         # start deployment immediately
-pig sty verify         # check services from the controller
+pig sty status         # recheck services from the controller
 ```
 
 ### pig inventory {#pig-inventory}
 
 ```bash
-pig inventory list          # topology and value types, no secrets
+pig inventory info          # identify the selected Inventory source
+pig inv d PGSQL             # inspect PostgreSQL clusters
+pig inv de pg-meta          # describe the named cluster
+pig inventory list          # YAML paths and value types
 pig inventory edit pg-meta  # edit one cluster in $EDITOR, keep the rest intact
 pig inventory validate      # check the whole file before deploying
+pig inv df candidate.yml    # compare declarations with a candidate
 ```
 
 ### pig do {#pig-do}

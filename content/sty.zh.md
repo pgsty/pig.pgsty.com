@@ -17,11 +17,12 @@ tags: [sty]
 
 ```bash
 pig sty setup           # 准备项目、Ansible 和清单
-pig inv summary         # 逐台核对实例和角色
+pig inv desc            # 逐台核对实例和角色
+pig sty check           # 改过清单后复查本地部署条件
 pig sty deploy --plan   # 核对剧本和目标
 ```
 
-确认范围无误后，执行 `pig sty deploy`。部署结束后用 `pig sty verify` 检查服务。
+确认范围无误后，执行 `pig sty deploy`。部署结束后用 `pig sty status` 检查服务。
 使用 `slim` 或 `infra` 模板时，预览和执行都带上 setup 提示的 [`--playbook`](#sty-deploy)。
 
 需要指定离线包或生成候选文件时，可以分步准备项目。
@@ -41,8 +42,9 @@ pig sty conf -H /srv/pigsty -g
 | [`sty init`](#sty-init) | 下载并解压 Pigsty |
 | [`sty boot`](#sty-boot) | 准备 Ansible、软件仓库和离线包 |
 | [`sty conf`](#sty-conf) | 从模板生成并校验清单 |
+| [`sty check`](#sty-check) / `ck` | 检查清单、控制节点和可选的目标主机 |
 | [`sty deploy`](#sty-deploy) | 预览或执行安装剧本 |
-| [`sty verify`](#sty-verify) | 从控制节点检查清单中声明的服务 |
+| [`sty status`](#sty-status) / `st` / [`sty verify`](#sty-verify) | 从控制节点检查清单中声明的服务 |
 | [`sty list`](#sty-list) / [`sty get`](#sty-get) | 查看或下载 Pigsty 发行版 |
 | [`sty grafana`](#sty-grafana) | 导入、导出和清理 Grafana 仪表盘，别名 `gf` |
 {.full-width}
@@ -116,7 +118,7 @@ pig sty deploy -H /srv/pigsty                    # 确认就绪后部署
   也可以用 `-d` 和完整的 `-v` 复用已下载的源码包。执行时可能探测网络。指定离线仓库包路径请用 [sty boot](#sty-boot)。
 - 项目已有 `pigsty.yml` 时，即使是示例文件也会保留。重跑时省略模板、IP 和配置选项。若需重新生成，用 [sty conf](#sty-conf)
   的 `-O` 指定一个未占用的路径，再用 [inv diff](/zh/inventory/#inv-diff) 比较。模板含有自定义密码时，显式选择 `--generate` 或 `--generate=false`。
-- setup 拒绝全局 `-i`。环境变量、PIG 配置或 `ansible.cfg` 指向其他清单、动态脚本或 CMDB 时，先用 `pig inv status -H <Home>` 核对，再分别使用独立命令。
+- setup 拒绝全局 `-i`。环境变量、PIG 配置或 `ansible.cfg` 指向其他清单、动态脚本或 CMDB 时，先用 `pig inv info -H <Home>` 核对，再分别使用独立命令。
 
 ### 判断是否就绪 {#setup-result}
 
@@ -135,12 +137,12 @@ pig sty setup --progress=plain
 在非终端、`-n`、`PIG_NON_INTERACTIVE` 或结构化输出模式下，请用 `-y` 确认，否则退出码为 7。
 
 `-o json` 或 `-o yaml` 返回单个结果，`data.kind` 为 `pig.sty.setup/v1`。自动化应同时检查 `success` 和 `data.local_ready`。
-通过完整静态校验及 [inv check 的 Ansible 检查](/zh/inventory/#inv-check) 后，仍含示例密码或占位地址的清单，以及用 `-s` 生成的草稿，
+通过完整静态校验及 [sty check 的 Ansible 检查](#sty-check) 后，仍含示例密码或占位地址的清单，以及用 `-s` 生成的草稿，
 会返回成功且 `local_ready=false`。
 
 `data.hosts` 是声明的主机数。`next_actions` 与终端里的后续命令一致，显式选择或使用非默认项目时会带上 `-H`。
 
-- 草稿只提示 `pig inv edit`。查看 [`pig inv summary -o json`](/zh/inventory/#inv-summary) 的 `data.review`，核对是否还留有样例地址或密码。
+- 草稿只提示 `pig inv edit`。查看 [`pig inv desc -o json`](/zh/inventory/#inv-desc) 的 `data.review`，核对是否还留有样例地址或密码。
 - 新清单就绪时，先提示可选的编辑操作，再给出部署或预览命令。`slim` 和 `infra` 会带上对应的 `--playbook`。
 - 复用清单时无法可靠判断原模板，先用 `pig sty deploy --plan` 核对范围。
 
@@ -205,7 +207,7 @@ pig sty boot -k                      # 保留现有仓库配置
    如果需要新建密钥，且 `~/.ssh/id_ecdsa` 和 `~/.ssh/id_ecdsa.pub` 都不存在，就在这两个位置生成 ECDSA P-384 密钥对。
 1. 沿用已选项目，包括经 sudo 提权的情况。只有未选项目且调用用户的 `~/pigsty` 不存在时，才尝试初始化默认目录。
 
-`boot -p` 指定离线软件包。项目目录用 `-H`。已有清单时，先用 `pig inv summary` 检查内容，再决定是否需要重新生成。
+`boot -p` 指定离线软件包。项目目录用 `-H`。已有清单时，先用 `pig inv desc` 检查内容，再决定是否需要重新生成。
 
 Ansible 装不上或无法运行时命令失败。SSH、locale 或 `~/pigsty` 出问题时会给出警告，留给你手工处理。
 
@@ -298,8 +300,8 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 
 ```bash
 pig sty conf trio -H /srv/pigsty -g -O candidate.yml --ip 10.0.0.10,10.0.0.11,10.0.0.12
-pig inv diff /srv/pigsty/candidate.yml -H /srv/pigsty
-pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml
+pig inv df /srv/pigsty/candidate.yml -H /srv/pigsty
+pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml
 ```
 
 `-O` 只指定写入位置。继续使用候选清单时，在后续命令中用 `-i` 显式选中它。
@@ -347,6 +349,36 @@ Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署�
 单独使用 `conf` 时，`ip_replacements` 也可能包含引用或注释中的替换。输入地址多于实际绑定数时会有提示，先核对部署计划。
 如果 `draft=true`，先编辑清单。
 
+## sty check {#sty-check}
+
+部署前运行 `pig sty check`（简写 `pig sty ck`）。默认执行 [`inv validate`](/zh/inventory/#inv-validate) 的静态校验，
+检查 Pigsty 项目目录和控制节点上的 `ansible-playbook`、`ssh`。只有指定 `-p network` 或 `-p ssh` 才会连接目标主机。
+
+```bash
+pig sty check                            # 只做本地检查
+pig sty ck -p ansible                    # 追加 ansible-inventory 解析
+pig sty ck -p network                    # 追加目标主机网络连通性探测
+pig sty ck -p ssh --user admin           # 追加到各主机的 SSH 登录探测
+pig sty ck -p ssh --sudo                 # SSH 探测，并在各主机上执行 sudo -n true
+```
+
+| 参数 | 简写 | 说明 |
+|:---|:---|:---|
+| `--profile` | `-p` | 追加检查：`ansible`、`network`、`ssh`，可用逗号组合 |
+| `--user` | | SSH 用户（默认为执行命令的用户） |
+| `--port` | | 探测的 SSH/TCP 端口（默认 `22`） |
+| `--sudo` | | 配合 `ssh`，额外执行 `sudo -n true` |
+{.full-width}
+
+SSH 探测在每台主机上只执行 `true`（加 `--sudo` 时再执行 `sudo -n true`）。但登录失败仍会记入目标主机的
+认证日志，并计入登录锁定次数。`--user` 和 `--port` 只对已选的探测生效。PIG 不会从清单中的 `ansible_user` 或 `ansible_port` 推断它们。
+
+[草稿](/zh/inventory/#inv-desc) 会让 `check` 返回非零状态和 `ready=false`，即使静态校验已通过。
+本地工具和所选的 Ansible 解析仍会检查，网络、SSH 和 sudo 探测跳过。部署后检查服务用 [`pig sty status`](#sty-status)。
+
+读取 JSON 或 YAML 时，同时看 `data.ready` 和 `data.profiles`。只有 `local` 时，通过检查仅说明本地条件已满足。
+结果类型沿用 `pig.inventory.check/v1`。
+
 ## sty deploy {#sty-deploy}
 
 先预览本次操作。项目、清单和剧本都正确时，再去掉 `--plan` 执行。
@@ -368,7 +400,7 @@ pig sty deploy --plan --playbook infra.yml -H /srv/pigsty -i /srv/pigsty/candida
 
 预览使用与执行相同的项目、[清单来源](/zh/inventory/#source-selection)和参数。它只读本地文件，不执行清单脚本、Ansible 或目标探测，也不创建部署日志。
 `inventory hosts` 是清单里声明的 IPv4 主机，`direct play targets` 估算简单剧本的直接目标，控制端的 `localhost` 单列。
-预览仅列出部分地址，完整成员见 [`pig inv summary -o json`](/zh/inventory/#inv-summary)。
+预览仅列出部分地址，完整成员见 [`pig inv desc -o json`](/zh/inventory/#inv-desc)。
 动态清单或复杂匹配显示 `deferred`。实际成员、条件和委派由 Ansible 决定。草稿和静态校验问题会在计划里提示。
 
 > [!WARNING]
@@ -378,7 +410,7 @@ pig sty deploy --plan --playbook infra.yml -H /srv/pigsty -i /srv/pigsty/candida
 执行时用 `-i` 将选定的清单文件传给 Ansible。来源缺失会报错。
 完整的 Ansible 汇总如果显示处理了零台主机，即使 Ansible 返回成功，PIG 也会报告失败。
 回调不可用或事件不完整时，PIG 沿用 Ansible 的执行结果，不自动重试。
-使用静态清单部署成功后，普通文本模式和结构化输出会给出 [`sty verify`](#sty-verify) 提示。
+使用静态清单部署成功后，普通文本模式和结构化输出会给出 [`sty status`](#sty-status) 提示。
 `supabase` 的 `docker.yml`、`app.yml` 和 `vibe` 的 `juice.yml`、`vibe.yml` 等后续剧本需要单独执行。
 
 ### 查看部署进度 {#deploy-progress}
@@ -448,13 +480,14 @@ PIG 临时加载进度回调，无需额外安装 Python 包或修改剧本。�
 > 日志和原生输出都可能包含敏感信息。使用 `--no-log` 可关闭本次部署的原文记录。
 > 该选项与 PIG 的 `--log-path` 和 Ansible 自身的日志配置相互独立。日志需自行清理，分享前请先检查内容。
 
-## sty verify {#sty-verify}
+## sty status {#sty-status}
 
-部署完成后，从控制端检查静态清单里声明的服务。使用候选清单部署时，沿用相同的 `-H` 和 `-i`。
+从控制节点复查静态清单中声明的服务。命令可独立运行，会检查整份清单中支持的服务。
+使用候选清单部署时，沿用相同的 `-H` 和 `-i`。查看本机环境用 `pig status`。
 
 ```bash
-pig sty verify
-pig sty verify -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+pig sty status
+pig sty status -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
 | 服务 | 判定依据 |
@@ -465,14 +498,18 @@ pig sty verify -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 | VictoriaMetrics | `/health` 返回 `OK` |
 | etcd | TCP 端口可达，无法据此判断集群仲裁状态 |
 
-清单须通过静态校验且没有[草稿提示](/zh/inventory/#inv-summary)。只访问清单键中明确声明的 IPv4 地址，不使用 SSH 或登录凭据。
+清单须通过静态校验且没有[草稿提示](/zh/inventory/#inv-desc)。只访问清单键中明确声明的 IPv4 地址，不使用 SSH 或登录凭据。
 已禁用的服务跳过。地址重定向、存在冲突的端口或无法解析的变量记为 `unknown`，不会猜测连接目标。
 Patroni 开启 TLS 时使用项目的 `files/pki/ca/ca.crt`，缺少可用的 CA 证书时该项记为 `unknown`，不发起连接。
 最多并发 8 项，单项限时 3 秒，总计 30 秒。
 
 终端显示各服务通过数和需要处理的项目。JSON 和 YAML 的 `data.kind` 为 `pig.sty.verify/v1`，
 `checks` 逐项给出 `passed`、`failed`、`unknown` 或 `disabled`。有失败项、结果不完整或没有可检查的服务时，命令都会返回非零状态。
-服务检查不覆盖应用登录、复制延迟、备份和恢复。部署前检查控制端和 SSH 请用 [`pig inv check`](/zh/inventory/#inv-check)。
+服务检查不覆盖应用登录、复制延迟、备份和恢复。部署前检查控制端和 SSH 请用 [`pig sty check`](#sty-check)。
+
+### sty verify {#sty-verify}
+
+`pig sty verify` 是 `pig sty status` 的别名，使用相同的选项、结果格式和退出码。
 
 ## sty list {#sty-list}
 
@@ -521,8 +558,8 @@ pig sty grafana style dark       # dark、light 或 auto
 
 | 命令 | 作用 |
 |:---|:---|
-| `info` | 检查 Grafana 健康状态；有凭据时，还会报告组织、仪表盘数量与偏好设置 |
-| `list` | 列出当前组织的所有仪表盘 |
+| `info` / `i` | 检查 Grafana 健康状态；有凭据时，还会报告组织、仪表盘数量与偏好设置 |
+| `list` / `ls` | 列出当前组织的所有仪表盘 |
 | `load [PATH]` | 按本地文件创建或更新仪表盘，远端其他仪表盘保持不变 |
 | `boot` | 把组织改名为 Pigsty，收藏 `pigsty` 仪表盘并设为首页 |
 | `init [PATH]` | 对整个目录执行 `load`，再执行 `boot`；有任何导入失败就跳过 boot |

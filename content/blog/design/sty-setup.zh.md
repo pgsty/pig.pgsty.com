@@ -71,4 +71,4 @@ draft: false
 ## 当前状态 {#status}
 
 本决策接受了 [PIG 2.0 方向](/zh/design/pig-2-product-direction/)中的标准安装流程。
-Catalog 锁定和运行状态诊断另行决策。部署结束后可单独运行 [`sty verify`](/zh/sty/#sty-verify)。
+Catalog 锁定和运行状态诊断另行决策。部署结束后可单独运行 [`sty status`](/zh/sty/#sty-status)。

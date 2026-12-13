@@ -131,8 +131,8 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 {.full-width}
 
 部署脚本应分别判断每一步的结果。`sty setup` 成功后还要检查 `data.local_ready`。
-`inv check` 和 `sty verify` 遇到草稿返回 `8`。`sty deploy` 收到零主机的完整汇总时返回 `1`。
-`sty verify` 有失败项返回 `1`。没有失败项但仍有未知项，或没有适用的检查时，返回 `9`。
+[`sty check`](/zh/sty/#sty-check) 和 `sty status` 遇到草稿返回 `8`。`sty deploy` 收到零主机的完整汇总时返回 `1`。
+`sty status` 有失败项返回 `1`。没有失败项但仍有未知项，或没有适用的检查时，返回 `9`。
 
 成功时 `code` 为 `0`。PIG 错误码有六位（`MMCCNN`），中间两位标识错误类别。
 例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。`-o xml` 等不支持的输出格式会在生成结构化结果前以 1 退出。转发给 patronictl 的命令使用其原生退出码。
@@ -324,18 +324,23 @@ pig pe reload                    # 重载 exporter 配置
 ```bash
 pig sty template meta            # 查看单节点模板的地址数量和 PG 版本
 pig sty setup                    # 默认准备单节点项目
-pig inv summary                  # 核对部署目标
+pig inv desc                     # 核对部署目标
+pig sty check                    # 检查清单和本地部署条件
 pig sty deploy --plan            # 查看剧本与范围
 pig sty deploy                   # 立即执行
-pig sty verify                   # 从控制端检查服务
+pig sty status                   # 从控制端复查服务
 ```
 
 ### pig inventory {#pig-inventory}
 
 ```bash
-pig inventory list               # 拓扑与值类型，不显示密码
+pig inventory info               # 查看清单来源和路径
+pig inv d PGSQL                  # 查看 PostgreSQL 模块下的集群
+pig inv de pg-meta               # 查看 pg-meta 集群的成员和参数
+pig inventory list               # 查看 YAML 路径和值类型
 pig inventory edit pg-meta       # 在 $EDITOR 中只编辑一个集群，其余保持原样
 pig inventory validate           # 部署前检查整个文件
+pig inv df candidate.yml         # 对比当前清单和候选文件
 ```
 
 ### pig do {#pig-do}

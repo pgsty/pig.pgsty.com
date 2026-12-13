@@ -18,6 +18,7 @@ draft: false
 > **Node table and module details** were implemented in [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) on 2026-12-13. Release pending.<br>
 > **Multiple selections and named clusters across modules** were implemented in [`a756bc4`](https://github.com/pgsty/pig/commit/a756bc43d2306061a2ea82aed0e4ba9a4cf4aee4) on 2026-12-13. Release pending.<br>
 > **PostgreSQL parameter and object validation** is implemented in [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) and pending release.<br>
+> **Command names** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598), pending release. [`inv info`](/inventory/#inv-status-list-show) identifies the source, [`inv desc`](/inventory/#inv-desc) describes declared instances and [`sty check`](/sty/#sty-check) checks deployment readiness.<br>
 > **Current reference:** [`pig inventory`](/inventory/)<br>
 > **Scope:** Static Pigsty Inventory inspection, scoped editing, validation, comparison, and safe writes.
 
@@ -116,14 +117,25 @@ floating-point exponents include the required decimal point and sign, and signed
 64-bit integer values retain full precision. Export still validates semantic equivalence and refuses
 values that cannot round-trip. This formatting applies to generated CMDB YAML, not untouched source text.
 
-[`inv summary`](/inventory/#inv-summary) projects distinct IPv4 hosts, direct group members, modules and a bounded set of roles.
-Template binding, `inv check` and [deployment preview](/design/sty-deployment-flow/) share these declarations.
-The summary never executes Inventory scripts, inspects runtime state or returns arbitrary variables.
+[`inv desc`](/inventory/#inv-desc) projects distinct IPv4 hosts, direct group members, modules and a bounded set of roles.
+Template binding, `sty check` and [deployment preview](/design/sty-deployment-flow/) share these declarations.
+`inv desc` never executes Inventory scripts, inspects runtime state or returns arbitrary variables.
 
-The 2026-12-13 revision keeps `st`, `su` and `ls` as short forms of `status`, `summary` and `list`.
+The [v1.13.0 CLI](https://github.com/pgsty/pig/blob/v1.13.0/cmd/inventory.go) used `inv status` for source selection.
+`inv info` (`i`) follows `ext info` and `repo info`. It reports the selected source even if it is missing.
+Keep `status` and `st` as hidden compatibility names. Preserve `pig.inventory.status/v1` and list only public
+static Inventory operations in `static_commands`.
+
+`desc` (`d` or `de`) covers both the overview by node and the details of selected modules and clusters.
+Use `diff` (`df`) to compare two files without printing their values. Keeping the aliases distinct lets
+`d` interpret each argument as a module or cluster even when a file has the same name.
+`list` (`ls`) shows YAML paths. `show` (`s`) prints raw YAML, including passwords.
+`cmdb` (`c`) still requires a subcommand. `inv c ck` checks the database projection. The controller check
+belongs to the [deployment workflow](/design/sty-deployment-flow/#contract).
+
 The default table keeps five columns in a fixed order so readers can compare hosts across files.
 Additional modules take space only when declared. A Redis node can run several processes, so the
-table shows the node once and `inv su REDIS` expands the port map. A JUICE filesystem can span hosts,
+table shows the node once and `inv d REDIS` expands the port map. A JUICE filesystem can span hosts,
 so its name groups the mount declarations. A module selector groups instances by cluster.
 
 A PostgreSQL cluster can share a name with a module. The [Vibe template](https://github.com/pgsty/pigsty/blob/78795c9275c1b2b81a66135407dd73528522457b/conf/vibe.yml#L27)
@@ -168,7 +180,7 @@ Position identifies each selection without echoing input or exposing names deriv
 
 The sample address heuristic checks host keys and administrative addresses in `10.10.10.0/24` with final octets
 9–19, 21–29, 31–33, 41–43, 51–52, 61–62 or 71–72. Sample credential checks examine scalar values and ignore comments.
-Drafts remain editable. On a draft, `inv check` suppresses remote probes and returns `200708` with exit 8 when no other error takes precedence.
+Drafts remain editable. On a draft, `sty check` suppresses remote probes and returns `200708` with exit 8 when no other error takes precedence.
 
 ## Consequences {#impact}
 
@@ -182,14 +194,17 @@ Use `show` for the selected declaration as raw text. Structured inspection and v
 
 ## Verification and evolution {#verification}
 
-Compare `pig inv su` and `pig inv su REDIS` on the [full HA template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/ha/full.yml).
+Run `go test ./cmd -run 'InventoryDesc|InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'` to verify
+command visibility, option mapping, result types and exit codes for both spellings.
+
+Compare `pig inv d` and `pig inv d REDIS` on the [full HA template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/ha/full.yml).
 The four Redis nodes declare eleven ports across three clusters. Check the labels against
 [Redis monitoring targets](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/roles/redis/tasks/main.yml#L60-L68).
 Use [the Vibe template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/vibe.yml#L108)
-to check that `pig inv su JUICE jfs` identifies the mount while hiding its metadata URL.
+to check that `pig inv de JUICE jfs` identifies the mount while hiding its metadata URL.
 
-On Vibe, compare `pig inv su pgsql PGSQL`. Only the first selection should list database and user names.
-On full HA, check that `pig inv su pg-meta pg-test ETCD` preserves the requested order. Verify that
+On Vibe, compare `pig inv d pgsql PGSQL`. Only the first selection should list database and user names.
+On full HA, check that `pig inv de pg-meta pg-test ETCD` preserves the requested order. Verify that
 an unknown final selector fails the whole query and that JSON and YAML omit the expanded names.
 On the [Kafka template](https://github.com/pgsty/pigsty/blob/78795c9275c1b2b81a66135407dd73528522457b/conf/demo/kafka.yml),
 `kafka` should fall back to `KAFKA` while `kf-test` expands just that cluster's topics.
