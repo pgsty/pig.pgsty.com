@@ -1,80 +1,75 @@
 ---
 title: "pig sty"
-description: "Install Pigsty from a controller node: download it, prepare Ansible, generate the configuration, and deploy"
+description: "Prepare a Pigsty project from a template, review deployment targets and check services"
 weight: 150
 icon: fas fa-server
 categories: [Reference]
 tags: [sty]
 ---
 
-Pigsty is deployed from one controller node, which runs Ansible against the hosts declared in its
-Inventory (`pigsty.yml`). `pig sty` handles the controller side: it downloads Pigsty, gets Ansible
-working (online or from an offline package), generates `pigsty.yml` from a template, and starts
-the deployment playbook. It also loads and exports the Grafana dashboards that ship with Pigsty.
-
-Use [`pig inventory`](/inventory/) to review or edit the generated configuration, and
-[`pig do`](/do/) to run individual administration playbooks after deployment.
+Run `pig sty` on the controller to generate an Inventory and deploy Pigsty to the declared hosts with Ansible.
+Use [`pig inv`](/inventory/) to inspect the configuration and [`pig do`](/do/) for individual administration tasks.
 
 ## Install Pigsty {#quick-start}
 
-Check `pig sty --help` for `setup`. If present, run `pig sty setup` to prepare the controller. Use `--plan` for a full preview.
+For a standard single-node installation, start with `setup`. It prepares the project and stops for review.
+Older builds may lack some commands and options. Check `pig sty --help` and `pig sty deploy --help` for the features available in your build.
 
 ```bash
-pig sty setup
-pig inv edit      # optional
-pig sty deploy    # deploy when ready
+pig sty setup           # prepare the project, Ansible and Inventory
+pig inv summary         # check hosts and roles, complete drafts with pig inv edit
+pig sty deploy --plan   # review the playbook and targets
 ```
 
-[Edit the Inventory](/inventory/#inv-edit) if needed. Check hosts, passwords and the playbook before running [`pig sty deploy`](#sty-deploy). Deployment starts immediately.
+Run `pig sty deploy` when the scope is correct. Then check services with `pig sty verify`.
+For `slim` or `infra`, include the [`--playbook`](#sty-deploy) suggested by setup in both commands that invoke deploy.
 
-Use the individual commands below if your version lacks `setup`, or if you need finer control, a different Inventory or a specific offline package. Skip the first three steps if setup has already completed.
+To select an offline package or generate a candidate file, prepare the project in separate steps.
 
-1. Download Pigsty into `~/pigsty`.
+```bash
+pig sty init -H /srv/pigsty
+pig sty boot -H /srv/pigsty
+pig sty conf -H /srv/pigsty -g
+```
 
-   ```bash
-   pig sty init
-   ```
-
-1. Make the controller able to run Ansible. Boot installs Ansible and its Python dependencies,
-   configures package repositories, and stages an offline package if one is present.
-
-   ```bash
-   pig sty boot
-   ```
-
-1. Generate `pigsty.yml` from the stock template with random passwords. If a custom template already contains passwords you need to keep, omit `-g`.
-
-   ```bash
-   pig sty conf -g
-   ```
-
-1. Review the target hosts and settings, then validate the file.
-
-   ```bash
-   pig inventory edit
-   pig inventory validate
-   ```
-
-1. Deploy.
-
-   ```bash
-   pig sty deploy
-   ```
-{.steps}
-
-The [Pigsty installation guide](https://pigsty.io/docs/setup/install/) covers the deployment
-itself, including hardware, network, and template choices.
+Keep the same `-H` on subsequent commands. With older versions of `init`, specify the destination with `-p /srv/pigsty`.
+Omit `-g` to keep custom credentials from your template.
+See the [Pigsty installation guide](https://pigsty.io/docs/setup/install/) for hardware and network requirements.
 
 | Command | Purpose |
 |:---|:---|
-| [`sty setup`](#sty-setup) | Install the project, prepare the controller and verify the standard Inventory |
+| [`sty template`](#sty-template) | Compare templates, address slots and playbooks |
+| [`sty setup`](#sty-setup) | Prepare the project, controller and standard Inventory in one command |
 | [`sty init`](#sty-init) | Download and extract Pigsty |
-| [`sty boot`](#sty-boot) | Prepare Ansible, repositories, and an offline package on the controller |
-| [`sty conf`](#sty-conf) | Generate and validate `pigsty.yml` from a template |
-| [`sty deploy`](#sty-deploy) | Run the deployment playbook |
+| [`sty boot`](#sty-boot) | Prepare Ansible, repositories and offline packages |
+| [`sty conf`](#sty-conf) | Generate and validate an Inventory from a template |
+| [`sty deploy`](#sty-deploy) | Preview or run an installation playbook |
+| [`sty verify`](#sty-verify) | Check declared services from the controller |
 | [`sty list`](#sty-list) / [`sty get`](#sty-get) | List or download Pigsty releases |
-| [`sty grafana`](#sty-grafana) | Load, export, and clean Grafana dashboards; alias `gf` |
+| [`sty grafana`](#sty-grafana) | Load, export and clean Grafana dashboards. Alias `gf` |
 {.full-width}
+
+## sty template {#sty-template}
+
+```bash
+pig sty template                         # browse templates
+pig sty template trio -H /srv/pigsty     # inspect the three-node template
+pig sty template --pg 17                 # filter for PG 17
+```
+
+PIG reads the project's `conf/` using the [conf lookup order](#template-and-output-paths).
+Without a local template directory, it shows a short list of built-in examples. Check the project's own files after installation.
+This command performs no downloads and runs no Ansible processes.
+
+`HOSTS` counts distinct declared hosts. `IP SLOTS` counts the addresses `setup` can fill in sequence.
+For example, `ha/citus` can declare 13 hosts with just one consecutive address slot. Edit the other addresses in the Inventory.
+`--pg` filters for selectable PostgreSQL majors. The target OS must also have suitable packages.
+Specify a name to see available majors, the suggested installation playbook and any separate playbooks.
+For applications, check the template instructions for application settings and credentials.
+For example, `app/insforge` requires extension preparation. For templates with these prerequisites, `setup` and `conf` point to the instructions and suggest a preview first.
+
+In JSON and YAML, `data.kind` is `pig.sty.template/v1`. The `source` is `project` or `examples`.
+Each entry in `templates` includes `name`, `hosts`, `ip_slots` and `playbook`. When present, `warnings` gives instructions and `follow_up` lists separate playbooks.
 
 ## sty setup {#sty-setup}
 
@@ -91,9 +86,13 @@ pig inv edit -H /srv/pigsty                      # optional
 pig sty deploy -H /srv/pigsty                    # deploy when ready
 ```
 
-Supply up to ten IPv4 addresses after the template to replace its placeholders in order. Include the template name
-even for a single address. Setup detects the address when omitted. If the choice is ambiguous, it prompts in a terminal
-and requires an explicit address in unattended mode. Both `-s` and build templates reject explicit addresses.
+Separate IPv4 addresses with spaces or commas. Include a template name even for one address.
+Starting at `10.10.10.10`, setup binds up to ten consecutive declared host addresses. A host in several groups counts once.
+Comments and variable references consume no slots. Extra addresses beyond [`IP SLOTS`](#sty-template) fail.
+One address for `trio` leaves two sample hosts and produces a draft. On a fresh install PIG checks the actual template after extraction.
+
+If you omit addresses, setup detects one. An ambiguous choice prompts in a terminal and requires an explicit choice in unattended mode.
+Both `-s` and build templates reject explicit addresses.
 
 | Option | Behavior |
 |:---|:---|
@@ -150,12 +149,14 @@ or with structured output. Missing confirmation exits with code 7.
 A draft created with `-s` or an Inventory with sample credentials or placeholder addresses can pass full static validation
 and the [Ansible profile of inv check](/inventory/#inv-check) with `local_ready=false`.
 
-The terminal and `next_actions` show the same sequence. When ready, setup suggests an optional `pig inv edit` followed by `pig sty deploy`.
-For drafts, it only suggests `pig inv edit`. Complete the Inventory first. Both commands include `-H` for an explicit or non-default Home.
+`data.hosts` counts declared hosts. The terminal and `next_actions` include `-H` for an explicit or non-default Home.
+
+- Drafts suggest only `pig inv edit`. See [`pig inv summary`](/inventory/#inv-summary) for sample settings that need attention.
+- A ready new Inventory suggests an optional edit and a deployment or preview command. For `slim` and `infra`, it includes the appropriate `--playbook`.
+- A reused Inventory may have no reliable template history. Review the scope with `pig sty deploy --plan` first.
 
 On failure, inspect `data.stages`, `data.changed`, `data.repository_rollback` and `data.warnings`.
 Package, locale and localhost SSH changes may persist even if the project was never published.
-Template selection does not change the [deploy](#sty-deploy) playbook. For a slim installation, run `slim.yml` separately.
 
 ## sty init {#sty-init}
 
@@ -173,14 +174,14 @@ pig sty init -f              # replace an existing directory
 | Option | Description |
 |:---|:---|
 | `-v`, `--version` | Pigsty version; also accepted as a positional argument |
-| `-p`, `--path` | Installation directory (default `~/pigsty`) |
+| `-p`, `--path` | Installation directory, default `~/pigsty`. You can also pass global `-H`. If you supply both, they must agree |
 | `-f`, `--force` | Overwrite an existing installation directory |
 | `-m`, `--mirror` | Prefer the `pigsty.cc` mirror |
 | `-d`, `--dir` | Download directory for the tarball (default `/tmp`) |
 | `--accept-eula` | Accept the Pigsty Pro EULA without a prompt (Pro releases only) |
 {.full-width}
 
-With `-f`, PIG stages a copy of the installation, overlays the release and then replaces the target directory. It preserves an existing `pigsty.yml`, local PKI and user-added files. A root-only archive fails before replacement. New directories receive their archive permissions after extraction.
+With `-f`, PIG stages a copy of the installation, overlays the release and then replaces the target directory. It preserves an existing `pigsty.yml`, `ansible.cfg`, local PKI and user-added files. A root-only archive fails before replacement. New directories receive their archive permissions after extraction.
 
 ## sty boot {#sty-boot}
 
@@ -218,7 +219,9 @@ once. Set `PIG_NO_SUDO=1` to disable that.
 1. Checks key-based SSH from your account to `127.0.0.1`. To repair access, PIG
    tries existing `id_ecdsa`, `id_ed25519`, and `id_rsa` keys in that order. If it needs a new key
    and neither `~/.ssh/id_ecdsa` nor `~/.ssh/id_ecdsa.pub` exists, it creates an ECDSA P-384 pair there.
-1. Initializes `~/pigsty` if the directory is missing.
+1. Keeps the selected project across sudo. If no project was selected and the invoking user's `~/pigsty` is missing, boot tries to initialize it.
+
+On boot, `-p` selects an offline package. Use `-H` for the project. If an Inventory exists, review it with `pig inv summary` before regenerating it.
 
 A failure to get Ansible working fails the command. Problems with SSH, the locale, or `~/pigsty`
 produce warnings so you can fix them by hand.
@@ -268,16 +271,14 @@ installation](https://pigsty.io/docs/setup/offline/#bootstrap).
 
 ## sty conf {#sty-conf}
 
-Pigsty ships configuration templates under `~/pigsty/conf`: single node, HA clusters, PostgreSQL
-forks, applications, and more. `sty conf` turns one of them into `pigsty.yml` and fills in what is
-specific to your environment: host IPs, region, PostgreSQL version, and passwords. The result is
-validated before it is written.
+`sty conf` builds and validates `pigsty.yml` from a template under `<Home>/conf`. Pigsty ships templates for single nodes, HA clusters, PostgreSQL forks and applications.
+The command fills in host addresses, region, PostgreSQL version and passwords as requested. It validates the result before writing the file.
 
 ```bash
 pig sty conf -g                 # default template (meta), random passwords
 pig sty conf rich -g            # another template
 pig sty conf ha/trio -g --ip 10.0.0.10,10.0.0.11,10.0.0.12
-pig sty conf rich -v 17         # PostgreSQL 17 instead of the template default
+pig sty conf rich --pg 17       # PostgreSQL 17 instead of the template default
 pig sty conf -m                 # China-region mirrors
 pig sty conf -s                 # keep placeholder IPs, skip SSH/sudo checks
 pig sty conf full -g -O ha.yml  # write to another file
@@ -288,7 +289,8 @@ pig sty conf full -g -O ha.yml  # write to another file
 | `-c`, `--conf` | Template name; same as the positional argument, use one or the other |
 | `-g`, `--generate` | Generate 24-character random passwords for the [listed keys and placeholders](#structural-mutations), including keys with custom values |
 | `--ip` | Up to ten comma-separated IPv4 addresses for the template's placeholder IPs |
-| `-v`, `--version` | PostgreSQL major version: `15` to `19`, or `20` for the beta |
+| `--pg` | PostgreSQL major 15–19 or beta 20, subject to template restrictions. Choose either `--pg` or its aliases `-v` and `--version` |
+| `-f`, `--force` | Confirm replacement of an existing output file |
 | `-r`, `--region` | Repository region, such as `default`, `china`, or `europe` |
 | `-m`, `--mirror` | Same as `--region china`; cannot be combined with `--region` |
 | `--domain` | Replace the `i.pigsty` placeholder domain |
@@ -315,9 +317,18 @@ So `full` finds `conf/ha/full.yml` and `halo` finds `conf/fork/halo.yml`. To pic
 explicitly, give its path relative to `conf/`, such as `ha/full`. The `conf/` prefix and `.yml`
 suffix are optional; absolute paths and `..` are not accepted.
 
-The output path is relative to the Pigsty directory unless it is absolute. The file is written
-with mode `0600` because it holds passwords. If anything fails, the existing output file is left
-unchanged.
+Relative `-O` paths start at the project directory. PIG writes the file with mode `0600` because it contains passwords.
+Replacing any existing file, including a shipped sample or a custom `-O` destination, requires confirmation.
+In pipelines, unattended sessions and structured output, replacement requires `--force`.
+PIG stops if it detects a change after confirmation. To keep the current Inventory, write a candidate and compare it first.
+
+```bash
+pig sty conf trio -H /srv/pigsty -g -O candidate.yml --ip 10.0.0.10,10.0.0.11,10.0.0.12
+pig inv diff /srv/pigsty/candidate.yml -H /srv/pigsty
+pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml
+```
+
+`-O` selects the output file only. To continue with the candidate, select it with `-i` on later commands.
 
 ### What conf changes {#structural-mutations}
 
@@ -325,8 +336,8 @@ unchanged.
 |-------|-----------------|
 | `--ip A,B,...` | Replaces the placeholders `10.10.10.10`, `10.10.10.11`, ... `10.10.10.19` in order |
 | no `--ip` | Uses the controller's IPv4 address for `10.10.10.10`; asks when there are several, and fails under `-n` or structured output |
-| `-g` | Sets random values for `grafana_admin_password`, `pg_admin_password`, `pg_monitor_password`, `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `minio_secret_key`, `etcd_root_password`, `mysql_root_password`, `mysql_monitor_password`, `mysql_cluster_password`, and the documented `DBUser.*`, `S3User.*`, and `Vibe.Coding` placeholder passwords |
-| `-v N` | Sets the PostgreSQL major version. Explicit locale settings take precedence over generated defaults. Templates that omit the global major inherit PG 18 for package alias rewrites. For PG 20, conf adds `beta` to global repository module lists containing `pgsql`. |
+| `-g` | Sets random values for `grafana_admin_password`, `pg_admin_password`, `pg_monitor_password`, `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `minio_secret_key`, `etcd_root_password`, `mysql_root_password`, `mysql_monitor_password`, `mysql_cluster_password`, and the documented `DBUser.*`, `S3User.*`, `Vibe.Coding` and `CHANGE_ME_GRAFANA_VIEW` placeholder passwords |
+| `--pg N` | Sets the PostgreSQL major version. Explicit locale settings take precedence over generated defaults. Templates that omit the global major inherit PG 18 for package alias rewrites. For PG 20, conf adds `beta` to global repository module lists containing `pgsql`. |
 | `-r` / `-m` | Writes `all.vars.region`; `china` also turns on the template's Docker and pip mirrors |
 | `--domain NAME` | Replaces the exact `i.pigsty` token, not names that merely contain it |
 | `-x` | Writes `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY` into `all.vars.proxy_env` |
@@ -345,8 +356,7 @@ IvorySQL and PGTDE templates that default to 19 also accept 18. The older PGTDE 
 
 Mongo uses 16–18 with the v4.6.0 package set. To select 19 with the current template, the deployment hosts need PG 19 DocumentDB packages (EL 9/10, Debian 12/13, or Ubuntu 22.04/24.04/26.04). On EL 8 use 18 or earlier. The controller may generate an Inventory for hosts running another OS.
 
-Generated passwords are written only to `pigsty.yml`; the command output names the identifiers it
-changed, not their values.
+PIG writes generated passwords only to the selected file. Command output lists the changed identifiers and omits their values.
 
 ### Preflight and validation {#preflight-and-validation}
 
@@ -361,26 +371,46 @@ validation](/inventory/#inv-validate), and also `ansible-inventory` parsing when
 example `ha/full` for input `full`), output path, region, IPs, PostgreSQL version, generated password
 identifiers, and warnings.
 
+`host_count` counts declared hosts and `bound_ips` counts supplied addresses bound to hosts.
+With standalone `conf`, `ip_replacements` can include substitutions in references or comments.
+If PIG warns about unused host addresses, review the deployment plan. Edit the Inventory first if `draft=true`.
+
 ## sty deploy {#sty-deploy}
 
-Run Pigsty's `deploy.yml` playbook against the active Inventory. Older Pigsty releases that have
-only `install.yml` run that instead.
+Preview the project, Inventory and playbook. Remove `--plan` from the selected command when the scope is correct.
 
 ```bash
-pig sty deploy                    # live progress in a terminal
-pig sty deploy --progress=plain   # one event per line
-pig sty deploy --progress=raw     # native Ansible output and prompts
+pig sty deploy --plan
+pig sty deploy --plan --playbook slim.yml
+pig sty deploy --plan --playbook infra.yml -H /srv/pigsty -i /srv/pigsty/candidate.yml
 ```
 
-> [!WARNING]
-> Choose one invocation. Each starts deployment immediately and can change every host in the Inventory.
-> There is no confirmation prompt or `--yes` gate. Run `pig inventory status` and `pig inventory validate`
-> first. To interrupt, press Ctrl+C. In every output mode PIG forwards `SIGINT` and `SIGTERM` to
-> `ansible-playbook` and waits for it to exit. Changes already made remain in place.
+PIG uses `deploy.yml` by default. It falls back to `install.yml` only when `deploy.yml` is absent and you omit `--playbook`.
+The only explicit choices are `deploy.yml`, `slim.yml` and `infra.yml`. Template selection does not change the default for a later command.
 
-Deploy uses the Inventory that `pig inventory status` reports (see [source
-selection](/inventory/#source-selection)) and passes it to Ansible explicitly. That source must be
-a regular file; a missing file is an error, not a fallback to another inventory.
+| Installation | Command |
+|:---|:---|
+| Standard | `pig sty deploy` |
+| Minimal | `pig sty deploy --playbook slim.yml` |
+| Monitoring infrastructure only | `pig sty deploy --playbook infra.yml` |
+
+A preview uses the same project, [Inventory source](/inventory/#source-selection) and arguments as execution.
+It reads local files without running an Inventory script, invoking Ansible, contacting hosts or creating a deployment log.
+`inventory hosts` counts declared IPv4 hosts. `direct play targets` estimates direct members of simple plays, with `localhost` shown separately.
+The preview abbreviates long host lists. Use [`pig inv summary -o json`](/inventory/#inv-summary) for all members.
+Dynamic sources or complex selectors appear as `deferred`. Ansible resolves membership, conditions and delegation at execution.
+The plan flags draft settings and static validation problems.
+
+> [!WARNING]
+> Omitting `--plan` starts deployment immediately and may change the target hosts and the controller.
+> There is no confirmation prompt or `--yes` option. Press Ctrl+C to interrupt.
+> PIG forwards `SIGINT` and `SIGTERM` to Ansible and waits for it to exit. Completed changes remain in place.
+
+PIG passes the selected Inventory file to Ansible with `-i`. A missing file fails the command.
+If a complete Ansible recap reports zero processed hosts, PIG reports failure even when Ansible exits successfully.
+When the callback is unavailable or events are incomplete, PIG keeps Ansible's result. It never retries automatically.
+After success, regular text and structured output suggest [`sty verify`](#sty-verify) for static Inventories. Run additional playbooks separately,
+including `docker.yml` and `app.yml` for `supabase` or `juice.yml` and `vibe.yml` for `vibe`.
 
 ### Reading deployment progress {#deploy-progress}
 
@@ -458,6 +488,35 @@ If PIG cannot create or finish the log, it warns in text mode and preserves the 
 > The transcript and native output may contain secrets. Use `--no-log` to disable PIG's
 > transcript for this run. It is separate from `--log-path` and any logging configured in
 > Ansible itself. PIG keeps these files until you remove them. Review them before sharing.
+
+## sty verify {#sty-verify}
+
+After deployment, check services declared in a static Inventory from the controller.
+If you deployed a candidate, use the same `-H` and `-i`.
+
+```bash
+pig sty verify
+pig sty verify -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+```
+
+| Service | Observation |
+|:---|:---|
+| PostgreSQL, PgBouncer | PostgreSQL protocol handshake without a login or SQL |
+| Patroni | `/patroni` reports a running instance and a recognized role. Leader counts are checked per cluster, allowing switchovers |
+| Grafana | `/api/health` reports database status `ok` |
+| VictoriaMetrics | `/health` returns `OK` |
+| etcd | TCP reachability only. This gives no evidence of quorum |
+
+The Inventory must pass static validation and have no [draft warnings](/inventory/#inv-summary).
+PIG contacts literal IPv4 host keys only, without SSH or login credentials. Disabled services are skipped.
+Redirected addresses, conflicting ports and unresolved probe settings produce `unknown`. PIG never guesses a target.
+For Patroni over TLS, PIG uses the project's `files/pki/ca/ca.crt`. If no usable project CA is available, PIG marks the check `unknown` and skips that connection.
+PIG runs up to eight checks concurrently, allowing three seconds per check and 30 seconds overall.
+
+The terminal summarizes services and lists issues. JSON and YAML use `data.kind=pig.sty.verify/v1`.
+Each entry in `checks` has status `passed`, `failed`, `unknown` or `disabled`. Failures, incomplete observations and an empty set of applicable checks all return nonzero.
+Application logins, replication lag, backups and recovery require separate checks.
+For controller and SSH readiness before deployment, use [`pig inv check`](/inventory/#inv-check).
 
 ## sty list {#sty-list}
 
@@ -551,6 +610,8 @@ resource. Other `dashboard.grafana.app` versions are not supported.
 
 ## Design records {#design-records}
 
+- [Prepare a Pigsty controller with one command](/design/sty-setup/)
+- [Deployment scope and verification](/design/sty-deployment-flow/)
 - [Native sty boot](/design/native-sty-boot/)
 - [Native sty conf](/design/native-sty-conf/)
 - [Deployment progress](/design/deploy-progress/)

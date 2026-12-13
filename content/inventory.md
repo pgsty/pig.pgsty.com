@@ -20,6 +20,7 @@ PostgreSQL CMDB.
 | Command | Alias | Purpose |
 |:---|:---|:---|
 | [`inv status`](#inv-status-list-show) | | Show which Inventory file is in use |
+| [`inv summary`](#inv-summary) | | Review hosts, groups, modules and PostgreSQL roles |
 | [`inv list`](#inv-status-list-show) | `ls` | Show groups, hosts, and keys with their value types, not their values |
 | [`inv show`](#inv-status-list-show) | | Print the YAML as is, passwords included |
 | [`inv edit`](#inv-edit) | `e` | Edit the whole file or one fragment in `$EDITOR` |
@@ -33,6 +34,7 @@ PostgreSQL CMDB.
 
 ```bash
 pig inv status               # which file is active?
+pig inv summary              # which hosts and roles will I deploy?
 pig inv list --depth 2       # what clusters and hosts does it declare?
 pig inv edit pg-meta         # edit only the pg-meta cluster
 pig inv validate             # check it before deploying
@@ -57,9 +59,25 @@ Every PIG command that reads the Inventory, including [`pig sty deploy`](/sty/#s
 
 Select the Pigsty directory with `-H, --home`, `PIGSTY_HOME`, or the `home` configuration key, in that order. Each accepts `~/` and resolves relative paths from the caller's working directory. PIG searches `~/pigsty` only when all three are unset. An explicit `-i` can select a file outside that directory.
 
-The commands on this page work on a static YAML file. Ansible also accepts a directory or an
-executable as an inventory; [`pig do`](/do/) passes those through to Ansible, while
-[`pig sty deploy`](/sty/#sty-deploy) requires a regular file.
+`pig inv status` identifies dynamic sources. Content inspection and editing require a static YAML file.
+[`pig do`](/do/) can also pass a directory or script to Ansible. [`pig sty deploy`](/sty/#sty-deploy) requires a regular file.
+
+## inv summary {#inv-summary}
+
+```bash
+pig inv summary
+pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+```
+
+Review declared IPv4 hosts, groups, modules and PostgreSQL roles in one static Inventory.
+PIG does not expand Ansible variables, contact hosts or print passwords or raw variables.
+A host in several groups counts once in the total and appears in each group's direct membership.
+Text shows up to 12 groups and three members per group. JSON and YAML return the full `hosts` and `groups`,
+counts, `draft` and `review` under `data.kind=pig.inventory.summary/v1`.
+
+PIG flags a draft for missing IPv4 hosts, unresolved host keys, known sample addresses or sample credentials.
+A real lab address such as `10.10.10.10` can trigger the same warning. Review the file with [`pig inv edit`](#inv-edit).
+A successful summary means PIG could read the declarations. Use [`pig inv check`](#inv-check) for readiness or `pig inv list` for key types.
 
 ## inv status / list / show {#inv-status-list-show}
 
@@ -70,7 +88,8 @@ pig inv list pg-meta --depth 1  # one cluster, one level deep
 pig inv show pg-meta            # the cluster's YAML, as written
 ```
 
-`status` reports the selected path and how it was chosen. It never executes a dynamic inventory.
+`status` reports the selected path and its source without executing a dynamic Inventory.
+For readable static YAML, `static_commands` lists `summary` and the other available operations.
 `list` shows the structure (groups, hosts, keys, and whether each value is a string, number, list,
 and so on). Its output includes group names, host names, and IP addresses.
 
@@ -167,6 +186,10 @@ appear in the target's authentication logs and count toward lockout limits. `--u
 are taken from the command line only; they are not read from `ansible_user` or `ansible_port` in the
 Inventory.
 
+A [draft](#inv-summary) returns nonzero and `ready=false` even if validation passed.
+Local checks and the requested Ansible parse still run. Network, SSH and sudo probes are skipped.
+Use [`pig sty verify`](/sty/#sty-verify) for service checks after deployment.
+
 ## inv diff {#inv-diff}
 
 Compare the active Inventory with another file. The output lists declarations that were added,
@@ -224,5 +247,6 @@ with different content unless you pass `-f, --force`. `enable` and `disable` acc
 
 ## Design records {#design-records}
 
+- [Deployment scope and verification](/design/sty-deployment-flow/)
 - [Lossless Pigsty Inventory](/design/lossless-inventory/)
 - [Use the CMDB Pigsty Already Has](/design/existing-cmdb-boundary/)

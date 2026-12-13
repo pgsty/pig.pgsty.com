@@ -1,79 +1,71 @@
 ---
 title: "pig sty"
-description: "在控制节点上安装 Pigsty：下载、准备 Ansible、生成配置并执行部署"
+description: "从模板准备 Pigsty 项目，核对部署范围并检查服务"
 weight: 150
 icon: fas fa-server
 categories: [参考]
 tags: [sty]
 ---
 
-Pigsty 从一台控制节点发起部署：控制节点上的 Ansible 按配置清单（Inventory，即 `pigsty.yml`）
-去配置各台目标主机。`pig sty` 负责控制节点这一侧的准备工作：下载 Pigsty，让 Ansible 能跑起来
-（在线安装或使用离线软件包），从模板生成 `pigsty.yml`，然后启动部署剧本。它还负责在本地文件和
-Grafana 之间同步 Pigsty 自带的监控仪表盘。
-
-生成的配置用 [`pig inventory`](/zh/inventory/) 查看和修改；部署完成后的日常管理剧本用
-[`pig do`](/zh/do/) 执行。
+在控制节点运行 `pig sty`，从模板生成配置清单（Inventory），再由 Ansible 部署到清单中的主机。
+用 [`pig inv`](/zh/inventory/) 核对主机和角色，部署后用 [`pig do`](/zh/do/) 执行单项管理任务。
 
 ## 安装 Pigsty {#quick-start}
 
-先用 `pig sty --help` 确认当前版本提供 `setup`，再用 `pig sty setup` 准备控制端。完整计划用 `--plan` 查看。
+标准单机安装从 `setup` 开始。它准备好项目后会停下来，等你检查清单。
+旧版本可能缺少部分命令和选项，先用 `pig sty --help` 和 `pig sty deploy --help` 确认当前版本的支持情况。
 
 ```bash
-pig sty setup
-pig inv edit      # 可选
-pig sty deploy    # 确认就绪后部署
+pig sty setup           # 准备项目、Ansible 和清单
+pig inv summary         # 核对主机和角色，有草稿提示时先用 pig inv edit
+pig sty deploy --plan   # 核对剧本和目标
 ```
 
-按需[编辑清单](/zh/inventory/#inv-edit)。核对主机、密码和剧本后再执行 [`pig sty deploy`](#sty-deploy)，命令会立即开始部署。
+确认范围无误后，执行 `pig sty deploy`。部署结束后用 `pig sty verify` 检查服务。
+使用 `slim` 或 `infra` 模板时，预览和执行都带上 setup 提示的 [`--playbook`](#sty-deploy)。
 
-如果当前版本没有 `setup`，或需要逐步控制、使用其他清单或指定离线包，可以使用下面的分步流程。已经完成 setup 的项目无需重复执行前三步。
+需要指定离线包或生成候选文件时，可以分步准备项目。
 
-1. 把 Pigsty 下载到 `~/pigsty`。
+```bash
+pig sty init -H /srv/pigsty
+pig sty boot -H /srv/pigsty
+pig sty conf -H /srv/pigsty -g
+```
 
-   ```bash
-   pig sty init
-   ```
-
-1. 让控制节点具备运行 Ansible 的条件。boot 会安装 Ansible 及其 Python 依赖、配置软件仓库，
-   如果有离线软件包也会一并准备好。
-
-   ```bash
-   pig sty boot
-   ```
-
-1. 从内置模板生成带随机密码的 `pigsty.yml`。如果自定义模板里有需要保留的密码，请省略 `-g`。
-
-   ```bash
-   pig sty conf -g
-   ```
-
-1. 检查目标主机和各项配置，再做一次校验。
-
-   ```bash
-   pig inventory edit
-   pig inventory validate
-   ```
-
-1. 执行部署。
-
-   ```bash
-   pig sty deploy
-   ```
-{.steps}
-
-部署本身的细节（硬件、网络、模板怎么选）见 [Pigsty 安装指南](https://pigsty.cc/docs/setup/install/)。
+后续命令沿用同一个 `-H`。旧版 `init` 请用 `-p /srv/pigsty` 指定安装目录。使用自定义密码的模板时省略 `-g`。硬件、网络和部署要求见 [Pigsty 安装指南](https://pigsty.cc/docs/setup/install/)。
 
 | 命令 | 用途 |
 |:---|:---|
-| [`sty setup`](#sty-setup) | 安装项目、准备控制节点并校验标准清单 |
+| [`sty template`](#sty-template) | 比较模板、地址数量和安装剧本 |
+| [`sty setup`](#sty-setup) | 一次完成项目、控制端和标准清单的准备工作 |
 | [`sty init`](#sty-init) | 下载并解压 Pigsty |
-| [`sty boot`](#sty-boot) | 在控制节点上准备 Ansible、软件仓库与离线软件包 |
-| [`sty conf`](#sty-conf) | 从模板生成并校验 `pigsty.yml` |
-| [`sty deploy`](#sty-deploy) | 执行部署剧本 |
+| [`sty boot`](#sty-boot) | 准备 Ansible、软件仓库和离线包 |
+| [`sty conf`](#sty-conf) | 从模板生成并校验清单 |
+| [`sty deploy`](#sty-deploy) | 预览或执行安装剧本 |
+| [`sty verify`](#sty-verify) | 从控制节点检查清单中声明的服务 |
 | [`sty list`](#sty-list) / [`sty get`](#sty-get) | 查看或下载 Pigsty 发行版 |
 | [`sty grafana`](#sty-grafana) | 导入、导出和清理 Grafana 仪表盘，别名 `gf` |
 {.full-width}
+
+## sty template {#sty-template}
+
+```bash
+pig sty template                         # 浏览模板
+pig sty template trio -H /srv/pigsty     # 查看三节点模板
+pig sty template --pg 17                 # 筛选可选 PG 17 的模板
+```
+
+有项目时读取该项目的 `conf/`，查找顺序与 [conf](#template-and-output-paths) 一致。
+没有本地模板目录时只列出内置示例，安装后以项目中的文件为准。命令不下载文件，也不执行 Ansible。
+
+`HOSTS` 是去重后的声明主机数。`IP SLOTS` 是 `setup` 能按顺序填入的地址数。
+例如 `ha/citus` 可能有 13 台主机，但只接受 1 个连续地址，其余地址需要编辑清单。
+`--pg` 只筛选能选用指定大版本的模板，目标系统还要有对应的软件包。
+指定名称可查看可选版本、建议的安装剧本和需要单独执行的剧本。涉及应用时，请按模板说明核对应用配置和凭据。
+例如 `app/insforge` 需要先准备扩展。遇到这类前置步骤，`setup` 和 `conf` 会提示查看对应文件，并先建议预览部署。
+
+JSON 和 YAML 的 `data.kind` 为 `pig.sty.template/v1`，`source` 区分 `project` 和 `examples`。
+`templates` 列出 `name`、`hosts`、`ip_slots`、`playbook` 等字段。`warnings` 给出注意事项，`follow_up` 列出需要单独运行的剧本。
 
 ## sty setup {#sty-setup}
 
@@ -90,9 +82,13 @@ pig inv edit -H /srv/pigsty                      # 可选
 pig sty deploy -H /srv/pigsty                    # 确认就绪后部署
 ```
 
-模板后可跟最多十个 IPv4 地址，按顺序替换模板占位符。只指定地址时也要写模板名。
-省略地址时自动探测。多个候选地址无法确定时，终端会提示选择，非交互模式须显式指定。
-`-s` 和显式地址互斥。构建模板不接受显式地址。
+地址用空格或逗号分隔。即使只给一个地址，也要先写模板名。`setup` 从 `10.10.10.10` 起，
+按连续声明的主机地址依次绑定，最多十个。同一地址出现在多个组里只算一次，注释和变量引用不占名额。
+超出 [`IP SLOTS`](#sty-template) 会报错。只给 `trio` 一个地址时会留下两个样例地址，结果是草稿。
+首次安装须解包后才能确认模板的实际容量。
+
+省略地址时自动探测。多个候选地址无法确定时，终端提示选择，非交互模式须显式指定。
+`-s` 和构建模板都不接受显式地址。
 
 | 参数 | 用法 |
 |:---|:---|
@@ -142,11 +138,14 @@ pig sty setup --progress=plain
 通过完整静态校验及 [inv check 的 Ansible 检查](/zh/inventory/#inv-check) 后，仍含示例密码或占位地址的清单，以及用 `-s` 生成的草稿，
 会返回成功且 `local_ready=false`。
 
-终端和 `next_actions` 的顺序一致。就绪时先列出可选的 `pig inv edit`，再提示 `pig sty deploy`。
-草稿只提示 `pig inv edit`，需先修正清单。显式指定或使用非默认项目目录时，后续命令带上 `-H`。
+`data.hosts` 是声明的主机数。`next_actions` 与终端里的后续命令一致，显式选择或使用非默认项目时会带上 `-H`。
+
+- 草稿只提示 `pig inv edit`。用 [`pig inv summary`](/zh/inventory/#inv-summary) 查看哪些样例内容仍需处理。
+- 新清单就绪时，先提示可选的编辑操作，再给出部署或预览命令。`slim` 和 `infra` 会带上对应的 `--playbook`。
+- 复用清单时无法可靠判断原模板，先用 `pig sty deploy --plan` 核对范围。
 
 失败时查看 `data.stages`、`data.changed`、`data.repository_rollback` 和 `data.warnings`。
-项目未发布时，已经安装的软件包、locale 和本机 SSH 变更仍可能保留。选择模板不会切换 [deploy](#sty-deploy) 的剧本，例如精简安装应单独执行 `slim.yml`。
+项目未发布时，已经安装的软件包、locale 和本机 SSH 变更仍可能保留。
 
 ## sty init {#sty-init}
 
@@ -164,14 +163,14 @@ pig sty init -f              # 覆盖已有目录
 | 参数 | 说明 |
 |:---|:---|
 | `-v`, `--version` | Pigsty 版本，也可以作为位置参数传入 |
-| `-p`, `--path` | 安装目录（默认 `~/pigsty`） |
+| `-p`, `--path` | 安装目录，默认 `~/pigsty`。也可显式指定全局 `-H`，两者同时使用时必须指向同一目录 |
 | `-f`, `--force` | 覆盖已存在的安装目录 |
 | `-m`, `--mirror` | 优先使用 `pigsty.cc` 镜像 |
 | `-d`, `--dir` | 压缩包下载目录（默认 `/tmp`） |
 | `--accept-eula` | 不经交互直接接受 Pigsty Pro EULA（仅 Pro 版本） |
 {.full-width}
 
-加 `-f` 时，PIG 先复制已有安装，再在副本上解压，完成后才替换目标目录。已有的 `pigsty.yml`、本地 PKI 和用户新增文件会保留。只有顶层目录的归档会在替换前报错。新增目录在解包完成后恢复归档中的权限。
+加 `-f` 时，PIG 先复制已有安装，再在副本上解压，完成后才替换目标目录。已有的 `pigsty.yml`、`ansible.cfg`、本地 PKI 和用户新增文件会保留。只有顶层目录的归档会在替换前报错。新增目录在解包完成后恢复归档中的权限。
 
 ## sty boot {#sty-boot}
 
@@ -204,7 +203,9 @@ pig sty boot -k                      # 保留现有仓库配置
 1. 如果指定或发现了离线软件包，准备好离线仓库。Ansible 不可用时，从离线仓库或在线仓库安装它。
 1. 检查当前用户能否免密 SSH 登录 `127.0.0.1`。需要修复时，PIG 依次尝试已有的 `id_ecdsa`、`id_ed25519`、`id_rsa`。
    如果需要新建密钥，且 `~/.ssh/id_ecdsa` 和 `~/.ssh/id_ecdsa.pub` 都不存在，就在这两个位置生成 ECDSA P-384 密钥对。
-1. 如果 `~/pigsty` 目录不存在，初始化该目录。
+1. 沿用已选项目，包括经 sudo 提权的情况。只有未选项目且调用用户的 `~/pigsty` 不存在时，才尝试初始化默认目录。
+
+`boot -p` 指定离线软件包。项目目录用 `-H`。已有清单时，先用 `pig inv summary` 检查内容，再决定是否需要重新生成。
 
 Ansible 装不上或无法运行时命令失败。SSH、locale 或 `~/pigsty` 出问题时会给出警告，留给你手工处理。
 
@@ -247,15 +248,14 @@ SSH 与 `~/pigsty` 状态以及警告，详见[脚本与 Agent](/zh/cmd/#automat
 
 ## sty conf {#sty-conf}
 
-Pigsty 在 `~/pigsty/conf` 下提供了一批配置模板：单机、高可用集群、PostgreSQL 分支内核、应用等等。
-`sty conf` 选一个模板生成 `pigsty.yml`，并填入与你的环境相关的部分：主机 IP、区域、PostgreSQL
-版本和密码。结果校验通过后才会写入。
+`sty conf` 从 `<Home>/conf` 选择模板，生成并校验 `pigsty.yml`。这里有单机、高可用集群、PostgreSQL 分支内核和应用等模板。
+命令按需填入主机 IP、区域、PostgreSQL 版本和密码，校验通过后才写入文件。
 
 ```bash
 pig sty conf -g                        # 默认模板（meta），随机密码
 pig sty conf rich -g                   # 换一个模板
 pig sty conf ha/trio -g --ip 10.0.0.10,10.0.0.11,10.0.0.12
-pig sty conf rich -v 17                # 用 PostgreSQL 17 替换模板默认版本
+pig sty conf rich --pg 17              # 用 PostgreSQL 17 替换模板默认版本
 pig sty conf -m                        # 使用中国区镜像
 pig sty conf -s                        # 保留占位 IP，跳过 SSH/sudo 检查
 pig sty conf full -g -O ha.yml         # 写到另一个文件
@@ -266,7 +266,8 @@ pig sty conf full -g -O ha.yml         # 写到另一个文件
 | `-c`, `--conf` | 模板名，与位置参数等价，二选一 |
 | `-g`, `--generate` | 为[指定的键和占位符](#structural-mutations)生成 24 位随机密码，已有的自定义键值也会被替换 |
 | `--ip` | 最多十个逗号分隔的 IPv4 地址，依次替换模板中的占位 IP |
-| `-v`, `--version` | PostgreSQL 大版本：`15` 至 `19`，或 Beta 版 `20` |
+| `--pg` | PostgreSQL 大版本，支持 15–19 和测试版 20，受模板约束。也可用 `-v` 或 `--version`，不能和 `--pg` 同用 |
+| `-f`, `--force` | 确认覆盖已有的输出文件 |
 | `-r`, `--region` | 仓库区域，如 `default`、`china`、`europe` |
 | `-m`, `--mirror` | 等同 `--region china`，不能与 `--region` 同时使用 |
 | `--domain` | 替换占位域名 `i.pigsty` |
@@ -277,7 +278,7 @@ pig sty conf full -g -O ha.yml         # 写到另一个文件
 | `-O`, `--output-file` | 输出文件（默认 `pigsty.yml`） |
 {.full-width}
 
-注意大小写：大写 `-O` 指定配置文件，小写 `-o` 是全局参数，选择命令输出格式（文本、JSON 或 YAML）。
+大写 `-O` 指定配置文件，小写 `-o` 选择命令输出格式（文本、JSON 或 YAML）。
 
 ### 选择模板 {#template-and-output-paths}
 
@@ -291,8 +292,17 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 因此 `full` 会找到 `conf/ha/full.yml`，`halo` 会找到 `conf/fork/halo.yml`。要精确指定文件，写出相对
 `conf/` 的路径，如 `ha/full`。`conf/` 前缀和 `.yml` 后缀可以省略；不接受绝对路径和 `..`。
 
-输出路径如果不是绝对路径，就相对 Pigsty 目录。文件里有密码，所以权限设为 `0600`。任何一步失败，
-原有的输出文件都保持不变。
+`-O` 的相对路径从项目目录算起。配置文件包含密码，以 `0600` 权限写入。
+已有文件（包括随包附带的示例和 `-O` 目标）需要确认。非交互、管道和结构化输出下，只有显式传入 `--force` 才会替换。
+如果确认后文件有改动，PIG 会停止写入。要保留当前清单，可以生成一份候选文件再比较。
+
+```bash
+pig sty conf trio -H /srv/pigsty -g -O candidate.yml --ip 10.0.0.10,10.0.0.11,10.0.0.12
+pig inv diff /srv/pigsty/candidate.yml -H /srv/pigsty
+pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml
+```
+
+`-O` 只指定写入位置。继续使用候选清单时，在后续命令中用 `-i` 显式选中它。
 
 ### conf 改了什么 {#structural-mutations}
 
@@ -300,8 +310,8 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 |------|------------|
 | `--ip A,B,...` | 依次替换占位 IP `10.10.10.10`、`10.10.10.11` …… `10.10.10.19` |
 | 不带 `--ip` | 用控制节点的 IPv4 地址替换 `10.10.10.10`；有多个地址时询问，在 `-n` 或结构化输出下报错 |
-| `-g` | 为 `grafana_admin_password`、`pg_admin_password`、`pg_monitor_password`、`pg_replication_password`、`patroni_password`、`haproxy_admin_password`、`minio_secret_key`、`etcd_root_password`、`mysql_root_password`、`mysql_monitor_password`、`mysql_cluster_password`，以及文档中列出的 `DBUser.*`、`S3User.*`、`Vibe.Coding` 占位密码生成随机值 |
-| `-v N` | 设置 PostgreSQL 大版本，保留模板显式指定的 locale。模板省略全局大版本时，按默认 PG 18 改写相应的包别名。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
+| `-g` | 为 `grafana_admin_password`、`pg_admin_password`、`pg_monitor_password`、`pg_replication_password`、`patroni_password`、`haproxy_admin_password`、`minio_secret_key`、`etcd_root_password`、`mysql_root_password`、`mysql_monitor_password`、`mysql_cluster_password`，以及文档中列出的 `DBUser.*`、`S3User.*`、`Vibe.Coding` 和 `CHANGE_ME_GRAFANA_VIEW` 占位密码生成随机值 |
+| `--pg N` | 设置 PostgreSQL 大版本，保留模板显式指定的 locale。模板省略全局大版本时，按默认 PG 18 改写相应的包别名。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
 | `-r` / `-m` | 写入 `all.vars.region`；`china` 还会启用模板里预置的 Docker 与 pip 镜像 |
 | `--domain NAME` | 只替换完整的 `i.pigsty`，不碰仅包含这个字符串的其他域名 |
 | `-x` | 把 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 写入 `all.vars.proxy_env` |
@@ -318,7 +328,7 @@ conf/ → conf/ha/ → conf/fork/ → conf/app/ → conf/demo/ → conf/build/
 
 Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署节点须有对应的 DocumentDB 包（EL 9/10、Debian 12/13 或 Ubuntu 22.04/24.04/26.04）。EL 8 选 18 或更早版本。控制节点可以给不同操作系统的目标节点生成配置。
 
-生成的密码只写入 `pigsty.yml`，命令输出里只列出改了哪些密码项，不显示密码本身。
+生成的密码只写入选定的配置文件，命令输出里只列出改了哪些密码项，不显示密码本身。
 
 ### 预检与校验 {#preflight-and-validation}
 
@@ -331,23 +341,43 @@ Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署�
 `-o json` 或 `-o yaml` 返回 `pig.sty.configure/v1` 结果，包含实际选中的模板（例如输入 `full`
 得到 `ha/full`）、输出路径、区域、IP、PostgreSQL 版本、生成了哪些密码项以及警告。
 
+`host_count` 和 `bound_ips` 分别表示声明的主机数和绑定到主机的地址数。
+单独使用 `conf` 时，`ip_replacements` 也可能包含引用或注释中的替换。输入地址多于实际绑定数时会有提示，先核对部署计划。
+如果 `draft=true`，先编辑清单。
+
 ## sty deploy {#sty-deploy}
 
-对当前配置清单执行 Pigsty 的 `deploy.yml` 剧本。较老的 Pigsty 版本只有 `install.yml` 时，执行它。
+先预览本次操作。项目、清单和剧本都正确时，再去掉 `--plan` 执行。
 
 ```bash
-pig sty deploy                    # 在终端实时显示进度
-pig sty deploy --progress=plain   # 逐行打印部署进度
-pig sty deploy --progress=raw     # 使用 Ansible 原生输出和交互提示
+pig sty deploy --plan
+pig sty deploy --plan --playbook slim.yml
+pig sty deploy --plan --playbook infra.yml -H /srv/pigsty -i /srv/pigsty/candidate.yml
 ```
 
-> [!WARNING]
-> 上面三条命令选一条执行。每次调用都会立即开始部署，可能修改清单中的所有主机。没有确认提示，也没有 `--yes` 开关。
-> 执行前先跑 `pig inventory status` 和 `pig inventory validate`。按 Ctrl+C 可中断部署。
-> 所有输出模式下，PIG 都会把 `SIGINT` 和 `SIGTERM` 转发给 `ansible-playbook` 并等待它退出。已完成的改动不会回滚。
+默认使用 `deploy.yml`，只有该文件缺失且未指定 `--playbook` 时才回退到 `install.yml`。
+`--playbook` 只接受 `deploy.yml`、`slim.yml` 和 `infra.yml`。选择模板不会改变下一次命令的默认值。
 
-deploy 使用 `pig inventory status` 显示的那份配置清单（见[来源选择](/zh/inventory/#source-selection)），
-并显式传给 Ansible。它必须是普通文件；文件不存在会直接报错，不会退而使用别的配置清单。
+| 场景 | 执行命令 |
+|:---|:---|
+| 标准安装 | `pig sty deploy` |
+| 精简安装 | `pig sty deploy --playbook slim.yml` |
+| 只安装监控基础设施 | `pig sty deploy --playbook infra.yml` |
+
+预览使用与执行相同的项目、[清单来源](/zh/inventory/#source-selection)和参数。它只读本地文件，不执行清单脚本、Ansible 或目标探测，也不创建部署日志。
+`inventory hosts` 是清单里声明的 IPv4 主机，`direct play targets` 估算简单剧本的直接目标，控制端的 `localhost` 单列。
+预览仅列出部分地址，完整成员见 [`pig inv summary -o json`](/zh/inventory/#inv-summary)。
+动态清单或复杂匹配显示 `deferred`。实际成员、条件和委派由 Ansible 决定。草稿和静态校验问题会在计划里提示。
+
+> [!WARNING]
+> 去掉 `--plan` 立即开始部署，可能修改目标主机和控制节点。命令没有确认提示，也不接受 `--yes`。
+> 按 Ctrl+C 可中断。PIG 会把 `SIGINT` 和 `SIGTERM` 转发给 Ansible 并等待退出，已完成的改动不会回滚。
+
+执行时用 `-i` 将选定的清单文件传给 Ansible。来源缺失会报错。
+完整的 Ansible 汇总如果显示处理了零台主机，即使 Ansible 返回成功，PIG 也会报告失败。
+回调不可用或事件不完整时，PIG 沿用 Ansible 的执行结果，不自动重试。
+使用静态清单部署成功后，普通文本模式和结构化输出会给出 [`sty verify`](#sty-verify) 提示。
+`supabase` 的 `docker.yml`、`app.yml` 和 `vibe` 的 `juice.yml`、`vibe.yml` 等后续剧本需要单独执行。
 
 ### 查看部署进度 {#deploy-progress}
 
@@ -415,6 +445,32 @@ PIG 临时加载进度回调，无需额外安装 Python 包或修改剧本。�
 > [!WARNING]
 > 日志和原生输出都可能包含敏感信息。使用 `--no-log` 可关闭本次部署的原文记录。
 > 该选项与 PIG 的 `--log-path` 和 Ansible 自身的日志配置相互独立。日志需自行清理，分享前请先检查内容。
+
+## sty verify {#sty-verify}
+
+部署完成后，从控制端检查静态清单里声明的服务。使用候选清单部署时，沿用相同的 `-H` 和 `-i`。
+
+```bash
+pig sty verify
+pig sty verify -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
+```
+
+| 服务 | 判定依据 |
+|:---|:---|
+| PostgreSQL、PgBouncer | 能回应 PostgreSQL 协议握手。无需登录，不执行 SQL |
+| Patroni | `/patroni` 报告运行中和可识别的角色。允许切主，按集群核对主节点数量 |
+| Grafana | `/api/health` 中数据库状态为 `ok` |
+| VictoriaMetrics | `/health` 返回 `OK` |
+| etcd | TCP 端口可达，无法据此判断集群仲裁状态 |
+
+清单须通过静态校验且没有[草稿提示](/zh/inventory/#inv-summary)。只访问清单键中明确声明的 IPv4 地址，不使用 SSH 或登录凭据。
+已禁用的服务跳过。地址重定向、存在冲突的端口或无法解析的变量记为 `unknown`，不会猜测连接目标。
+Patroni 开启 TLS 时使用项目的 `files/pki/ca/ca.crt`，缺少可用的 CA 证书时该项记为 `unknown`，不发起连接。
+最多并发 8 项，单项限时 3 秒，总计 30 秒。
+
+终端显示各服务通过数和需要处理的项目。JSON 和 YAML 的 `data.kind` 为 `pig.sty.verify/v1`，
+`checks` 逐项给出 `passed`、`failed`、`unknown` 或 `disabled`。有失败项、结果不完整或没有可检查的服务时，命令都会返回非零状态。
+服务检查不覆盖应用登录、复制延迟、备份和恢复。部署前检查控制端和 SSH 请用 [`pig inv check`](/zh/inventory/#inv-check)。
 
 ## sty list {#sty-list}
 
@@ -504,6 +560,8 @@ pig sty grafana style dark       # dark、light 或 auto
 
 ## 设计记录 {#design-records}
 
+- [用一条命令准备 Pigsty 控制节点](/zh/design/sty-setup/)
+- [部署范围与验收](/zh/design/sty-deployment-flow/)
 - [原生 sty boot](/zh/design/native-sty-boot/)
 - [原生 sty conf](/zh/design/native-sty-conf/)
 - [部署进度](/zh/design/deploy-progress/)
