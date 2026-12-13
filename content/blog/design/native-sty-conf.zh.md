@@ -2,7 +2,7 @@
 title: "先编译和校验，再提交：原生 sty conf 流水线"
 linkTitle: "原生 sty conf"
 date: 2026-02-18
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "pig sty conf 如何校验模板、修改配置、保护凭据，并原子写入 Inventory。"
 tags: [sty, inventory]
 weight: 15
@@ -13,6 +13,7 @@ draft: false
 > **决策日期：** 2026-02-18；生产契约于 2026-08-14 定稿。<br>
 > **状态：** 原生流水线已随 [pig v1.8.0](/zh/release/pig-1.8.0/) 发布；有序模板查找已在 [`ba771a5`](https://github.com/pgsty/pig/commit/ba771a587ec11a55dd43350cce4e9ce36586b308) 实现，2026-11-11 的区域修订已在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现；两项修订均已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。下述 locale 与大版本继承规则已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **按作用域替换包别名：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），尚未发布。<br>
+> **写入确认与候选文件：** 已在 [`c9f6564`](https://github.com/pgsty/pig/commit/c9f65643711dd72e836f6eb6ba57e707c46a21ef) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
 > **当前参考：** [`pig sty conf`](/zh/sty/#sty-conf)<br>
 > **范围：** 从受信 Pigsty 模板生成一份经过校验的静态 Inventory，不是任意 YAML 转换器。
 
@@ -72,8 +73,17 @@ Pigsty 将模板分组放入子目录，同时接受 `full` 这样的简写。�
   结果必须报告实际写入的区域值；
 - 每个已知凭据标识符只生成一个随机值，结果只暴露标识符；
 - 完整候选接受原生校验，并可选执行有超时边界的 Ansible 解析；
-- 任一失败都不改变目标文件；
+- 生成、校验或发布前检查失败时保留原文件。若发布后目录同步失败，重试前应先核对已写入的文件。
 - 成功结果以 `0600` 权限原子写入。
+
+[已知占位符](https://github.com/pgsty/pig/commit/db70655267159312c31d9b8d98f021f73d1414ce)包括 MySQL 示例中 Grafana 查看者使用的 `CHANGE_ME_GRAFANA_VIEW`。草稿判断与生成使用同一套规则。
+
+替换确认与生成密码是两件事。`-g` 只决定如何生成密码。遇到已有文件，先确认覆盖，包含样例和 `-O` 候选文件。
+非交互执行要求 `--force`，缺少确认退出 7。校验后写入同目录的私有临时文件，新建时拒绝占用已有路径，替换前复核文件版本。
+检测到并发修改时退出 9。对比候选文件时，`inv diff` 保留当前清单的选择器，编辑候选时 `-i` 指向候选文件。
+
+`--pg` 与 `-v`、`--version` 共享同一个大版本选择，重复指定两种选项会报错。
+`conf` 按地址末段替换，允许主机键不连续。`setup` 按连续的主机键接收输入。替换记录、声明主机数和实际绑定数分别报告。两种计数的用途见[部署范围与验收](/zh/design/sty-deployment-flow/)。
 
 ## 影响 {#impact}
 

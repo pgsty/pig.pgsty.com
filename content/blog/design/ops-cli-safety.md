@@ -2,7 +2,7 @@
 title: "One Grammar for Dangerous Work: PIG's Operations CLI Safety Contract"
 linkTitle: "Operations CLI Safety"
 date: 2026-07-02
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "How PIG separates primitives from orchestrators, makes destructive intent explicit, and prevents aliases or structured output from changing operational meaning."
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -14,6 +14,7 @@ draft: false
 > **Status:** Released for `pg`, `pb`, `pt`, and `pitr` by v1.5.0; the 2026-08-29 `do` and `build proxy` refinements shipped in [v1.8.1](/release/pig-1.8.1/), and the 2026-10-16 to 2026-10-17 acceptance refinements shipped in [v1.10.0](/release/pig-1.10.0/). The 2026-11-10 removal and 2026-11-11 execution refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f) shipped in [v1.11.0](/release/pig-1.11.0/).<br>
 > **Previous releases:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the refinements from 2026-11-27 through 2026-12-05 shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). Implementation commits are listed under [verification](#verification).<br>
 > **2026-12-12:** Implemented locally. See [verification](#verification) for the revisions.<br>
+> **Removal preview and confirmation:** Implemented in [`c05d802`](https://github.com/pgsty/pig/commit/c05d80289109256125f8b78e8bb8523809db0273). See [release history](/release/) for availability.<br>
 > **Current reference:** [`pig pg`](/pg/), [`pig pb`](/pb/), [`pig pitr`](/pitr/), [`pig do`](/do/), [`pig build`](/build/), [`pig repo`](/repo/), and [`pig ext`](/ext/)<br>
 > **Scope:** PIG-owned operational commands; transparent upstream commands retain upstream confirmation and exit behavior.
 
@@ -185,6 +186,12 @@ existing configurations. Keep the file-order rule and verify the directory befor
 An unqualified expiry plan shows `auto` because pgBackRest can act on multiple repositories.
 PITR fixes the recovery date and whole-second time before lifecycle changes so a long pause
 cannot make a relative time refer to the following day.
+
+The [four removal operations](/do/#removal-confirmation) share arguments across the preview, confirmation and execution.
+`--plan` lists the Inventory, limits and each call without running Ansible. Ansible determines final matches.
+Interactive text requires explicit consent. Non-terminal input, structured modes and `PIG_NON_INTERACTIVE` require `--yes`.
+Missing consent returns `211001` and exit 7. `--plan` and `--yes` are mutually exclusive. `--uninstall` controls packages only.
+The prompt names the selected operation and Inventory. The plan retains full Ansible arguments. Structured execution results omit raw subprocess output. Other `do` tasks, including replica addition, retain their existing invocation model.
 
 ## Consequences {#impact}
 

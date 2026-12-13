@@ -2,7 +2,7 @@
 title: "Compile, Validate, Then Commit: The Native sty conf Pipeline"
 linkTitle: "Native sty conf"
 date: 2026-02-18
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "Why pig sty conf treats Inventory generation as a bounded compiler pipeline with path safety, structural mutations, secret discipline, and atomic output."
 tags: [sty, inventory]
 weight: 15
@@ -13,6 +13,7 @@ draft: false
 > **Decision date:** 2026-02-18; the production contract was finalized on 2026-08-14.<br>
 > **Status:** Native pipeline released in [pig v1.8.0](/release/pig-1.8.0/); ordered template lookup is implemented in [`ba771a5`](https://github.com/pgsty/pig/commit/ba771a587ec11a55dd43350cce4e9ce36586b308) and the 2026-11-11 region refinement is implemented in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20); both refinements shipped in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The locale and inherited-major rules below shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Scoped package substitutions:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12. Release pending.<br>
+> **Replacement consent and candidate files:** Implemented in [`c9f6564`](https://github.com/pgsty/pig/commit/c9f65643711dd72e836f6eb6ba57e707c46a21ef). See [release history](/release/) for availability.<br>
 > **Current reference:** [`pig sty conf`](/sty/#sty-conf)<br>
 > **Scope:** Generating one validated static Inventory from a trusted Pigsty template; not arbitrary YAML transformation.
 
@@ -88,8 +89,18 @@ Kernel templates inherit `pg_mode` from `all` through groups and hosts. A local 
 - generated credentials use one random value per known identifier and expose only identifiers in
   results;
 - the complete candidate receives native validation and optional bounded Ansible parsing;
-- any failure leaves the destination untouched;
+- generation, validation or pre-publication checks can fail without changing the destination. If the directory sync fails after publication, inspect the new file before retrying.
 - success writes atomically with mode `0600`.
+
+The [known tokens](https://github.com/pgsty/pig/commit/db70655267159312c31d9b8d98f021f73d1414ce) include `CHANGE_ME_GRAFANA_VIEW` for the Grafana viewer in the MySQL demo. Draft review and generation share these rules.
+
+Password generation and replacement consent are independent. `-g` controls generated values. Replacing any existing file,
+including a sample or `-O` candidate, requires confirmation. Unattended replacement requires `--force`. Missing confirmation returns 7.
+After validation, stage a private sibling file. Create without replacing an occupied path or recheck the approved revision before replacement.
+A detected concurrent edit returns 9. Candidate comparisons retain the active selector for `inv diff`. Candidate edits use `-i` for the new file.
+
+`--pg` and `-v` or `--version` select the same major and cannot be combined. `conf` maps by final octet even across gaps. `setup` accepts consecutive host keys. Report substitutions, declared hosts and actual bindings separately.
+See [deployment scope](/design/sty-deployment-flow/) for the distinction.
 
 ## Consequences {#impact}
 

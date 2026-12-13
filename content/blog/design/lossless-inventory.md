@@ -2,7 +2,7 @@
 title: "Edit the Declaration, Preserve the Document: Lossless Pigsty Inventory"
 linkTitle: "Lossless Inventory"
 date: 2026-07-18
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "Why pig inventory separates YAML semantics from source bytes so scoped edits can preserve comments, ordering, anchors, and formatting."
 tags: [inventory, sty]
 weight: 50
@@ -14,6 +14,7 @@ draft: false
 > **Status:** Implemented and released in [pig v1.6.0](/release/pig-1.6.0/); the 2026-10-16 to 2026-10-17 refinements shipped in [pig v1.10.0](/release/pig-1.10.0/). PostgreSQL host identity inheritance and named database schemas shipped in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
 > **Earlier refinements:** The 2026-11-12 CMDB scalar fixes from [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) are Released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Multiline editing and export checks shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Cluster identity and primary counts:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12. Release pending.<br>
+> **Declaration summary and draft classification:** Implemented in [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713). See [release history](/release/) for availability.<br>
 > **Current reference:** [`pig inventory`](/inventory/)<br>
 > **Scope:** Static Pigsty Inventory inspection, scoped editing, validation, comparison, and safe writes.
 
@@ -86,6 +87,14 @@ CMDB export formats canonical JSON numbers for YAML 1.1: ordinary integers remai
 floating-point exponents include the required decimal point and sign, and signed or unsigned
 64-bit integer values retain full precision. Export still validates semantic equivalence and refuses
 values that cannot round-trip. This formatting applies to generated CMDB YAML, not untouched source text.
+
+[`inv summary`](/inventory/#inv-summary) projects distinct IPv4 hosts, direct group members, modules and a bounded set of roles.
+Template binding, `inv check` and [deployment preview](/design/sty-deployment-flow/) share these declarations.
+The summary never executes Inventory scripts, inspects runtime state or returns arbitrary variables.
+
+The sample address heuristic checks host keys and administrative addresses in `10.10.10.0/24` with final octets
+9–19, 21–29, 31–33, 41–43, 51–52, 61–62 or 71–72. Sample credential checks examine scalar values and ignore comments.
+Drafts remain editable. On a draft, `inv check` suppresses remote probes and returns `200708` with exit 8 when no other error takes precedence.
 
 ## Consequences {#impact}
 

@@ -2,7 +2,7 @@
 title: "编辑声明，保留文档：无损 Pigsty Inventory"
 linkTitle: "无损 Inventory"
 date: 2026-07-18
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "为什么 pig inventory 将 YAML 语义与源字节分离，让局部编辑能够保留注释、顺序、锚点与格式。"
 tags: [inventory, sty]
 weight: 50
@@ -14,6 +14,7 @@ draft: false
 > **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布；2026-10-16 至 2026-10-17 的验收修订已随 [pig v1.10.0](/zh/release/pig-1.10.0/) 发布。 PostgreSQL 成员标识继承和数据库 schema 映射已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
 > **此前修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。多行编辑和导出校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **集群标识和主库计数：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），尚未发布。<br>
+> **声明摘要与草稿判断：** 已在 [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
 
@@ -74,6 +75,13 @@ Pigsty Inventory 是长期存在的运维资产，包含拓扑、调优、凭据
 CMDB 导出将规范 JSON 数字转换为 YAML 1.1 格式：普通整数仍为整数，浮点指数包含所需的小数点
 与指数符号，有符号和无符号 64 位整数保留完整精度。导出仍校验语义等价性，拒绝不能往返还原的值。
 这项格式化只作用于生成的 CMDB YAML，不改写未编辑的源文本。
+
+[`inv summary`](/zh/inventory/#inv-summary) 从文档中投影去重后的 IPv4 主机、组的直接成员、模块和受限角色。
+同一份声明供模板地址绑定、`inv check` 和[部署预览](/zh/design/sty-deployment-flow/)使用。摘要不执行清单脚本、不读取运行状态，也不回显任意变量。
+
+样例地址检查限定在 `10.10.10.0/24` 的已知位置，末段为 9–19、21–29、31–33、41–43、51–52、61–62、71–72。
+只在主机键和管理地址查找这些位置。在标量中检查已知样例密码，跳过注释。草稿仍可编辑。
+`inv check` 在草稿上跳过远端探测，若没有其他错误则返回 `200708`，退出 8。
 
 ## 影响 {#impact}
 

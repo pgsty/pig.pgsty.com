@@ -39,7 +39,7 @@ Agent 如何读取结果。`pig install`、`pig context` 这类没有独立页�
 | 选项 | 用途 |
 |:---|:---|
 | `-o, --output FORMAT` | `text`（默认）、`json`、`yaml` 或 `json-pretty`，见[脚本与 Agent](#automation) |
-| `-H, --home PATH` | 查找部署时使用的 Pigsty 主目录。安装目的地单独用 `pig sty init -p 路径` 指定 |
+| `-H, --home PATH` | 选择 Pigsty 项目目录。`sty init` 和 `sty setup` 也接受 `-p`，同时指定时须指向同一目录 |
 | `-i, --inventory PATH` | Pigsty 配置清单文件，见[配置源选择](/zh/inventory/#source-selection) |
 | `--log-level LEVEL` | `debug`、`info`（默认）、`warn`、`error`、`fatal` 或 `panic` |
 | `--log-path PATH` | 日志写入文件而不是终端 |
@@ -76,6 +76,15 @@ pig pitr -t "2026-11-27 09:30:00+08" --yes -- --delta   # 在脚本中确认
 
 预览选项取决于命令。[`pig pg init --force`](/zh/pg/#pg-init) 覆盖已有数据目录前要求确认，但没有 `--plan` 选项。
 [`pig sty grafana clean`](/zh/sty/#sty-grafana) 用 `--dry-run` 预览将要删除的仪表盘。
+
+Pigsty 各阶段的确认方式取决于操作的影响范围。`--plan` 和 `--yes` 不能同时使用。
+
+| 操作 | 预览 | 非交互执行 |
+|:---|:---|:---|
+| [`sty setup`](/zh/sty/#sty-setup) | `--plan` | `--yes` 确认准备项目和控制端 |
+| [`sty conf`](/zh/sty/#sty-conf) | 用 `-O` 写入另一个文件，再运行 `inv diff` | 替换已存在的文件须用 `--force` |
+| [`sty deploy`](/zh/sty/#sty-deploy) | `--plan` | 去掉 `--plan` 即执行，无需 `--yes` |
+| [`do` 的四个删除命令](/zh/do/#removal-confirmation) | `--plan` | `--yes` 确认删除 |
 
 ## 脚本与 Agent {#automation}
 
@@ -116,10 +125,14 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 | `4` | 缺少依赖 | 安装所需的工具或软件包 |
 | `5` | 网络错误 | 检查网络或改用镜像 |
 | `6` | 资源不存在 | 检查名称、路径或备份标签 |
-| `7` | 需要确认 | 查看计划后加 `--yes` 重跑 |
+| `7` | 需要确认 | 核对范围，按[该命令的确认方式](#plan-and-confirm)重跑 |
 | `8` | 配置错误 | 修正配置文件 |
 | `9` | 状态不对 | 例如要求实例停止时它还在运行 |
 {.full-width}
+
+部署脚本应分别判断每一步的结果。`sty setup` 成功后还要检查 `data.local_ready`。
+`inv check` 和 `sty verify` 遇到草稿返回 `8`。`sty deploy` 收到零主机的完整汇总时返回 `1`。
+`sty verify` 有失败项返回 `1`。没有失败项但仍有未知项，或没有适用的检查时，返回 `9`。
 
 成功时 `code` 为 `0`。PIG 错误码有六位（`MMCCNN`），中间两位标识错误类别。
 例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。`-o xml` 等不支持的输出格式会在生成结构化结果前以 1 退出。转发给 patronictl 的命令使用其原生退出码。
@@ -308,10 +321,12 @@ pig pe reload                    # 重载 exporter 配置
 ### pig sty {#pig-sty}
 
 ```bash
-pig sty init                     # 下载 Pigsty 到 ~/pigsty
-pig sty boot                     # 安装 Ansible，准备控制节点
-pig sty conf -g                  # 生成带随机密码的 pigsty.yml
-pig sty deploy                   # 执行部署剧本
+pig sty template meta            # 查看单节点模板的地址数量和 PG 版本
+pig sty setup                    # 默认准备单节点项目
+pig inv summary                  # 核对部署目标
+pig sty deploy --plan            # 查看剧本与范围
+pig sty deploy                   # 立即执行
+pig sty verify                   # 从控制端检查服务
 ```
 
 ### pig inventory {#pig-inventory}
@@ -328,6 +343,7 @@ pig inventory validate           # 部署前检查整个文件
 pig do pgsql-add pg-test               # 创建配置清单中声明的集群
 pig do pgsql-db pg-meta app            # 创建或更新声明的数据库
 pig do pgsql-user pg-meta dbuser_app   # 创建或更新声明的用户
+pig do pgsql-rm pg-test --plan         # 只预览删除范围
 ```
 
 ## 设计记录 {#design-records}

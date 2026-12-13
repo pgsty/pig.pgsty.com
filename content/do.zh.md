@@ -18,8 +18,8 @@ pig inv edit pg-test                      # 1. 声明新从库 10.10.10.13
 pig do pgsql-add pg-test 10.10.10.13      # 2. 创建它
 ```
 
-`pig do` 直接调用 Ansible：没有 `--plan`，也没有确认提示，改动什么由剧本和配置清单决定，所以执行前先检查配置清单。
-PIG 在执行前会把Ansible 命令行打进日志。一个操作需要执行多个剧本时，按顺序执行，遇到失败即停止。
+删除之前先[预览范围](#removal-confirmation)。其他操作会直接启动 Ansible。
+一个操作需要执行多个剧本时，按顺序执行，遇到失败即停止。
 
 ## 命令一览 {#command-overview}
 
@@ -44,8 +44,24 @@ PIG 在执行前会把Ansible 命令行打进日志。一个操作需要执行�
 | `redis-rm SEL [PORT...]` | 移除 Redis 集群、节点或实例 | `redis-rm.yml -l SEL` |
 {.full-width .wide .expand}
 
-`CLS` 是集群名；`SEL` 是配置清单能识别的任意 Ansible 主机模式，如集群名、主机 IP 或分组。各命令的简写别名见
-`pig do COMMAND --help`。
+`CLS` 是集群名。`SEL` 是 Ansible 主机模式，例如主机 IP、组名或 `pg-test:!192.0.2.9`。
+删除命令请直接写出选择条件，不接受 `@文件` 或空的选择项。用 `pig do COMMAND --help` 查看简写别名。
+
+## 预览与确认删除 {#removal-confirmation}
+
+`pgsql-rm`（别名 `pg-rm`）、`node-rm`、`redis-rm` 和 `pgmon-rm` 需要确认。先检查范围。
+
+```bash
+pig do pgsql-rm pg-test 10.10.10.13 --plan
+pig do node-rm pg-test --plan
+pig do redis-rm 10.10.10.11 6379 6380 --plan
+pig do pgmon-rm pg-test --plan
+```
+
+计划列出项目、清单和每条 Ansible 命令，保留限制条件、端口和包卸载选项。预览不会启动 Ansible。
+最终目标和删除策略由 Ansible 在执行时解析。核对清单后去掉 `--plan`，在交互终端确认。
+脚本、管道、`PIG_NON_INTERACTIVE` 及 JSON/YAML 输出需要显式传 `-y` 或 `--yes`，不能同时传 `--plan`。
+`--uninstall` 只控制软件包移除，不能代替确认。
 
 ## PostgreSQL 操作 {#postgresql-operations}
 
@@ -126,7 +142,7 @@ pig do redis-rm redis-test --uninstall     # 移除集群并卸载软件包
 | `--log-level`、`--log-path` | PIG 自身的诊断日志 |
 {.full-width}
 
-与 [`pig inventory`](/zh/inventory/) 不同，`pig do` 也接受目录或可执行脚本形式的配置清单，并原样交给 Ansible。
-使用 `-o json` 或 `-o yaml` 时，结果包含所请求的操作和捕获的 Ansible 输出，见[脚本与 Agent](/zh/cmd/#automation)。
+`pig do` 还接受目录或可执行脚本形式的清单，并交给 Ansible 解析。JSON/YAML 结果标明请求的操作。
+四个删除命令的结构化结果省略 Ansible 原文，其他操作可能包含原文。详见[脚本与 Agent](/zh/cmd/#automation)。
 
 剧本变量与操作流程见 [Pigsty 文档](https://pigsty.cc/docs/)。

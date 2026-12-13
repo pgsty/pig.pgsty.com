@@ -20,9 +20,8 @@ pig inv edit pg-test                      # 1. declare the new replica 10.10.10.
 pig do pgsql-add pg-test 10.10.10.13      # 2. create it
 ```
 
-`pig do` runs Ansible directly. There is no `--plan` and no confirmation prompt, and what changes is
-decided by the playbook and your Inventory, so review the Inventory first. PIG logs the Ansible command line before running it. When one operation needs several playbook runs,
-they run in order and stop at the first failure.
+[Preview the scope](#removal-confirmation) before removal. Other operations start Ansible immediately.
+Multiple invocations run in order and stop at the first failure.
 
 ## Command overview {#command-overview}
 
@@ -47,8 +46,24 @@ they run in order and stop at the first failure.
 | `redis-rm SEL [PORT...]` | Remove a Redis cluster, node, or instances | `redis-rm.yml -l SEL` |
 {.full-width .wide .expand}
 
-`CLS` is a cluster name; `SEL` is any Ansible host pattern the Inventory understands, such as a
-cluster name, a host IP, or a group. Run `pig do COMMAND --help` for each command's short aliases.
+`CLS` is a cluster name. `SEL` is an Ansible host pattern such as a host IP, a group or `pg-test:!192.0.2.9`.
+Specify removal selectors directly. Empty selectors and `@file` input are rejected. See `pig do COMMAND --help` for short aliases.
+
+## Preview and confirm removals {#removal-confirmation}
+
+`pgsql-rm` (alias `pg-rm`), `node-rm`, `redis-rm` and `pgmon-rm` require confirmation. Review the scope first.
+
+```bash
+pig do pgsql-rm pg-test 10.10.10.13 --plan
+pig do node-rm pg-test --plan
+pig do redis-rm 10.10.10.11 6379 6380 --plan
+pig do pgmon-rm pg-test --plan
+```
+
+A plan lists the project, Inventory and each Ansible invocation, including limits, ports and package removal options.
+Previewing never starts Ansible. Ansible resolves the final targets and removal settings at execution.
+Review the Inventory, then omit `--plan` and confirm in a terminal. Scripts, pipes, `PIG_NON_INTERACTIVE` and JSON/YAML output require `-y` or `--yes`.
+Choose either `--plan` or `--yes`. The `--uninstall` option only controls package removal.
 
 ## PostgreSQL operations {#postgresql-operations}
 
@@ -132,8 +147,8 @@ packages; it applies only when removing a whole node or cluster, not single inst
 | `--log-level`, `--log-path` | PIG's own diagnostics |
 {.full-width}
 
-Unlike [`pig inventory`](/inventory/), `pig do` also accepts a directory or executable inventory and
-passes it to Ansible unchanged. With `-o json` or `-o yaml`, the result reports the requested
-operation and the captured Ansible output; see [scripts and agents](/cmd/#automation).
+`pig do` also passes directory and executable Inventories to Ansible.
+JSON and YAML identify the requested operation. The four removal commands omit captured Ansible output.
+Other operations can include it. See [scripts and agents](/cmd/#automation).
 
 For playbook variables and procedures, see the [Pigsty documentation](https://pigsty.io/docs/).
