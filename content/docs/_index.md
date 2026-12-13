@@ -16,7 +16,7 @@ PIG is a package manager for PostgreSQL extensions. Name an extension, such as `
 architecture, and PostgreSQL version through `apt` or `dnf`. The same CLI also runs PostgreSQL on the host: start and
 stop instances, back up and restore with pgBackRest, operate Patroni, and deploy Pigsty.
 
-This manual covers PIG v{{< param source_version >}}, PostgreSQL 15–19 and {{< param pgext_count >}} catalog entries. A fresh host defaults to PostgreSQL 18.
+This manual covers PIG v{{< param source_version >}} and PostgreSQL 15–19. A fresh host defaults to PostgreSQL 18. The current [extension catalog](/ext/#catalog-count) has {{< param pgext_count >}} entries.
 
 Run `pig version` to check your installation. If you use an earlier release, choose its [archived manual](#historical-manuals). Published binaries and checksums are in the [release notes](/release/).
 

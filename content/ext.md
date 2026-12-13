@@ -117,13 +117,14 @@ other databases), and `etl` (replication and ETL).
 
 #### Catalog count {#catalog-count}
 
-The {{< param pgext_count >}} catalog entries count every record: extensions, packaged SQL utilities such as
+The current catalog has {{< param pgext_count >}} entries, including extensions, packaged SQL utilities such as
 `pg_relation_sql`, and retained records for removed extensions. Not every entry supports
-`CREATE EXTENSION`, and not every entry has a package on every platform. The website and the CLI
-count the same way; the [design record](/design/catalog-entry-count/) explains why.
+`CREATE EXTENSION`, and not every entry has a package on every platform.
 
-The catalog source is [`cli/ext/assets/extension.csv`](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv),
-also published at [repo.pigsty.io/ext/data/extension.csv](https://repo.pigsty.io/ext/data/extension.csv).
+The website counts all records in [the catalog on `main`](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv).
+The CLI uses the [same counting rule](/design/catalog-entry-count/) on the catalog it loads, so the total can
+vary with your PIG release or [cached catalog](#ext-reload). You can download the catalog from
+[repo.pigsty.io/ext/data/extension.csv](https://repo.pigsty.io/ext/data/extension.csv).
 
 In `pig ext list -o json`, `data.count` counts the rows returned. A search counts its matches,
 and `--pkg` counts only rows marked as package leads. `pig ext reload -o json` reports

@@ -55,10 +55,10 @@ metrics:
   desc: One embedded catalog mapping extension names across PGDG and Pigsty native repositories.
   columns: 4
   items:
-    - value: "632"
+    - value: "636"
       icon: fa-solid fa-cubes
       label: Catalog Entries
-      desc: Extensions, tools & kernels
+      desc: Extensions & SQL utilities
       url: ext/
     - value: "PG 15–19"
       icon: fa-solid fa-database
@@ -183,7 +183,7 @@ extensions:
   class: pig-home-extensions
   eyebrow: Extension Catalog
   title: Popular extensions, ready to install
-  desc: Browse all 632 entries with per-distro availability in the [Pigsty Extension Catalog](https://pigsty.io/ext/list/).
+  desc: Browse all 636 entries with per-distro availability in the [Pigsty Extension Catalog](https://pigsty.io/ext/list/).
   layout: marquee
   rows: 2
   speed: slow

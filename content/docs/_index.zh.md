@@ -15,7 +15,7 @@ PIG 是 PostgreSQL 扩展的包管理器。说出扩展的名字，比如 `vecto
 按你的 Linux 发行版、CPU 架构和 PostgreSQL 版本找到对应的软件包，通过 `apt` 或 `dnf` 装好。同一个命令行工具还负责在主机上运行 PostgreSQL：
 启停实例、用 pgBackRest 备份恢复、运维 Patroni 集群、部署 Pigsty。
 
-本手册对应 PIG v{{< param source_version >}}，覆盖 PostgreSQL 15–19 和 {{< param pgext_count >}} 条目录记录。新装主机默认选择 PostgreSQL 18。
+本手册对应 PIG v{{< param source_version >}}，覆盖 PostgreSQL 15–19。新装主机默认选择 PostgreSQL 18。当前[扩展目录](/zh/ext/#catalog-count)共 {{< param pgext_count >}} 条记录。
 
 用 `pig version` 查看本机版本。如果安装的是旧版，请查阅对应的[历史版本手册](#historical-manuals)。安装包和校验和见[发布注记](/zh/release/)。
 

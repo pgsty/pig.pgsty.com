@@ -106,12 +106,12 @@ pig ext list --pkg               # 只列目录中标为软件包主条目的记
 
 #### 目录计数 {#catalog-count}
 
-{{< param pgext_count >}} 这个数字统计的是目录中的全部记录：扩展本身、`pg_relation_sql` 这类打包发布的 SQL 工具，
+当前扩展目录共 {{< param pgext_count >}} 条记录，包括扩展本身、`pg_relation_sql` 这类打包发布的 SQL 工具，
 以及已移除扩展的保留记录。所以并非每个条目都能 `CREATE EXTENSION`，也并非每个条目在所有平台上都有包。
-官网与 CLI 使用同一口径，原因见[设计记录](/zh/design/catalog-entry-count/)。
 
-目录源文件是 [`cli/ext/assets/extension.csv`](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv)，
-同时发布在 [repo.pigsty.cc/ext/data/extension.csv](https://repo.pigsty.cc/ext/data/extension.csv)。
+官网统计 [`main` 分支内嵌目录](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv)的全部记录。
+CLI 按[同一口径](/zh/design/catalog-entry-count/)统计本机实际加载的目录，条目数可能随 PIG 版本或[目录缓存](#ext-reload)而变化。
+可从 [repo.pigsty.cc/ext/data/extension.csv](https://repo.pigsty.cc/ext/data/extension.csv) 下载目录。
 
 `pig ext list -o json` 的 `data.count` 是实际返回的行数。搜索时只计匹配行，`--pkg` 只计标为软件包主条目的记录。
 `pig ext reload -o json` 则用 `data.extension_count` 报告下载到的目录记录数。

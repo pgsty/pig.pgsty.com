@@ -29,7 +29,7 @@ them onto a server is harder than it should be:
 - **Installing is not enabling.** Some extensions must be preloaded through
   `shared_preload_libraries` and need a restart before `CREATE EXTENSION` works.
 
-The bundled catalog lists [{{< param pgext_count >}} extensions](/ext/#catalog-count). It
+The current catalog lists [{{< param pgext_count >}} extensions](/ext/#catalog-count). It
 records, for each extension, the package name on every supported platform, the PostgreSQL versions
 it is built for, and what it needs at runtime. The packages themselves come from PGDG and from the
 Pigsty repositories, which build the extensions PGDG lacks for the same set of platforms.

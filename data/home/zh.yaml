@@ -54,10 +54,10 @@ metrics:
   desc: 内置扩展元数据目录，统一映射 PGDG 与 Pigsty 原生软件包。
   columns: 4
   items:
-    - value: "632"
+    - value: "636"
       icon: fa-solid fa-cubes
-      label: 扩展包目录
-      desc: 扩展、工具与内核软件包
+      label: 扩展目录条目
+      desc: 扩展与 SQL 工具
       url: ext/
     - value: "PG 15–19"
       icon: fa-solid fa-database
@@ -182,7 +182,7 @@ extensions:
   class: pig-home-extensions
   eyebrow: 扩展目录
   title: 主流 PostgreSQL 扩展，开箱即装
-  desc: 在 [Pigsty 扩展目录](https://pigsty.cc/ext/list/)中按发行版与架构查阅全部 632 条打包记录。
+  desc: 在 [Pigsty 扩展目录](https://pigsty.cc/ext/list/)中按发行版与架构查看全部 636 个条目的可用性。
   layout: marquee
   rows: 2
   speed: slow
