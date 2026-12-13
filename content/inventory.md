@@ -136,9 +136,9 @@ through `sudo`; otherwise the file ends up owned by root.
 
 ## inv validate {#inv-validate}
 
-Check one complete static Inventory against Pigsty's rules: valid YAML with a single document and
-no duplicate keys, Ansible's group and host conventions, and Pigsty requirements such as `admin_ip`,
-an `infra` group, and IPv4 host keys. Error messages never print configuration values.
+Check one complete static Inventory for YAML errors, Ansible group and host structure, and Pigsty declarations.
+PIG requires a single document, unique keys, a valid `admin_ip`, and IPv4 host keys.
+Diagnostics omit configuration values.
 
 ```bash
 pig inv validate            # the active Inventory
@@ -155,7 +155,30 @@ pig inv v --strict -o json  # for CI
 | `--timeout` | Time limit for `--ansible` (default `10s`) |
 {.full-width}
 
-Within `pg_databases[].schemas`, use a schema name or a mapping such as `{name: app, owner: dbuser_mimus}`. The optional `state` accepts `create` or `absent`.
+With `--ansible`, a missing executable produces a warning. If Ansible runs but cannot parse the file, validation fails.
+PIG reports opaque or templated settings as `UNVERIFIABLE`. Check them after rendering. Even `--strict` treats these findings as informational.
+
+If the Inventory declares both PostgreSQL and etcd, a missing `infra` group produces an informational note.
+Other inventories receive a warning. For a [slim installation](https://pigsty.io/docs/setup/slim/), run the `slim.yml` playbook explicitly.
+Validation does not select a playbook.
+
+Use a mapping for [`pg_parameters`](https://pigsty.io/docs/pgsql/param/#pg_parameters) in global, group or host variables.
+Keys take the form `work_mem` or `cron.database_name`. File inclusion directives are invalid. A null map or value contributes no setting.
+Write list settings as a single string, as in `shared_preload_libraries: 'citus, pg_stat_statements'`. The same scalar value rule applies to
+`parameters` in `pg_users`, `pg_default_roles` and `pg_databases`. Use `pg_listen` for the PostgreSQL listener.
+
+Set [`pg_ssl_groups`](https://pigsty.io/docs/pgsql/param/#pg_ssl_groups) in global or group variables.
+When setting an explicit group list or preset for PostgreSQL 18+, omit `ssl_groups` and `ssl_ecdh_curve` from `pg_parameters`.
+The `auto` and `default` modes allow an instance override.
+
+Names in `pg_users` must match `^[a-z_][a-z0-9_@.-]{0,62}$`. User and database declarations accept `state: create` or `state: absent`.
+Databases also accept `state: recreate`. PIG skips the missing password warning for users with `login: false` or `state: absent`.
+PIG checks the database creation strategy, locale provider, and types of locale options. Verify support on the target PostgreSQL version separately.
+In `pg_databases`, both `schemas` and `extensions` accept names or named mappings such as `{name: app, owner: dbuser_mimus}` for a schema
+or `{name: vector, schema: public}` for an extension. The optional `state` accepts `create` or `absent`.
+
+Reserve `root` for etcd administration. Choose other names for `pg_cluster` and `pg_shard`. If specified, `pg_group` must be a non-negative integer.
+Use an empty string for the default `pg_etcd_password`. Null and whitespace are invalid. Service ports in `pg_services` range from 1 to 65535.
 
 For PostgreSQL cluster members, a host can inherit `pg_cluster`, `pg_seq` and `pg_role` from its group, the nearest ancestor that declares the field, or `all.vars`. A host declaration takes precedence. The effective sequence must be unique within its cluster, so different clusters can each use `pg_seq: 1`. Use `ansible-inventory` to inspect the full set of effective host variables.
 

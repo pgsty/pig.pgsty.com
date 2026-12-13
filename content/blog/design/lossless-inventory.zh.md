@@ -15,6 +15,7 @@ draft: false
 > **此前修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。多行编辑和导出校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
 > **集群标识和主库计数：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），尚未发布。<br>
 > **声明摘要与草稿判断：** 已在 [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
+> **PostgreSQL 参数与对象校验** 已在 [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) 实现（Implemented），尚未发布。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
 
@@ -42,6 +43,27 @@ Pigsty Inventory 是长期存在的运维资产，包含拓扑、调优、凭据
 - **允许替换所有节点类型。** 锚点、别名、标签与块标量需要比普通映射和标量更严格的处理。
 
 ## 契约 {#contract}
+
+PostgreSQL 参数按实际使用它的模板逐处校验。[实例配置模板](https://github.com/pgsty/pigsty/blob/7b92e3055d5a22702cf6f02d2560815469a51946/roles/pgsql/templates/postgresql.auto.conf)
+接受普通参数名或带一层扩展前缀的参数名。SQL 层允许更多层级，[Supabase 模板](https://github.com/pgsty/pigsty/blob/978fc4424186139ae5970e44d9c5664d651e4d9d/conf/supabase.yml)
+就用到了这种写法。两者都要求参数值为标量。静态校验无法判定目标实例安装的扩展支持哪些参数。
+键名格式错误时，诊断给出上层映射路径和键在源文件中的位置，避免回显键中的敏感内容。
+即使脱敏后的路径相同，源文件中不同位置的问题也要分别报告。
+
+业务用户名和状态遵循[用户任务](https://github.com/pgsty/pigsty/blob/359c2d6c70b07daac90c23ab84ea6aa41a37ca1e/roles/pgsql/tasks/user.yml)的约束。
+只对准备创建或更新且允许登录的业务用户提示缺少密码。数据库状态遵循[数据库任务](https://github.com/pgsty/pigsty/blob/5fb28e5c05a334c480a9e912a870485b8ffde555/roles/pgsql/tasks/database.yml)，
+创建选项和扩展声明依据 [SQL 模板](https://github.com/pgsty/pigsty/blob/7b92e3055d5a22702cf6f02d2560815469a51946/roles/pgsql/templates/pg-db.sql)校验。
+
+[精简安装剧本](https://github.com/pgsty/pigsty/blob/21ce11922597e0ac2bfbfef8fc065f99de271f1b/slim.yml)
+支持 PostgreSQL 和 etcd 独立运行。两者均已声明时，缺少 `infra` 只给出提示，其他清单保留原有警告。静态校验无法确定操作者将使用哪个部署剧本。
+
+判断 TLS 组设置是否冲突时，采用最近声明的整份 `pg_parameters`，主机可以覆盖组上的映射。
+只有已知且非空的设置才参与冲突判断。[Patroni 模板](https://github.com/pgsty/pigsty/blob/40b07e69e5cb3564fb3cad1adfe699ba99961fd0/roles/pgsql/templates/oltp.yml)
+在 PostgreSQL 17 及以下版本和 `gpsql` 模式跳过集群级设置。无法静态判断的值只给出提示。
+
+可选的 Ansible 检查要求至少一个插件解析成功。否则，Ansible 可能只剩隐式的 localhost，仍返回成功。
+仅为校验子进程设置 [`ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED`](https://docs.ansible.com/projects/ansible/latest/reference_appendices/config.html#inventory-any-unparsed-is-failed)，
+并丢弃主机变量和原始诊断内容。
 
 2026-12-12 的修订只在校验完整清单时检查主库数量。按有效 `pg_cluster` 汇总主机并去重。遍历只声明子组的父组，在引用处解析集群标识和角色中直接指向字符串标量的别名。归属未定的主库可能属于其他组声明的集群。已知多个主库，或成员均可确定却没有主库时，报告 `PIG_PG_PRIMARY_COUNT`。无法解析的集群标识或角色标为 `UNVERIFIABLE`。局部编辑的文档可以缺少成员。
 
@@ -92,6 +114,12 @@ Inventory 可以包含自定义凭据字段，无法仅凭字段名可靠脱敏�
 因此，`show` 输出所选声明的原始文本；元数据与校验命令则省略声明值。
 
 ## 验证与演进 {#verification}
+
+2026-12-12 的校验用例覆盖嵌套声明、实例覆盖、加密设置、非法参数名和编辑失败。
+使用 [Pigsty 配置模板](https://github.com/pgsty/pigsty/tree/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/conf) 检查 `NOLOGIN` 角色是否触发了多余的密码警告。
+固定版本的旧校验脚本用于对照。遇到差异时，依据实际消费配置的角色核对，例如
+[PostgreSQL 标识](https://github.com/pgsty/pigsty/blob/21ce11922597e0ac2bfbfef8fc065f99de271f1b/roles/pg_id/tasks/main.yml)
+和 [etcd 凭据](https://github.com/pgsty/pigsty/blob/f2326091b5df00d10b7c4c8fb67181d8b7406a03/roles/pgsql/tasks/etcd.yml)。
 
 回归测试覆盖上级组默认值、主机覆盖、集群内序号重复、非法角色，以及 schema 的两种声明格式。[成员标识](https://github.com/pgsty/pig/commit/a2d86ac1288197ca280b8e737a76ea6ba8616ac4) · [Schema 声明](https://github.com/pgsty/pig/commit/e221d8245c510d0df19b05dd80867f9f7300c9c3)
 

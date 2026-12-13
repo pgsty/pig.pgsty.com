@@ -15,6 +15,7 @@ draft: false
 > **Earlier refinements:** The 2026-11-12 CMDB scalar fixes from [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) are Released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Multiline editing and export checks shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
 > **Cluster identity and primary counts:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12. Release pending.<br>
 > **Declaration summary and draft classification:** Implemented in [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713). See [release history](/release/) for availability.<br>
+> **PostgreSQL parameter and object validation** is implemented in [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) and pending release.<br>
 > **Current reference:** [`pig inventory`](/inventory/)<br>
 > **Scope:** Static Pigsty Inventory inspection, scoped editing, validation, comparison, and safe writes.
 
@@ -50,6 +51,31 @@ configuration on disk. The design needed source fidelity and whole-document corr
   scalars need stricter handling than ordinary mappings and scalars.
 
 ## Contract {#contract}
+
+For PostgreSQL parameters, validate each declaration against the template that consumes it.
+The [instance template](https://github.com/pgsty/pigsty/blob/7b92e3055d5a22702cf6f02d2560815469a51946/roles/pgsql/templates/postgresql.auto.conf)
+accepts a plain parameter name or a single extension prefix. SQL settings can have more components, as in
+[Supabase](https://github.com/pgsty/pigsty/blob/978fc4424186139ae5970e44d9c5664d651e4d9d/conf/supabase.yml).
+Both consumers need scalar values. A static check cannot establish which settings an installed extension supports.
+For a malformed key, point to the enclosing mapping and the key's source range without echoing the key.
+Keep separate diagnostics for distinct source locations even when the redacted paths match.
+
+Check business user names and states against the [user task](https://github.com/pgsty/pigsty/blob/359c2d6c70b07daac90c23ab84ea6aa41a37ca1e/roles/pgsql/tasks/user.yml).
+Only warn about missing passwords for login users being provisioned. Check database states against the
+[database task](https://github.com/pgsty/pigsty/blob/5fb28e5c05a334c480a9e912a870485b8ffde555/roles/pgsql/tasks/database.yml)
+and creation options and extension declarations against the [SQL template](https://github.com/pgsty/pigsty/blob/7b92e3055d5a22702cf6f02d2560815469a51946/roles/pgsql/templates/pg-db.sql).
+
+The [slim playbook](https://github.com/pgsty/pigsty/blob/21ce11922597e0ac2bfbfef8fc065f99de271f1b/slim.yml)
+supports PostgreSQL with etcd and no infrastructure group. In that case, a missing `infra` is informational.
+Keep the warning for other inventories. Static validation cannot determine which playbook the operator will run.
+
+Check TLS group conflicts against the nearest declared `pg_parameters` map as a whole. A host may replace the group map.
+Only a known, non-null setting establishes a conflict. The [Patroni template](https://github.com/pgsty/pigsty/blob/40b07e69e5cb3564fb3cad1adfe699ba99961fd0/roles/pgsql/templates/oltp.yml)
+skips the cluster setting on PostgreSQL 17 and earlier and in `gpsql` mode. Opaque values remain informational.
+
+The optional Ansible check must fail when no plugin parses the candidate. Ansible can otherwise return success with only implicit localhost.
+Set [`ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED`](https://docs.ansible.com/projects/ansible/latest/reference_appendices/config.html#inventory-any-unparsed-is-failed)
+only for the validation subprocess. Its host variables and raw diagnostics stay private.
 
 The 2026-12-12 refinement checks the primary count only on complete files. Group distinct hosts by their effective `pg_cluster`. Walk through parents that declare only children. Resolve direct aliases to string scalars for the cluster and role at the use site. An unresolved potential primary can belong to a cluster declared in another group. Report `PIG_PG_PRIMARY_COUNT` for multiple known primaries, or for zero when all members are known. Mark opaque and templated identities or roles `UNVERIFIABLE`. Partial mutation documents may omit members.
 
@@ -107,6 +133,12 @@ Inventory can contain custom credential fields, so field names alone cannot reli
 For this reason, `show` prints the selected declaration as raw text. Metadata and validation commands omit declaration values.
 
 ## Verification and evolution {#verification}
+
+The 2026-12-12 validation cases cover nested declarations, instance overrides, encrypted settings, invalid names, and failed edits.
+Use the [Pigsty template corpus](https://github.com/pgsty/pigsty/tree/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/conf) to check for spurious warnings on `NOLOGIN` roles.
+The pinned legacy validator serves as a comparison. Where behavior differs, consult the consuming roles, including
+[PostgreSQL identity](https://github.com/pgsty/pigsty/blob/21ce11922597e0ac2bfbfef8fc065f99de271f1b/roles/pg_id/tasks/main.yml)
+and [etcd credentials](https://github.com/pgsty/pigsty/blob/f2326091b5df00d10b7c4c8fb67181d8b7406a03/roles/pgsql/tasks/etcd.yml).
 
 Tests cover ancestor defaults, host overrides, duplicate sequences within a cluster and invalid roles. Schema tests cover both supported declaration forms. [Member identity](https://github.com/pgsty/pig/commit/a2d86ac1288197ca280b8e737a76ea6ba8616ac4) · [Schema declarations](https://github.com/pgsty/pig/commit/e221d8245c510d0df19b05dd80867f9f7300c9c3)
 

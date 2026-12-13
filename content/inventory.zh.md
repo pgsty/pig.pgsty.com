@@ -126,8 +126,9 @@ cat vars.yml | pig inv e vars --from -   # 同上，从标准输入读取
 
 ## inv validate {#inv-validate}
 
-按 Pigsty 的规则校验一份完整的静态配置清单：YAML 本身合法（单个文档、无重复键），符合 Ansible 的分组与主机约定，
-并满足 Pigsty 的要求，如 `admin_ip`、`infra` 分组、以 IPv4 地址作为主机键。错误信息不会打印配置取值。
+校验完整的静态配置清单，检查 YAML、Ansible 的分组与主机结构以及 Pigsty 变量声明。
+清单只能有一个文档，不能有重复键，须填写有效的 `admin_ip`，并用 IPv4 地址作为主机键。
+诊断信息不显示配置取值。
 
 ```bash
 pig inv validate                         # 当前配置清单
@@ -144,7 +145,29 @@ pig inv v --strict -o json               # 用于 CI
 | `--timeout` | `--ansible` 的超时时间（默认 `10s`） |
 {.full-width}
 
-`pg_databases[].schemas` 接受模式名，也接受 `{name: app, owner: dbuser_mimus}` 这样的映射。可选的 `state` 取值为 `create` 或 `absent`。
+使用 `--ansible` 时，找不到 `ansible-inventory` 会收到警告。程序已运行但无法解析清单时，校验失败。
+加密或模板参数无法静态判断时，PIG 会提示 `UNVERIFIABLE`，请在渲染后核对。即使启用 `--strict`，这类提示也不会导致失败。
+
+清单同时声明 PostgreSQL 和 etcd 时，缺少 `infra` 组只给出提示，其他清单仍会收到警告。
+校验不会自动选择部署剧本。[精简安装](https://pigsty.cc/docs/setup/slim/) 请显式执行 `slim.yml`。
+
+全局、组和主机变量中的 [`pg_parameters`](https://pigsty.cc/docs/pgsql/param/#pg_parameters) 使用映射，
+键名可写成 `work_mem` 或 `cron.database_name`，不允许写文件包含指令。整个映射或单项为 `null` 时不写入对应设置。
+参数值须为标量。列表型参数写成一个字符串，例如 `shared_preload_libraries: 'citus, pg_stat_statements'`。
+`pg_users`、`pg_default_roles` 和 `pg_databases` 中的 `parameters` 也遵循这条标量规则。PostgreSQL 监听地址请用 `pg_listen` 设置。
+
+[`pg_ssl_groups`](https://pigsty.cc/docs/pgsql/param/#pg_ssl_groups) 只能放在全局或组变量中。
+为 PostgreSQL 18 及以上版本显式指定组列表或预设时，请去掉 `pg_parameters` 中的 `ssl_groups` 和 `ssl_ecdh_curve`。
+使用 `auto` 或 `default` 时可以在实例层覆盖。
+
+`pg_users` 中的用户名须匹配 `^[a-z_][a-z0-9_@.-]{0,62}$`。用户和数据库的 `state` 可取 `create` 或 `absent`，数据库还支持 `recreate`。
+对于 `login: false` 或 `state: absent` 的用户，PIG 会跳过缺少密码的警告。
+PIG 检查数据库的克隆策略、本地化提供者和相关选项类型，具体功能还需在目标 PostgreSQL 版本上核对。
+`pg_databases` 中的 `schemas` 和 `extensions` 都接受名称或含 `name` 的映射，例如模式 `{name: app, owner: dbuser_mimus}`
+和扩展 `{name: vector, schema: public}`。可选的 `state` 取值为 `create` 或 `absent`。
+
+`root` 是 etcd 管理员的保留名，不能用作 `pg_cluster` 或 `pg_shard`。填写 `pg_group` 时请使用非负整数。
+`pg_etcd_password` 用空字符串表示采用默认值，不能写成 `null` 或含空白字符的字符串。`pg_services` 中的端口范围为 1 到 65535。
 
 PostgreSQL 集群成员可以从所在组、最近声明该字段的上级组或 `all.vars` 继承 `pg_cluster`、`pg_seq` 和 `pg_role`。主机显式声明的值优先。同一集群内的序号必须唯一，不同集群可以各自使用 `pg_seq: 1`。如需查看主机最终生效的所有变量，可使用 `ansible-inventory`。
 
