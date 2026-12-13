@@ -31,6 +31,7 @@ and agents read results. Commands without a page of their own, such as `pig inst
 | Pigsty | [`pig sty`](/sty/) | Install Pigsty, generate its configuration, deploy, manage Grafana dashboards |
 | | [`pig inventory`](/inventory/) | View, edit, and validate the Pigsty inventory without breaking it |
 | | [`pig do`](/do/) | Run Pigsty administration playbooks: add clusters, databases, users |
+| Pigsty module admin | [`pig pgsql`, `node`, `infra`, `etcd`, `redis`](/ops/) | Select module targets, observe state, preview and apply changes |
 | Helpers | [`pig status`](#helper-commands) | Show the OS, PostgreSQL installations, and connectivity to Pigsty download mirrors |
 | | [`pig context`](#pig-context) | Print a one-shot snapshot of the host for troubleshooting or an agent |
 | | [`pig update`](#helper-commands), [`pig version`](#helper-commands) | Upgrade pig; print its version |

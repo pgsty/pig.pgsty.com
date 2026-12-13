@@ -54,6 +54,7 @@ sudo pig install -v 18 pg18 vector             # PostgreSQL 18 + pgvector
 | 读取 pg_exporter 指标 | [`pig pe`](/zh/pe/) |
 | 安装 Pigsty，管理其 Grafana 仪表盘 | [`pig sty`](/zh/sty/) |
 | 查看、编辑、校验 Pigsty 配置清单 | [`pig inventory`](/zh/inventory/) |
+| 按清单选择模块对象、检查现状并预览或应用变更 | [`pig pgsql`, `node`, `infra`, `etcd`, `redis`](/zh/ops/) |
 | 执行 Pigsty 管理剧本 | [`pig do`](/zh/do/) |
 | 一次采集本机全貌，用于排障或交给 Agent | [`pig context`](/zh/cmd/#pig-context) |
 {.wide .expand}

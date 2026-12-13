@@ -55,6 +55,7 @@ continues from here: start an instance and run a vector query.
 | Read pg_exporter metrics | [`pig pe`](/pe/) |
 | Install Pigsty and manage its Grafana dashboards | [`pig sty`](/sty/) |
 | View, edit, and validate the Pigsty inventory | [`pig inventory`](/inventory/) |
+| Select module targets, observe state, preview and apply changes | [`pig pgsql`, `node`, `infra`, `etcd`, `redis`](/ops/) |
 | Run Pigsty administration playbooks | [`pig do`](/do/) |
 | Snapshot the host for troubleshooting or an agent | [`pig context`](/cmd/#pig-context) |
 {.wide .expand}

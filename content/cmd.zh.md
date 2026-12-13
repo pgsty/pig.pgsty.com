@@ -29,6 +29,7 @@ Agent 如何读取结果。`pig install`、`pig context` 这类没有独立页�
 | Pigsty | [`pig sty`](/zh/sty/) | 安装 Pigsty、生成配置、执行部署、管理 Grafana 仪表盘 |
 | | [`pig inventory`](/zh/inventory/) | 查看、编辑、校验 Pigsty 配置清单，不破坏原有格式 |
 | | [`pig do`](/zh/do/) | 执行 Pigsty 管理剧本：创建集群、数据库、用户 |
+| Pigsty 模块运维 | [`pig pgsql`, `node`, `infra`, `etcd`, `redis`](/zh/ops/) | 按清单选择模块对象、检查现状并预览或应用变更 |
 | 辅助 | [`pig status`](#helper-commands) | 查看操作系统、已装的 PostgreSQL 和到 Pigsty 下载镜像的连通性 |
 | | [`pig context`](#pig-context) | 一次输出本机全貌，用于排障或交给 Agent |
 | | [`pig update`](#helper-commands)、[`pig version`](#helper-commands) | 升级 pig；查看版本 |
