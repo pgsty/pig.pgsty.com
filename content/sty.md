@@ -22,7 +22,7 @@ pig sty check           # check local readiness after any edits
 pig sty deploy --plan   # review the playbook and targets
 ```
 
-Run `pig sty deploy` when the scope is correct. Then check services with `pig sty status`.
+Run `pig sty deploy` when the scope is correct. It checks services after deployment. Use `pig sty status` to repeat the checks.
 For `slim` or `infra`, include the [`--playbook`](#sty-deploy) suggested by setup in both commands that invoke deploy.
 
 To select an offline package or generate a candidate file, prepare the project in separate steps.
@@ -446,12 +446,24 @@ The plan flags draft settings and static validation problems.
 PIG passes the selected Inventory file to Ansible with `-i`. A missing file fails the command.
 If a complete Ansible recap reports zero processed hosts, PIG reports failure even when Ansible exits successfully.
 When the callback is unavailable or events are incomplete, PIG keeps Ansible's result. It never retries automatically.
-After success, regular text and structured output suggest [`sty status`](#sty-status) for static Inventories. Run additional playbooks separately,
+
+After a successful run with a complete recap, PIG [checks services](#sty-status) from the controller.
+It probes only static IPv4 host keys that returned a successful task in this run, including participating sample addresses.
+A target with no observed success stays `unknown`. `infra.yml` checks infrastructure only. `slim.yml` checks the PostgreSQL stack and etcd.
+An interruption, failure, incomplete recap or invalid static Inventory prevents automatic probes.
+If the Inventory changes during deployment, review it before running `pig sty status` manually. PIG skips the automatic check.
+Raw text mode and `--no-status` also skip them.
+
+The `deploy` exit code describes playbook execution. If a check fails, inspect the affected host and repeat the checks with `pig sty status`.
+Automation can inspect `data.services.status` or use the exit code of `pig sty status` to decide whether to proceed.
+
+Run additional playbooks separately,
 including `docker.yml` and `app.yml` for `supabase` or `juice.yml` and `vibe.yml` for `vibe`.
 
 ### Reading deployment progress {#deploy-progress}
 
-The board tracks 24 steps across preparation, platform setup, services and PostgreSQL.
+The log path stays above the live region so you can select it during deployment. The header shows the start time,
+elapsed time and plan progress. The board tracks 24 steps across preparation, platform setup, services and PostgreSQL.
 `▶` marks current work, `✓` a completed step, `–` a step with no work, `·` an unobserved step,
 `!` a task issue and `?` an uncertain result. Check the recap for rescued or ignored failures.
 
@@ -466,34 +478,65 @@ and no failed or unreachable hosts.
 If the plan is unavailable, events are missing or tasks run out of order under a parallel strategy,
 PIG shows the observed task count.
 
-The board, event window and failure messages identify hosts by their Inventory IP address or
-`localhost`. For an alias such as `pg-test-1`, PIG prefers a literal IP set directly on that host
-in `ansible_host`. Otherwise it shows a short, valid DNS-style Inventory name. Only hosts without
-a usable label appear as `host #N`. With enough space, the board lists up to four hosts together.
-For larger batches it highlights the host that has been waiting longest.
+Two rules below the milestones frame the task number, duration, pending host count and time since the last event.
+The heading shows the play and the original task `name` as written in the playbook, with the tag aligned to the right.
 
-When the playbook runs primary, replica or PgBouncer readiness checks, the recap shows passes
-over checked hosts for each service. A recheck replaces the previous result for that host. PIG omits
-these counts if events were lost. The numbers describe checks during deployment. PIG does not
-open extra connections to check current service health.
+```text
+──────────────────────────────────────────────────────────────────────────────────────────────
+Task 230   elapsed 00:02   pending 1   last event 00:00 ago   Ctrl+C interrupt
+──────────────────────────────────────────────────────────────────────────────────────────────
+ETCD INIT  /  generate etcd config                                               [etcd_config]
+IP           Nodename   Status       Module    Message
+10.10.10.10  pg-meta-1  RUNNING      template  etcd.conf -> /etc/etcd/etcd.conf mode=0644 …
+```
+
+Each host keeps a single row. `Message` uses the remaining terminal width and ends with `…` if it would wrap.
+The node name appears when available and space permits. Each loop result replaces the previous one on that host's row.
+The message starts with the package names, directory or source and destination paths when available, followed by
+the item number and outcome. Ansible can supply the total for `item 2/3`. Otherwise the board shows `item 2`.
+When the loop finishes, the row keeps the last item and the count. Messages can also include retries, command exit
+codes, HTTP status codes, file sizes and service states. PIG displays literal loop items and recognizes the repository package list template.
+Protected or unrecognized items show only the available status and counts. Short terminals compress the overview first, then summarize any hosts that do not fit.
+Parallel strategies show a play summary.
+
+For aliases, PIG prefers a literal IP set on the host in `ansible_host`. The node name comes from `nodename`,
+the node identity task or a usable alias. Without an IP, PIG shows `localhost`, a short Inventory name or `host #N`.
+Protected tasks omit names, tags and modules.
+
+During package downloads in `Build repo`, the live board runs a separate Ansible `du -sk` command on active
+`infra` hosts to measure `repo_home/repo_name` (default `/www/pigsty`). Sampling starts after about two seconds
+and repeats every six seconds. For example, `812.5 MiB (+96.0)` means the directory occupies 812.5 MiB,
+up 96.0 MiB since the first sample. Existing files count toward the total, so it cannot predict a download percentage.
+Each sample uses a private temporary copy of the static Inventory. PIG skips sampling if the file changes or if its directory contains `host_vars` or `group_vars`.
+If the host, path or measurement is unavailable, the regular task display continues. Use `-q` or `--progress=plain` to disable sampling.
+
+`Playbook readiness checks` summarizes checks for primaries, replicas and PgBouncer during deployment.
+The last result per host counts. PIG omits these totals if events were lost. The service table below the recap
+comes from separate checks after the playbook exits.
 
 ### Choosing the level of detail {#deploy-verbosity}
 
-The live window below the status area holds up to ten recent lines. Narrow terminals compress
-the board. Short terminals show fewer lines. Choose one level before starting the deployment.
+The default view refreshes the active task. Use `-v` to look back at recent loop items or `-vv` to
+read native module output. Both windows use the space below the host table, up to ten lines.
+On a short terminal, the window shrinks first so the current task and hosts stay visible.
 
 | Option | What you see |
 |:---|:---|
-| `-qqq` | Silent on success. Failures include the log path when available. |
-| `-qq` | Final recap and log path. |
-| `-q` | Board without the event window. Plain output shows plays, milestones and issues. |
-| Default | Board with plays, tasks, changes, retries and issues. |
-| `-v` | Add per-host starts, results and loop events. |
-| `-vv` | Show recent native Ansible lines below the board. Plain mode streams them to stderr. |
-| `-vvv` | Stream the full native output, even when a board was requested. |
+| `-qqq` | Silent on success. Playbook errors include the log path when available. Failed or unknown service checks produce a one-line alert. |
+| `-qq` | Final playbook recap, service totals and log path. |
+| `-q` | Add the milestone board, current task and host counts. Plain output shows plays, milestones and issues. |
+| Default | Update one row per host and show per-host service status at the end. Plain output shows plays, tasks, changes, retries and issues. |
+| `-v` | Add a window of per-host starts, loop items and results in event order. Plain mode prints those events. |
+| `-vv` | Replace the event window with native Ansible output. Plain mode streams it to stderr. |
+| `-vvv` | Stream the full Ansible diagnostics, including module calls. |
+| `-vvvv` | Add connection debugging to the full stream for troubleshooting SSH and other transports. |
 
-Repeat either `-q` (`--quiet`) or `-v` (`--verbose`) up to three times. PIG forwards the selected
-number of `v` flags to Ansible. Combining the two families or using `-q` with `--progress=raw` is an error.
+Use up to three `-q` (`--quiet`) or four `-v` (`--verbose`) flags. PIG forwards the selected number of
+`v` flags to Ansible. Combining the two families or using `-q` with `--progress=raw` is an error.
+
+For text output, `-vvv` and `-vvvv` force `raw` mode. They preserve Ansible's stdout and stderr and skip
+post-deployment service checks. Use `-vv` to see native output and keep the checks. The terminal may
+show secrets at `-vv` and above.
 
 | `--progress` | Behavior |
 |:---|:---|
@@ -503,7 +546,8 @@ number of `v` flags to Ansible. Combining the two families or using `-q` with `-
 | `raw` | Use Ansible directly for interactive or custom plays. Native output may contain secrets. |
 
 JSON and YAML take precedence over all display options and return one `pig.sty.deploy/v1` result
-without subprocess output or a log path.
+without subprocess output or a log path. After a successful playbook exit, `data.services.status` is
+`passed`, `failed`, `unknown` or `skipped`. See `data.services.checks` for individual results or `data.services.reason` when PIG skips all checks.
 
 PIG supplies a temporary callback for progress. No extra Python package or playbook edit is required.
 Missing events never cause PIG to restart the playbook.
@@ -517,8 +561,9 @@ once without progress events. On older controllers without JSON support, set
 
 Each invocation that starts Ansible saves its stdout and stderr together in a new file under
 `~/.pig/logs/deploy/` on the controller, including quiet, raw and structured runs. The directory
-is private (`0700`) and each timestamped file has mode `0600`. In text mode look for
-`Ansible log` at the end of the run. Check that file before considering another deployment.
+is private (`0700`) and each timestamped file has mode `0600`. Live boards print `Ansible log` once above the progress area.
+Plain mode prints the path at the end. With `-qqq` the path appears only on playbook failure.
+Check that file before considering another deployment.
 If PIG cannot create or finish the log, it warns in text mode and preserves the playbook result.
 
 > [!WARNING]
@@ -536,23 +581,29 @@ pig sty status
 pig sty status -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
+Read one row per host. `ok` means the check passed. The Patroni column shows the observed role.
+A dash marks a disabled or undeclared service. Reasons for `failed` and `unknown` appear below the table.
+
 | Service | Observation |
 |:---|:---|
 | PostgreSQL, PgBouncer | PostgreSQL protocol handshake without a login or SQL |
 | Patroni | `/patroni` reports a running instance and a recognized role. Leader counts are checked per cluster, allowing switchovers |
-| Grafana | `/api/health` reports database status `ok` |
+| Grafana | `/api/health` reports database status `ok`. On HTTP 301 or 302, PIG checks `/ui/api/health` at the same address |
 | VictoriaMetrics | `/health` returns `OK` |
 | etcd | TCP reachability only. This gives no evidence of quorum |
+| Vault / OpenBao | HTTPS `/v1/sys/health` reports an initialized, unsealed member. Active and standby members qualify |
+| MinIO / Silo | `/minio/health/cluster` returns HTTP 200 with an empty body. HTTPS is the default |
 
-The Inventory must pass static validation and have no [draft warnings](/inventory/#inv-desc).
-PIG contacts literal IPv4 host keys only, without SSH or login credentials. Disabled services are skipped.
-Redirected addresses, conflicting ports and unresolved probe settings produce `unknown`. PIG never guesses a target.
-For Patroni over TLS, PIG uses the project's `files/pki/ca/ca.crt`. If no usable project CA is available, PIG marks the check `unknown` and skips that connection.
+The Inventory must pass static validation and declare at least one host. Every host key must be a literal IPv4 address.
+Labs using the template addresses can run `pig sty status` directly. Sample addresses and passwords still affect
+[deployment readiness](#sty-check). Service checks use neither SSH nor login credentials.
+Redirected addresses, conflicting ports and unresolved settings produce `unknown`.
+TLS checks use the project's `files/pki/ca/ca.crt`. Without a usable CA, the check stays `unknown` and skips the connection.
 PIG runs up to eight checks concurrently, allowing three seconds per check and 30 seconds overall.
 
-The terminal summarizes services and lists issues. JSON and YAML use `data.kind=pig.sty.verify/v1`.
-Each entry in `checks` has status `passed`, `failed`, `unknown` or `disabled`. Failures, incomplete observations and an empty set of applicable checks all return nonzero.
-Application logins, replication lag, backups and recovery require separate checks.
+JSON and YAML use `data.kind=pig.sty.verify/v1`. See `data.status` for the overall result and `data.checks` for individual
+`passed`, `failed`, `unknown` or `disabled` entries. Failures, incomplete observations and empty sets of applicable checks
+return a nonzero [exit code](/cmd/#automation). Application logins, replication lag, backups and recovery require separate checks.
 For controller and SSH readiness before deployment, use [`pig sty check`](#sty-check).
 
 ### sty verify {#sty-verify}

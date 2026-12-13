@@ -11,8 +11,9 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-12<br>
-> **Status:** Implemented in [`e3a8ceb`](https://github.com/pgsty/pig/commit/e3a8cebe66f6ca59f382f316580c56a30522f1b0). Release pending.<br>
+> **Status:** Event collection implemented in [`e3a8ceb`](https://github.com/pgsty/pig/commit/e3a8cebe66f6ca59f382f316580c56a30522f1b0). Release pending.<br>
 > **Static preview and empty recaps:** Implemented in [`f897da3`](https://github.com/pgsty/pig/commit/f897da3a1f8a1c1326c3ae46b579f44c54d3bc19). See [release history](/release/) for availability.<br>
+> **Task display revision:** On 2026-12-13, [`5ce4a1d`](https://github.com/pgsty/pig/commit/5ce4a1d0d704ba56fdc55937b4a174f4cc145621) added the host table and repository sampling. [`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) updated verbosity and post-deployment checks. Release pending.<br>
 > **Current reference:** [`pig sty deploy`](/sty/#sty-deploy)<br>
 > **Scope:** Progress, terminal output and the recap of one deployment on the controller.
 
@@ -33,6 +34,10 @@ starting than the other hosts. During a wait, the operator needs the current tas
 hosts and time since the last event. After a failure they may need a module's diagnostic message
 even if they started the run in quiet mode.
 
+Each loop result can displace another host in an event list. During a long package download the same list can
+stay silent for minutes. A stable row answers which host is still working. A separate size sample shows whether
+the repository is growing between events.
+
 ## Alternatives considered {#alternatives}
 
 - Parsing the console transcript would couple progress to callback formatting, language and
@@ -41,6 +46,9 @@ even if they started the run in quiet mode.
   [dynamic includes](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse.html).
   Task durations vary too much to derive an ETA from the count.
 - A separate runner would add installation and version management to every controller.
+- An event window helps trace order but makes it hard to follow one host. Keep it available with `-v`.
+- A package count cannot predict bytes remaining. The [repository tasks](https://github.com/pgsty/pigsty/blob/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/roles/repo/tasks/build.yml)
+  download dependencies in batches, and the directory may already contain files.
 
 ## Contract {#contract}
 
@@ -71,10 +79,20 @@ or unreachable hosts. If the plan cannot be read, a parallel strategy is in use 
 sequence has gaps, PIG shows the observed task count without a percentage. In a parallel play,
 interleaved results contribute to the play summary without marking individual steps complete.
 
-The private pipe carries event types, counters, plan positions, a per-run host ID, a display
-label for the host and recognized task labels and modules. Protected tasks omit task labels and modules.
-The board shows up to four hosts at once when space permits. Events, retries, the longest
-wait and the last failure all use the same host label.
+The private pipe carries event types, counters, plan positions, a per-run host ID, a host label and task metadata.
+The callback reads the original play and task names from their declarations without expanding templates.
+Prefer an explicit task tag, falling back to a recognized inherited tag. Milestone classification still uses
+known tags and task identifiers independently of the display name.
+
+The callback can extract package names, paths, file metadata, command exit codes, HTTP status codes,
+file sizes, recognized service states and item outcomes. The callback accepts loop labels only for literal items and the known repository package list template.
+For maps it selects identifying fields only. A rendered name or path can contain a credential even if the field name looks harmless.
+Raw maps, rendered loop labels and arbitrary module output can contain credentials and stay off the pipe.
+Protected tasks omit names, tags, modules and result details. Events fit within the pipe's atomic write limit.
+Go validates display fields again at the terminal boundary.
+A validated node name may accompany the address. Prefer the name assigned by the
+[identity role](https://github.com/pgsty/pigsty/blob/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/roles/node_id/tasks/main.yml).
+The callback reads that one fact from the recognized, unprotected identity task. It never forwards a fact map.
 
 Use the Inventory IP address or `localhost` directly. For aliases prefer a literal IPv4 or IPv6
 address from the host's own `ansible_host` variable. Fall back to a DNS-style Inventory name
@@ -82,10 +100,35 @@ of up to 63 ASCII characters, then to `host #N`. Go validates the label before d
 callback performs no DNS queries or template expansion. Host IDs keep readiness counts
 separate even when two aliases share an address.
 
-The board groups 24 milestones into four columns. Its ten-line window shows recent events
-by default. The [output levels](/sty/#deploy-verbosity) range from errors only (`-qqq`) to
-the full Ansible stream (`-vvv`). Interactive plays can use `--progress=raw`. JSON and YAML
-always return a single `pig.sty.deploy/v1` result without the transcript or its path.
+The board keeps four columns of milestones. Print the selectable log path above the live region once.
+Keep the start time, elapsed time and plan position at the top. Show the task timer and pending count between two rules below
+the milestones. The play and original task name sit on the left of the heading and the tag on the right. In a linear task, assign
+each host a row on its first event and retain the row through its final result. Keep the module in place.
+The latest loop item appears first in its host message and remains visible with the count at completion.
+Messages fill the remaining width except for one column reserved to prevent wrapping.
+A new task clears the batch. Redraw only changed lines,
+compress the overview before hiding hosts and summarize overflow without rotating rows.
+
+During repository downloads the interactive task table may sample the directory with a separate ad-hoc
+`ansible` command. Restrict `du -sk` to active direct IPv4 members of `infra` from the same static Inventory.
+Accept literal directory components only. Check the initial Inventory revision before each round and pass a private
+temporary copy to the YAML inventory plugin. Skip sampling when the source changes or adjacent `host_vars` or
+`group_vars` could change the meaning of that copy. A five-second budget limits a sampling round. Cancel it when the
+task ends or the deployment stops. Consume only a numeric size matching the host and directory. Never mix
+the side command's output with the playbook log or result. Missing samples leave the task timer running.
+Show occupied MiB and the change since the first reading separately from plan progress.
+
+The [output levels](/sty/#deploy-verbosity) build on the current task. Each quiet flag removes
+another layer, starting with host rows, then the live board and finally the success recap.
+Even at `-qqq`, report failed or unknown service checks. These alerts leave the deployment exit code intact.
+
+Lay out the active task and hosts first. Use up to ten remaining lines for recent events (`-v`)
+or native Ansible output (`-vv`). Save each validated item message as it arrives so the next
+item can update the host row without changing earlier events. Forward each `v` to Ansible.
+For text output, `-vvv` streams native diagnostics and `-vvvv` adds connection debugging.
+Both behave like explicit `--progress=raw` and skip post-deployment service checks.
+JSON and YAML keep the separate service checks and return a single `pig.sty.deploy/v1`
+result without the transcript or its path.
 
 The controller saves native stdout and stderr in one private file per run under
 `~/.pig/logs/deploy/`. This also applies in quiet and structured modes. PIG checks ownership
@@ -112,9 +155,24 @@ The recap separates failures from rescues and ignored errors.
 
 The last observed readiness result per checked host can be summarized for primaries, replicas
 and PgBouncer. A missing check contributes no result. These counts do not cover application
-routing, replication health or subsequent changes to service availability.
+routing, replication health or subsequent changes to service availability. Report the
+[post-deployment observations](/design/sty-deployment-flow/#contract) separately.
 
 ## Verification {#verification}
+
+Run `PIG_TEST_ANSIBLE="$(command -v ansible-playbook)" go test -count=1 ./cli/sty -run TestDeployAnsible`
+to check the event pipe and an actual local `du` sample. The fixtures cover rendered loop values, fixed package names
+and a protected task. Check the measured size independently of the playbook exit code.
+
+For the task table revision, run `go test ./cli/sty -run 'TestDeploy(TaskTable|Repo|Verbose)'`.
+Check stable slots after out-of-order completions, loop items, retries, a smaller next task and short terminals.
+With local connections, delay a download task and grow a test directory between samples. Verify that its
+reported delta changes while the plan position and log path stay fixed.
+
+Run `go test ./cli/sty ./cmd -run 'Deploy(DetailLevels|LevelPlans|ServiceOutputLevels|OutputLevels|PlainMilestones)'`
+to check all eight levels, native arguments, planned checks, service alerts and structured output.
+Compare the same frame at the default level, `-v` and `-vv` to verify that history never displaces
+host rows on short terminals.
 
 The [initial board](https://github.com/pgsty/pig/commit/f2c819a9da719765fa0f245a7dfb54a1bbc2d673)
 used milestones alone. At [`8013a55`](https://github.com/pgsty/pig/commit/8013a55194571107df253461ba21ca295e9bf5b8),

@@ -11,7 +11,8 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-12<br>
-> **状态：** 已在 [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64) 实现（Implemented）。发布情况见[发布历史](/zh/release/)。<br>
+> **状态：** 初版流程已在 [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64) 实现（Implemented）。发布情况见[发布历史](/zh/release/)。<br>
+> **服务状态修订：** 2026-12-13，[`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) 增加按主机分列的状态表，[`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) 增加部署后的独立检查，尚未发布。<br>
 > **就绪检查入口** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现（Implemented），尚未发布。部署前用 [`sty check`](/zh/sty/#sty-check)，部署后用 [`sty status`](/zh/sty/#sty-status)。<br>
 > **当前参考：** [Pigsty 安装](/zh/sty/)、[清单中的实例](/zh/inventory/#inv-desc)、[确认规则](/zh/cmd/#plan-and-confirm)<br>
 > **范围：** 控制节点上从选模板到部署后验证的一次操作。无需保存上次命令的状态。
@@ -31,7 +32,8 @@ draft: false
 
 - 记录上次模板并自动挑选剧本。清单可以来自 Git、手工编辑或 `-i` 指定的候选文件，历史选择可能早已失效。
 - 用 `ansible-playbook --list-hosts` 做预览。动态清单和插件可能在预览时执行代码。静态计划可以明确标出无法解析的部分。
-- 把远程检查加入每一次安装和部署。控制节点的网络可见性、目标的登录权限和应用的可用性各有条件，分开检查便于定位问题，也允许独立重试。
+- 让服务检查失败直接改变部署退出码。控制节点可能访问不到一项正常运行的服务。共用一个退出码会诱使自动化脚本为了重试只读检查而再次执行部署。
+- 只提供手动检查。操作人员看完剧本汇总仍需另跑一次命令才能判断服务状态。部署后对确认过的目标自动检查，保留单独复查整份清单的入口。
 - 将就绪检查留在 `inv` 下，用户很难从名字区分 `check` 和 `validate`。同一份有效清单换一台控制节点，就绪结果可能改变。文件校验归 `inv`，部署条件归 `sty`。
 
 ## 契约 {#contract}
@@ -43,6 +45,9 @@ draft: false
 - 终端给出当前能执行的下一步。自定义项目和候选清单保留各自的选择器。`slim` 和 `infra` 明示安装剧本，复用清单或模板有特定前置步骤时先建议预览。附加剧本单独列出，模板注释中的命令不会自动执行。
 - [`sty deploy --plan`](/zh/sty/#sty-deploy) 与执行共用项目、清单和参数。预览只读本地文件。省略 `--plan` 就授权执行一次。完整汇总明确报告零主机时返回失败。缺失事件不构成重试理由。
 - [`sty status`](/zh/sty/#sty-status)（别名 `st`、`verify`）从静态声明生成固定的协议和健康检查。只访问能确定的 IPv4 主机，限制并发、时长和响应大小。禁用项跳过，未知项保留。没有可用观测时不报成功。Patroni 允许切主，按集群检查主节点数量。启用 TLS 后缺少可用的项目 CA 时，跳过连接并报告 `unknown`。
+- 剧本成功退出且汇总完整后，按所选剧本限定服务范围，只探测本次有任务成功返回的主机。未确认的目标记为未知。原生文本模式、`--no-status`、事件不完整、静态清单无效或部署失败时不发起探测。若清单内容与部署开始时不同，跳过自动检查，避免访问新目标。按主机列出各服务的结果，区分失败与缺少观测。
+- 实验环境经常沿用模板地址，服务检查也不会发送登录凭据。样例地址和样例密码只影响部署前的就绪判断。自动检查和单独复查都要求主机键是明确的 IPv4 地址。自动检查还要求该主机在本次部署中有任务成功返回。
+- `pig.sty.deploy/v1` 分别报告剧本结果、`data.services.status` 和逐项检查。服务异常不会触发重新部署。
 - 结构化输出分别使用 `pig.sty.template/v1`、`pig.inventory.summary/v1`、现有计划格式和 `pig.sty.verify/v1`。部署预览会缩短过长的主机列表，结构化结果保留成员和逐项检查，省略原始变量和响应正文。
 
 ## 影响 {#impact}
@@ -58,6 +63,9 @@ draft: false
 
 用 `go test ./cmd -run 'InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'`
 核对新旧入口在帮助中的可见性、选项映射、结果类型和退出码。
+
+执行 `go test ./cli/sty ./cmd -run 'Deploy|Status|Verify'` 核对本次修订。用本机服务区分剧本成功后探测失败和剧本自身无法连接主机，
+核对清单和项目 CA 的选择。用只修改服务端口的清单替换原文件，确认新端口没有收到请求。[Grafana 子路径](https://github.com/pgsty/pigsty/blob/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/roles/infra/templates/grafana/grafana.ini.j2)固定，响应内容不能指定新的连接目标。
 
 在 [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64) 运行
 `go test ./inventory ./cli/inventory ./cli/sty ./cmd`。测试覆盖声明去重、草稿、路径传递、计划无副作用、空汇总和本机协议替身。

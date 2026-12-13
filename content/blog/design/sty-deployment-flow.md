@@ -11,7 +11,8 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-12<br>
-> **Status:** Implemented in [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64). See the [release history](/release/) for availability.<br>
+> **Status:** Initial workflow implemented in [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64). See the [release history](/release/) for availability.<br>
+> **Service status revision:** On 2026-12-13, [`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) added per-host status and [`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) added independent checks after deployment. Release pending.<br>
 > **Readiness command** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598), pending release. Use [`sty check`](/sty/#sty-check) before deployment and [`sty status`](/sty/#sty-status) afterwards.<br>
 > **Current reference:** [Pigsty installation](/sty/), [Declared instances](/inventory/#inv-desc) and [confirmation rules](/cmd/#plan-and-confirm)<br>
 > **Scope:** One controller workflow from template selection through post-deployment checks. No saved command history is required.
@@ -33,7 +34,10 @@ Ansible can exit successfully when no hosts match. Even a real playbook run yiel
 
 - Remember the last template and select a playbook automatically. An Inventory can come from Git, manual edits or a candidate passed with `-i`. The last choice may be stale.
 - Run `ansible-playbook --list-hosts` for a preview. Dynamic Inventories and plugins could execute code. A static plan can identify unresolved scope.
-- Probe remote services on every installation and deployment. Controller connectivity, login privileges and application health have different requirements. Independent checks isolate failures and make retries explicit.
+- A failed service check could fail the deployment itself. A controller may lack network access to a healthy service.
+  A single exit code would encourage automation to repeat a mutating playbook to retry a read-only check.
+- A manual check alone leaves a gap between the playbook recap and the first observation. Run the same probes
+  automatically on confirmed targets, with an independent command to recheck the Inventory.
 - Keeping deployment checks under `inv` would place two file checks side by side. A different controller can change the readiness result for the same valid file. Keep file validation in `inv` and check the controller in `sty`.
 
 ## Contract {#contract}
@@ -45,6 +49,9 @@ Ansible can exit successfully when no hosts match. Even a real playbook run yiel
 - Next actions retain the selected project and candidate file. Explicit playbook arguments cover `slim` and `infra`. Reusing an Inventory or choosing a template with specific prerequisites suggests a preview first. PIG lists separate playbooks and never executes commands from template comments.
 - [`sty deploy --plan`](/sty/#sty-deploy) shares project, Inventory and arguments with execution. Preview reads local files only. Omitting `--plan` authorizes one execution. A complete zero-host recap fails the command. Missing events never trigger a retry.
 - [`sty status`](/sty/#sty-status) (aliases `st` and `verify`) derives fixed protocol and health checks from static declarations. It contacts resolved IPv4 host keys with bounded concurrency, time and response size. Disabled checks are skipped. Unresolved checks stay unknown. An empty observation set cannot pass. Patroni checks count leaders per cluster to allow switchovers. Without a usable project CA, a TLS check skips the connection and reports `unknown`.
+- After a complete successful recap, restrict the automatic check to the selected playbook and hosts with an observed successful task. Keep unconfirmed targets unknown. Raw text, `--no-status`, incomplete events, invalid static sources and failed runs suppress the probes. If the Inventory content differs from the initial revision, skip all automatic checks to avoid contacting a new endpoint. The per-host service table distinguishes failed observations from missing evidence.
+- Labs often use the template addresses for live nodes. Service checks never send login credentials, so sample addresses and passwords affect only pre-deployment readiness. Both automatic checks and standalone rechecks require literal IPv4 host keys. Automatic checks also require a successful task on the host.
+- `pig.sty.deploy/v1` separates playbook success from `data.services.status` and individual checks. A service failure never schedules another deployment.
 - Structured results use `pig.sty.template/v1`, `pig.inventory.summary/v1`, the existing plan format and `pig.sty.verify/v1`. Deployment previews abbreviate long host lists. Structured results retain members and individual checks while omitting raw variables and response bodies.
 
 ## Impact {#impact}
@@ -62,6 +69,11 @@ Backup and recovery retain their own acceptance procedures.
 
 Run `go test ./cmd -run 'InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'` to verify
 command visibility, option mapping, result types and exit codes for both spellings.
+
+Run `go test ./cli/sty ./cmd -run 'Deploy|Status|Verify'` for the status revision. Use loopback services to distinguish
+a successful playbook with a failed probe from an unreachable host in the playbook. Check that the selected Inventory
+and project CA survive the transition. Replace the file with one that changes only a service port and verify that no request reaches the new port. The [Grafana subpath](https://github.com/pgsty/pigsty/blob/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/roles/infra/templates/grafana/grafana.ini.j2)
+is fixed. A response cannot choose a new destination.
 
 At [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64), run
 `go test ./inventory ./cli/inventory ./cli/sty ./cmd` for host deduplication, drafts, selectors, read-only plans, empty recaps and loopback services.

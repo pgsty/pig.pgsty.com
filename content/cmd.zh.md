@@ -133,8 +133,10 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 {.full-width}
 
 部署脚本应分别判断每一步的结果。`sty setup` 成功后还要检查 `data.local_ready`。
-[`sty check`](/zh/sty/#sty-check) 和 `sty status` 遇到草稿返回 `8`。`sty deploy` 收到零主机的完整汇总时返回 `1`。
+[`sty check`](/zh/sty/#sty-check) 遇到草稿返回 `8`。[`sty status`](/zh/sty/#sty-status)（别名 `sty verify`）允许清单沿用样例地址和样例凭据，
+但清单没有主机或主机键无法解析时仍返回 `8`。
 `sty status` 有失败项返回 `1`。没有失败项但仍有未知项，或没有适用的检查时，返回 `9`。
+`sty deploy` 收到零主机的完整汇总时返回 `1`。部署后的服务检查单独写入 `data.services`，不改变部署退出码。
 
 成功时 `code` 为 `0`。PIG 错误码有六位（`MMCCNN`），中间两位标识错误类别。
 例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。`-o xml` 等不支持的输出格式会在生成结构化结果前以 1 退出。转发给 patronictl 的命令使用其原生退出码。

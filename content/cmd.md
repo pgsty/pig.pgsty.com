@@ -144,8 +144,10 @@ line count for a log snapshot.
 {.full-width}
 
 Check each deployment step separately. A successful `sty setup` also needs `data.local_ready=true` before deployment.
-A draft returns `8` from [`sty check`](/sty/#sty-check) and `sty status`. A complete zero-host recap returns `1` from `sty deploy`.
+A draft returns `8` from [`sty check`](/sty/#sty-check). [`sty status`](/sty/#sty-status) (alias `sty verify`) accepts sample addresses and credentials.
+An empty host list or unresolved host keys still return `8`.
 `sty status` returns `1` for failed checks and `9` for incomplete results without failures or no applicable checks.
+A complete zero-host recap returns `1` from `sty deploy`. Post-deployment checks appear under `data.services` and leave the deployment exit code unchanged.
 
 On success, `code` is `0`. A PIG error uses six digits (`MMCCNN`). The middle pair identifies
 the error category. For example, `100101` denotes an argument error (category `01`) and maps to
