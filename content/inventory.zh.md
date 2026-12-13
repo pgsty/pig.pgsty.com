@@ -17,7 +17,7 @@ tags: [inventory, sty]
 | 命令 | 别名 | 用途 |
 |:---|:---|:---|
 | [`inv status`](#inv-status-list-show) | `st` | 查看当前使用的是哪一份配置清单 |
-| [`inv summary [MODULE]`](#inv-summary) | `su` | 按节点查看实例，或按集群查看指定模块的详情 |
+| [`inv summary [SELECTOR]...`](#inv-summary) | `su` | 按节点查看实例，或按名称查看模块和集群的详情 |
 | [`inv list`](#inv-status-list-show) | `ls` | 列出分组、主机和键及其取值类型，不显示取值 |
 | [`inv show`](#inv-status-list-show) | | 原样打印 YAML，包括密码 |
 | [`inv edit`](#inv-edit) | `e` | 在 `$EDITOR` 中编辑整个文件或其中一个片段 |
@@ -64,8 +64,10 @@ Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME` 和
 
 ```bash
 pig inv summary
-pig inv su PGSQL
-pig inv summary redis
+pig inv su PGSQL ETCD MINIO
+pig inv su infra etcd minio
+pig inv su pg-meta pg-test ETCD
+pig inv su kf-test redis-ms jfs
 pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
@@ -77,34 +79,71 @@ pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 PostgreSQL 主库显示为橙色，从库显示为绿色。设置 `NO_COLOR=1` 或重定向输出时，角色写在实例名后面，例如 `pg-meta-1 (primary)`。
 角色来自静态清单。PIG 不运行 Ansible，也不连接主机。检查部署就绪状态用 [`pig inv check`](#inv-check)。
 
-**模块详情**　传入任一列名即可查看详情，大小写不限，例如 `pig inv su MinIO`。
-首行给出集群数和实例总数。每个集群先列出显式配置的参数，再逐行显示实例名、地址和实例变量。未声明的模块返回 0 个集群、0 个实例。
+**选择模块和集群**　可以混写一个或多个模块名和集群名。PIG 按输入顺序逐项显示，重复的参数也会重复显示。
+只要有一个名字无法识别，整个命令就会以退出码 2 结束，指出出错的参数位置，不输出部分结果。
+
+全大写的模块名始终指向模块。其他写法先按原样匹配模块详情里列出的集群名，区分大小写。
+找不到集群时，再转成大写查找模块。`JUICEFS` 是 `JUICE` 的别名。
+
+- `ETCD` 列出所有 etcd 集群。清单里有名为 `etcd` 的集群时，`etcd` 只查这个集群。
+- 如果 Kafka 集群分别叫 `kf-meta` 和 `kf-test`，输入 `kafka` 会列出两者，输入 `kf-test` 只查后者。
+- 如果有名为 `pgsql` 的 PostgreSQL 集群，`pgsql` 会选中它，`PGSQL` 始终列出所有 PostgreSQL 集群。
+
+不同模块的集群重名时，PostgreSQL 集群优先。服务集群与 `node_cluster` 同名时，服务集群优先。
+其他重名情况会提示可用的大写模块名。单独的 Ansible 分组名不会当作集群名。
+
+**模块详情**　传入列名即可查看详情，例如 `pig inv su MINIO`。
+首行给出集群数和实例总数。每个集群先逐行列出实例名、地址和实例变量，再显示合并后的集群参数。
+同组参数尽量排在一行，换组时另起一行。未声明的模块返回 0 个集群、0 个实例。
 
 PIG 从 `all.vars` 中选出属于该模块的参数，再依次应用父组和子组的 `vars`。同名参数只显示覆盖后的值，列表和映射也按整个参数替换。
 例如，全局设置了 `pg_version: 17` 和 `pg_conf: oltp.yml`，集群只改了 `pg_version: 18`，就会沿用全局调优模板。
 如果单独给某个从库改了端口，这个端口只出现在该实例所在行。
 
+**PostgreSQL 集群详情**　按集群名查询时，文本输出会展开 `pg_users` 和 `pg_databases`，按声明顺序列出用户名和数据库名。
+每项只取 `name` 字段，缺失或无法安全展示的名称显示为 `<hidden>`。例如，`pig inv su pg-sales` 可以看到下面的集群信息。
+
 ```text
 pg-sales · 2 instances
-│  ID         pg_cluster=pg-sales
-│  INSTALL    pg_version=18
-│  BOOTSTRAP  pg_conf=oltp.yml
 ├─ pg-sales-1  192.0.2.1  pg_seq=1  pg_role=primary
 ╰─ pg-sales-2  192.0.2.2  pg_seq=2  pg_role=replica  pg_port=5433
+   pg_cluster=pg-sales
+   pg_users=[writer, reader]  pg_databases=[sales, events]
+   pg_version=18
+   pg_conf=oltp.yml
 ```
 
-参数按内置的 Pigsty CMDB 目录归类、分区。例如 `patroni_port`、`pgbouncer_enabled` 和 `pgbackrest_method` 都属于 `PGSQL`。
-省略未显式设置的默认值和无法识别的全局变量。凭据、连接串和无法安全展示的标量显示为 `<hidden>`，映射和列表只显示元素个数。
+PIG 按内置的 Pigsty CMDB 目录给参数分组。例如 `patroni_port`、`pgbouncer_enabled` 和 `pgbackrest_method` 都属于 `PGSQL`。
+省略未显式设置的默认值和无法识别的全局变量。凭据、连接串和无法安全展示的标量显示为 `<hidden>`。
+模块详情中的列表和映射只显示元素个数。按名称查询集群时，文本输出会展开部分字段。
+
+| 模块 | 按名称查询时显示的详情 |
+|:---|:---|
+| `INFRA` | `infra` 集群的门户名称、直接声明的域名和服务名。隐藏代理后端地址。 |
+| `ETCD`、`VAULT` | 根据清单成员计算 Raft 所需票数。`quorum 2/3` 表示 3 个投票成员中需要 2 票。etcd 的 learner 单独计数。 |
+| `MINIO` | 桶名、数据目录模式和各账户的策略。隐藏 `access_key` 和 `secret_key`。 |
+| `KAFKA` | 主题名、显式声明的分区数和副本数、用户名。 |
+| `MYSQL` | 数据库名和用户名。 |
+| `REDIS` | 各端口上的实例，以及 Sentinel 监控的主库名称。 |
+| `JUICE` | 用文件系统名（如 `jfs`）查看挂载点、systemd 单元、端口、声明的属主和权限。隐藏元数据连接串和存储选项。 |
+| `NODE` | 主机和 HAProxy 服务名。 |
+| `APP`、`MONGO` | 指定应用或集群的成员与可安全展示的配置。 |
+{.full-width}
+
+票数仅根据清单推算，PIG 不检查成员是否在线或选举结果。遇到无法解析的 learner 标志或冲突的成员身份时，显示 `quorum ?`。
 
 - `NODE` 按 `node_cluster` 分组，默认组名为 `nodes`，每台主机只出现一次。
 - `REDIS` 在总览中用 `redis_cluster` 和 `redis_node` 组成节点名。详情按 `redis_instances` 中的端口逐个统计实例，例如 `redis-ms-1-6379`。
 - `JUICE` 按 `juice_instances` 中的文件系统名归组，列出各主机上的挂载实例。
 
-**结构化输出**　指定模块时，`-o json` 和 `-o yaml` 返回 `data.kind=pig.inventory.module/v1`、
-`module`、`cluster_count`、`instance_count` 和 `clusters`。各集群包含实例数与成员列表。
-结果保留来源组、主机地址、已知的 PostgreSQL 角色和变量名，省略变量值以及从变量值生成的显示名称。
+**结构化输出**　指定一个模块时，`-o json` 和 `-o yaml` 返回 `data.kind=pig.inventory.module/v1`。
+指定一个集群时返回 `pig.inventory.cluster/v1`，只包含选中的集群。
+两者都包含 `module`、`cluster_count`、`instance_count` 和 `clusters`。
+传入多个参数时，PIG 返回一份 `pig.inventory.selection/v1` 文档，包含清单路径和按参数顺序排列的 `data.results` 数组，每项都有自己的 `kind`。
 
-不指定模块时，用 `-o json` 或 `-o yaml` 查看完整的 `hosts`、`groups`、各组直接成员、计数、`draft` 和 `review`，结果类型为 `data.kind=pig.inventory.summary/v1`。
+成员信息保留来源组、主机地址、已知的 PostgreSQL 角色和变量名，省略变量值、从变量值生成的显示名称、数据库名和用户名。
+
+不传位置参数时，用 `-o json` 或 `-o yaml` 查看完整的 `hosts`、`groups`、各组直接成员、计数、`draft` 和 `review`，结果类型为 `data.kind=pig.inventory.summary/v1`。
 没有声明 IPv4 主机、主机键无法解析为 IPv4、仍有已知样例地址或样例密码时，`data.draft` 为 `true`。
 实验室实际使用的地址也可能命中样例规则，例如 `10.10.10.10`。用 `data.review` 核对原因，按需用 [`pig inv edit`](#inv-edit) 修改。
 

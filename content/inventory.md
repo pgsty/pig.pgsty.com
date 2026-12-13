@@ -20,7 +20,7 @@ PostgreSQL CMDB.
 | Command | Alias | Purpose |
 |:---|:---|:---|
 | [`inv status`](#inv-status-list-show) | `st` | Show which Inventory file is in use |
-| [`inv summary [MODULE]`](#inv-summary) | `su` | See instances by node or inspect one module by cluster |
+| [`inv summary [SELECTOR]...`](#inv-summary) | `su` | See instances by node or inspect modules and named clusters |
 | [`inv list`](#inv-status-list-show) | `ls` | Show groups, hosts, and keys with their value types, not their values |
 | [`inv show`](#inv-status-list-show) | | Print the YAML as is, passwords included |
 | [`inv edit`](#inv-edit) | `e` | Edit the whole file or one fragment in `$EDITOR` |
@@ -67,8 +67,10 @@ Select the Pigsty directory with `-H, --home`, `PIGSTY_HOME`, or the `home` conf
 
 ```bash
 pig inv summary
-pig inv su PGSQL
-pig inv summary redis
+pig inv su PGSQL ETCD MINIO
+pig inv su infra etcd minio
+pig inv su pg-meta pg-test ETCD
+pig inv su kf-test redis-ms jfs
 pig inv summary -H /srv/pigsty -i /srv/pigsty/candidate.yml -o json
 ```
 
@@ -82,39 +84,81 @@ PostgreSQL primaries appear in orange and replicas in green. With `NO_COLOR=1` o
 the name includes the role, such as `pg-meta-1 (primary)`. Roles come from the static Inventory.
 PIG does not run Ansible or contact hosts. Use [`pig inv check`](#inv-check) to check deployment readiness.
 
-**Module details.** Pass a column name in any case, such as `pig inv su MinIO`. The heading gives
-the cluster and instance totals. Each cluster shows its explicit settings once, followed by the
-instances and their own settings. An undeclared module returns zero clusters and zero instances.
+**Choosing what to inspect.** Pass one or more module names or cluster names.
+PIG prints each selection in order, including repeats. An unknown name fails the whole command
+with exit 2. The error identifies the argument by position.
+
+An uppercase module name always selects the module. Otherwise PIG looks for the exact,
+case-sensitive cluster name shown in the module view. If there is no match, it tries the
+uppercase module name. `JUICEFS` is an alias for `JUICE`.
+
+- `ETCD` lists every etcd cluster. `etcd` selects the cluster named `etcd` if present.
+- If the Kafka clusters are named `kf-meta` and `kf-test`, `kafka` lists both. `kf-test` selects just one.
+- `pgsql` selects a PostgreSQL cluster named `pgsql` when present. `PGSQL` always lists all PostgreSQL clusters.
+
+If several modules declare the same name, a PostgreSQL cluster takes precedence. A service
+cluster takes precedence over a matching `node_cluster`. For other conflicts, select one of
+the uppercase modules listed in the error. An Ansible group name alone does not select a cluster.
+
+**Module details.** Pass a column name such as `pig inv su MINIO`. The heading gives
+the cluster and instance totals. Each cluster lists its instances, addresses and host overrides first.
+The merged cluster settings follow, with related parameters on the same line where space permits.
+An undeclared module returns zero clusters and zero instances.
 
 PIG starts with the module's keys in `all.vars` and applies parent and child group `vars` in order.
 Each override replaces the entire value, including a list or map. Host overrides stay on the instance
 row. For example, if `all.vars` sets `pg_version: 17` and `pg_conf: oltp.yml`, a cluster that sets
 `pg_version: 18` inherits the tuning profile. A custom port on one replica appears only on its row.
 
+**PostgreSQL cluster details.** Selecting a cluster by name expands `pg_users` and `pg_databases`
+in text output. The names appear in declaration order. Only the `name` field is shown, with
+`<hidden>` for entries without a readable, safe name. For example, `pig inv su pg-sales` can show
+the following cluster.
+
 ```text
 pg-sales · 2 instances
-│  ID         pg_cluster=pg-sales
-│  INSTALL    pg_version=18
-│  BOOTSTRAP  pg_conf=oltp.yml
 ├─ pg-sales-1  192.0.2.1  pg_seq=1  pg_role=primary
 ╰─ pg-sales-2  192.0.2.2  pg_seq=2  pg_role=replica  pg_port=5433
+   pg_cluster=pg-sales
+   pg_users=[writer, reader]  pg_databases=[sales, events]
+   pg_version=18
+   pg_conf=oltp.yml
 ```
 
 PIG uses a built-in index of Pigsty CMDB parameter names and sections. For example, `patroni_port`,
 `pgbouncer_enabled` and `pgbackrest_method` all belong to `PGSQL`. Undeclared defaults and
 unrecognized global keys are omitted. PIG hides credentials, connection strings and unsupported
-scalar values as `<hidden>`. Maps and lists show their size.
+scalar values as `<hidden>`. Module views show collection sizes. Named clusters expand selected fields in text output.
+
+| Module | What a named selection shows |
+|:---|:---|
+| `INFRA` | The `infra` cluster shows portal names, literal domains and service names. Proxy endpoints stay hidden. |
+| `ETCD`, `VAULT` | The Raft majority required by the declared topology. `quorum 2/3` means two votes are needed from three voters. etcd learners are counted separately. |
+| `MINIO` | Bucket names, data directory patterns and each account's policy. Access and secret keys stay hidden. |
+| `KAFKA` | Topic names, declared partition counts and replication factors, and user names. |
+| `MYSQL` | Database and user names. |
+| `REDIS` | Instances by port and the names of masters monitored by Sentinel. |
+| `JUICE` | Use a filesystem name such as `jfs` to see mounts, systemd units, ports and declared ownership and permissions. Metadata URLs and storage options stay hidden. |
+| `NODE` | Hosts and HAProxy service names. |
+| `APP`, `MONGO` | Members and displayable settings for the selected application or cluster. |
+{.full-width}
+
+Quorum describes the configuration. PIG does not check liveness or elections. An unresolved learner flag or conflicting member identities give `quorum ?`.
 
 - `NODE` groups hosts by `node_cluster`, defaulting to `nodes`. A host appears once.
 - `REDIS` uses `redis_cluster` and `redis_node` in the table. In detail, each port in `redis_instances` counts as an instance, such as `redis-ms-1-6379`.
 - `JUICE` groups mounts by the filesystem names in `juice_instances`.
 
-**Structured output.** With a module, `-o json` and `-o yaml` return `data.kind=pig.inventory.module/v1`,
-`module`, `cluster_count`, `instance_count` and `clusters`. Each cluster reports its instance count and
-members. Results include source groups, host addresses, known PostgreSQL roles and variable names.
-Display labels derived from values and the settings themselves stay out of structured output.
+**Structured output.** With one module, `-o json` and `-o yaml` return `data.kind=pig.inventory.module/v1`.
+One named cluster returns `pig.inventory.cluster/v1` with the same fields and just that cluster.
+Both include `module`, `cluster_count`, `instance_count` and `clusters`. With several arguments,
+PIG returns one `pig.inventory.selection/v1` document with the Inventory path and an ordered
+`data.results` array. Each item has its own `kind`.
 
-Without a module, use `-o json` or `-o yaml` for the full `hosts` and `groups`, direct group membership, counts,
+Membership includes source groups, host addresses, known PostgreSQL roles and variable names.
+Variable values, derived labels, database names and user names stay out of structured output.
+
+Without arguments, use `-o json` or `-o yaml` for the full `hosts` and `groups`, direct group membership, counts,
 `draft` and `review` under `data.kind=pig.inventory.summary/v1`. PIG sets `draft` when there are no IPv4 hosts,
 host keys cannot be resolved, or the file contains known sample addresses or credentials.
 A lab address such as `10.10.10.10` can match this rule. Check `data.review` and edit the file with [`pig inv edit`](#inv-edit).

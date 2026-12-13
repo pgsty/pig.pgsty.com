@@ -16,6 +16,7 @@ draft: false
 > **Cluster identity and primary counts:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12. Release pending.<br>
 > **Declaration summary and draft classification:** Implemented in [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713). See [release history](/release/) for availability.<br>
 > **Node table and module details** were implemented in [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) on 2026-12-13. Release pending.<br>
+> **Multiple selections and named clusters across modules** were implemented in [`a756bc4`](https://github.com/pgsty/pig/commit/a756bc43d2306061a2ea82aed0e4ba9a4cf4aee4) on 2026-12-13. Release pending.<br>
 > **PostgreSQL parameter and object validation** is implemented in [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) and pending release.<br>
 > **Current reference:** [`pig inventory`](/inventory/)<br>
 > **Scope:** Static Pigsty Inventory inspection, scoped editing, validation, comparison, and safe writes.
@@ -122,9 +123,21 @@ The summary never executes Inventory scripts, inspects runtime state or returns 
 The 2026-12-13 revision keeps `st`, `su` and `ls` as short forms of `status`, `summary` and `list`.
 The default table keeps five columns in a fixed order so readers can compare hosts across files.
 Additional modules take space only when declared. A Redis node can run several processes, so the
-table shows the node once and `inv su redis` expands the port map. A JUICE filesystem can span hosts,
-so its name groups the mount declarations. A case-insensitive module selector changes the unit of
-comparison to a cluster and its instances.
+table shows the node once and `inv su REDIS` expands the port map. A JUICE filesystem can span hosts,
+so its name groups the mount declarations. A module selector groups instances by cluster.
+
+A PostgreSQL cluster can share a name with a module. The [Vibe template](https://github.com/pgsty/pigsty/blob/78795c9275c1b2b81a66135407dd73528522457b/conf/vibe.yml#L27)
+declares a cluster named `pgsql`. Reserving uppercase module names keeps `PGSQL` unambiguous.
+Other arguments match an exact cluster label across modules first, then fall back to an uppercase
+module name. This includes implicit labels such as `infra` and filesystem names in `juice_instances`.
+Ansible groups can differ from cluster identities, and several groups may contribute to one cluster.
+Resolve all arguments against the same document before printing, preserving their order and repetitions.
+
+Preserve the existing priority of `pg_cluster`. Service names take precedence over node groups.
+For example, the [Vault template](https://github.com/pgsty/pigsty/blob/78795c9275c1b2b81a66135407dd73528522457b/conf/demo/vault.yml#L38-L41)
+uses `vault` for both `vault_cluster` and `node_cluster`. A service query should still find the
+Raft members. Other ambiguous matches fail with the candidate modules, so column order cannot
+silently change which service a query selects.
 
 Module ownership follows the [CMDB parameter catalog](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/files/cmdb.sql#L1284-L1297).
 Prefix matching would miss Patroni, PgBouncer and pgBackRest settings owned by PGSQL. A built-in
@@ -137,10 +150,21 @@ its nearest group declaration, including empty collections, false, zero and null
 belongs on its own row. Showing these layers separately keeps a single host's port or role from
 appearing to apply to its peers. Peers that disagree on a displayed setting at the same depth produce `?`.
 
-The default `pig.inventory.summary/v1` result retains its original fields. Module queries use
-`pig.inventory.module/v1` for counts, membership and key names. Text can display validated identities
-and selected instance settings. Unknown scalar values stay hidden, and no group-wide configuration
-is expanded into the instance rows.
+The text view puts instances first. CMDB sections determine line breaks without adding headings.
+Collection sizes keep the module view compact. Each named view expands only fields with a known
+shape, such as PostgreSQL user names and Kafka topic sizes. A MinIO account is identified by an
+access key, so its summary displays the policy. JuiceFS mount settings omit metadata URLs and
+storage options. Compare displayed fields when merging peers so equal counts cannot mask conflicting lists.
+
+The etcd and Vault views derive the required Raft majority from the declared voting members.
+An omitted `etcd_learner` follows the [Pigsty role default](https://github.com/pgsty/pigsty/blob/78795c9275c1b2b81a66135407dd73528522457b/roles/etcd/defaults/main.yml).
+Exclude learners and leave the majority unknown for ambiguous member identities or unreadable
+learner flags. No live status is inferred.
+
+The default `pig.inventory.summary/v1` and single-module `pig.inventory.module/v1` results retain their
+original fields. A named cluster uses `pig.inventory.cluster/v1` with a single cluster in the same
+membership format. Multiple arguments return one `pig.inventory.selection/v1` with ordered `results`.
+Position identifies each selection without echoing input or exposing names derived from settings.
 
 The sample address heuristic checks host keys and administrative addresses in `10.10.10.0/24` with final octets
 9–19, 21–29, 31–33, 41–43, 51–52, 61–62 or 71–72. Sample credential checks examine scalar values and ignore comments.
@@ -158,11 +182,17 @@ Use `show` for the selected declaration as raw text. Structured inspection and v
 
 ## Verification and evolution {#verification}
 
-Compare `pig inv su` and `pig inv su redis` on the [full HA template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/ha/full.yml).
+Compare `pig inv su` and `pig inv su REDIS` on the [full HA template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/ha/full.yml).
 The four Redis nodes declare eleven ports across three clusters. Check the labels against
 [Redis monitoring targets](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/roles/redis/tasks/main.yml#L60-L68).
 Use [the Vibe template](https://github.com/pgsty/pigsty/blob/693a1601b1b7670b650d89bd06706ac4ed88e9dc/conf/vibe.yml#L108)
-to check that `pig inv su juice` identifies the mount while hiding its metadata URL.
+to check that `pig inv su JUICE jfs` identifies the mount while hiding its metadata URL.
+
+On Vibe, compare `pig inv su pgsql PGSQL`. Only the first selection should list database and user names.
+On full HA, check that `pig inv su pg-meta pg-test ETCD` preserves the requested order. Verify that
+an unknown final selector fails the whole query and that JSON and YAML omit the expanded names.
+On the [Kafka template](https://github.com/pgsty/pigsty/blob/78795c9275c1b2b81a66135407dd73528522457b/conf/demo/kafka.yml),
+`kafka` should fall back to `KAFKA` while `kf-test` expands just that cluster's topics.
 
 The 2026-12-12 validation cases cover nested declarations, instance overrides, encrypted settings, invalid names, and failed edits.
 Use the [Pigsty template corpus](https://github.com/pgsty/pigsty/tree/3bb4d52e5e538b0b53ce558d96cba7e8d267e0c9/conf) to check for spurious warnings on `NOLOGIN` roles.
