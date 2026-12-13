@@ -2,7 +2,7 @@
 title: "Resolving Pigsty module operations against a single inventory"
 linkTitle: "Module operations"
 date: 2026-12-13
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "Keep host selection, declaration edits, confirmation and postconditions consistent across five Pigsty modules."
 tags: [cli, inventory, sty, postgres]
 weight: 105
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-13<br>
-> **Status:** Accepted. Availability is tracked in [release history](/release/).<br>
+> **Status:** Implemented. Availability is tracked in [release history](/release/).<br>
 > **Current reference:** [Module operations](/ops/)<br>
 > **Scope:** Controller operations for PostgreSQL, machines, infrastructure, etcd and Redis.
 
@@ -37,6 +37,10 @@ A persistent identity cache also needs invalidation after external edits. A per-
 Printing the full plan above the board pushes the active step out of view and repeats the scope of long batches.
 Reserve the full preview for `--plan`. Confirmation must still cover every affected target regardless of terminal width or verbosity.
 
+Requiring a project patch for every controller upgrade couples two independent checkouts.
+Dropping the task checks would allow a role password to reach a SQL file or a command line.
+A per-step copy of the affected tasks keeps the source tree intact and preserves the project's templates.
+
 ## Contract {#contract}
 
 - List declarations offline. Observe live health separately and retain unknown results.
@@ -59,6 +63,19 @@ Reserve the full preview for `--plan`. Confirmation must still cover every affec
   and check registration or service state at the actual delegated destinations.
 - Support inline datasource removal and the fixed shared Grafana removal task. For project scripts, accept a
   role deletion receipt only for the tagged `postgres/pg-drop-role` action. Verify absence independently.
+- Recognize the file-based user task, add-only pool task, Grafana shell requests and etcd password
+  argument in the [Pigsty baseline](https://github.com/pgsty/pigsty/tree/9505c345c725013e8ecab0eaa62ca32f8b1f868b).
+  Use a private playbook for host checks and execution. Preserve delegation, scope and conditional task tags.
+  Use standard input for role SQL and etcd authentication, and protected HTTP requests for Grafana.
+  Stop on an unrecognized layout before saving a declaration. Keep native deployment separate.
+- During infrastructure enrollment, give Grafana ownership of its data directory when the role only
+  prepares the plugins directory. Limit the change to the directory itself. A clean first install can
+  miss a failure to create the SQLite database on reinstall.
+- Verify single-port removal guards even without monitoring delegates. A whole-node fallback can
+  affect other services before postconditions run. Compare both port values numerically when adapting
+  the older Victoria template. Verify the exact remaining endpoints on every infrastructure host.
+- Reject Citus password propagation before writing. Only a command with SQL input can count toward
+  the role creation milestone. A pgpass helper can share its tag.
 
 ## Impact {#impact}
 
@@ -76,7 +93,13 @@ Across 1,176 simulated executions covering confirmation, takeover and failures a
 inventory, standard output, exit status and result codes matched. The [unconditional confirmation rule](https://github.com/pgsty/pig/commit/704560ef721a658f0a9800bb634cb63ed25f0343) covered 18 actions.
 Separate checks returned `990801` for an unavailable log file and `990701` for invalid PIG configuration.
 When the caller canceled the request during confirmation, [both offline and simulated online operations](https://github.com/pgsty/pig/commit/6e8f9c6b6893a4ec79c066430ea1820c460bec01) left the inventory unchanged.
-These tests used temporary inventories. Joint validation with a pinned Pigsty revision on a disposable cluster remains necessary.
+The [controller compatibility checks](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536)
+were exercised against the [project archive identified in the reference](/ops/#compatibility).
+Twenty playbook, role and template inputs matched [Pigsty c55b8c4](https://github.com/pgsty/pigsty/tree/c55b8c41feb6428d8d37573f8b9a07a60fc1725e).
+All 49 changes passed inventory and task preflight. Four disposable Debian 13 hosts covered deployment,
+cluster initialization, replica replacement, role and database operations with PgBouncer, infrastructure enrollment, dashboard refresh and Redis
+retirement. With the current and earlier templates, both monitoring hosts retained the same surviving
+Redis endpoint. The four-host run exercised selected operations. It did not execute all 49 changes.
 
 For each command compare its advertised operands with missing and valid inputs. Preview the same inventory in each
 format. Every plan must retain the confirmation requirement advertised by its help.
@@ -89,7 +112,10 @@ accounting for serial retirement and additional checks. Exercise local dynamic i
 missing reloads and ignored errors. Test narrow terminals, confirmation and hidden input, lost events,
 side-effect counts across verbosity levels and structured output.
 
+For compatibility, check host limits and tasks against both native and legacy projects. Exercise role
+creation, authentication through PgBouncer, repeated removal, datasource cleanup and etcd authentication.
+Check source files before and after the run. A successful task listing alone cannot verify a dynamic include.
+
 ## Status {#status}
 
-The public contract is accepted. Record implementation after the code and the corresponding Pigsty tasks
-are pinned to fixed revisions and validated together in a disposable cluster. Release status requires separate evidence.
+The [controller implementation](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536) has passed local and selected integration tests. See [release history](/release/) for published versions.

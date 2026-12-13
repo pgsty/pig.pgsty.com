@@ -10,7 +10,7 @@ tags: [cli, inventory, sty, postgres]
 
 Use the controller to resolve a name in one static Pigsty inventory, check live state, or apply a scoped playbook.
 Use [pig pg](/pg/) for a local server and [pig sty deploy](/sty/) for the first installation.
-These commands describe the development tree. Check the installed binary with `pig help pgsql` before use.
+This reference covers PIG v{{< param source_version >}}. Run `pig version` and check [project compatibility](#compatibility) before upgrading a controller.
 
 ```bash
 # Run in your Pigsty project with an explicit inventory
@@ -27,6 +27,16 @@ Follow [inventory selection](/inventory/#source-selection). Relative `-i` paths 
 Only a regular, non-executable YAML file is accepted. Use IP host keys for operations.
 Online changes need a matching Pigsty project, Ansible, SSH, privilege escalation and Python 3 on targets.
 Keep effective variables in this file. External host and group variable directories can change the scope.
+
+Use a trusted Pigsty checkout. The module commands recognize both native tasks and specific older
+layouts for PostgreSQL roles, PgBouncer, Grafana datasources and etcd authentication. When necessary,
+PIG prepares a private playbook and task files for the current step. A temporary playbook path in
+`-v` output is expected. The original playbooks and roles stay unchanged. This applies to module
+commands only. `pig sty deploy` runs the project's own deployment.
+
+`--plan` leaves compatibility checks pending. Online execution checks the task layout and Ansible
+host limits before saving a declaration. If a task is unrecognized, check the named file and use a
+consistent checkout of the plays, roles and helpers. `-y` cannot skip this check.
 
 - `SEL` accepts one positional expression or one `-l EXPR`. Only queries may omit it.
   Use `cls=`, `ins=`, `group=`, `host=`, `node=` or `ip=` when a bare name is ambiguous.
@@ -188,11 +198,12 @@ Use `-p=VALUE` or `--password=VALUE` before the username or for leading dashes.
 Alternatively choose one of `--password-env NAME`, `--password-file PATH` (private regular file) or `--password-stdin`.
 File and stdin accept one line and preserve spaces. Use `-y` when stdin supplies a password and confirmation is required.
 Default storage is SCRAM-SHA-256. Explicit `--scram` and confirmed `--plaintext` require a source and exclude each other.
-Use a reviewed declaration for existing verifiers. Citus password propagation requires a separate workflow.
-Use the matching Pigsty tasks with SQL on stdin, absent pool-user removal and Grafana URI requests.
-Keep the playbooks, role tasks and project helpers together when updating the controller.
-A split layout also needs the shared Grafana deregistration task and the version of `pgb-user` with `--remove`.
-After a deletion, check the receipt for both the database and the enabled connection pools.
+Use a reviewed declaration for existing verifiers. For Citus, use a separate workflow to distribute passwords. PIG rejects password-bearing role creation or updates and provisioning from a user list containing passwords. This also applies to SCRAM verifiers.
+
+PIG sends password-bearing role SQL to `psql` on standard input. When deleting a pool user on an
+older project with an add-only helper, it removes the exact quoted username before reloading the pool.
+A split playbook that explicitly invokes `pgb-user --remove` still needs that helper. For registered
+databases, deletion checks both the Grafana API and the generated datasource file on every infrastructure host.
 
 ## Machines {#node}
 
@@ -236,6 +247,10 @@ pig infra set-repo infra-1 --modules node,pgsql -i lab.yml --plan
 | `set-env SEL [--only patroni\|etcd]` | Refresh all administration environments or just one |
 | `set-dashboard SEL` | Provision Grafana dashboards |
 
+When re-adding a member, the package can recreate `/var/lib/grafana` with root ownership.
+If the project only prepares the plugins subdirectory, `infra add` assigns the parent directory to
+Grafana before startup. This step leaves child files alone and does not run during `set-dashboard`.
+
 ## etcd {#etcd}
 
 ```bash
@@ -247,7 +262,7 @@ pig etcd set-cert etcd -H . -i lab.yml --plan
 |:---|:---|
 | `list [SEL]` | Declared voters and learners |
 | `status [SEL]` | Cluster ID, member ID, leader and healthy votes |
-| `add-cls CLS` | Bootstrap a new group matching the declared logical cluster |
+| `add-cls CLS` | Bootstrap a new group and verify authentication, membership and healthy votes |
 | `del-cls CLS` | Stop all members after checking dependencies and a snapshot |
 | `add-ins INS` | Join one voter or learner using existing-cluster initialization |
 | `del-ins INS` | Confirm the ID has left before cleaning up |
@@ -286,3 +301,21 @@ Deletion accepts `--keep-data`. Only cluster and node deletion accept `--uninsta
 Use a separate migration procedure for native Cluster joins, slot moves and departures.
 After an addition, `set-conf` or `set-sentinel`, PIG allows up to 30 seconds per process for replication, quorum or slot coverage to converge. It repeats only read-only observations of a running but unready process. A failed observation stops the check.
 Retirement may leave per-instance configuration in `/etc/redis/`. Inspect it before reuse. An existing configuration blocks creation even on an idle port.
+
+## Project compatibility {#compatibility}
+
+Use the current [Pigsty v4.7.0 archive](https://repo.pigsty.io/src/pigsty-v4.7.0.tgz) or a matching checkout.
+The tested archive has SHA-256 `a8440f3a1eef19d167fcd92d9717ecb7a234808d96dd121dbc365705391150ac`.
+To check a local copy, run `shasum -a 256 pigsty-v4.7.0.tgz`.
+
+An earlier archive with the same name lacks the guard for disabled PgBouncer and the protected Grafana
+dashboard task. PIG stops before applying `pgsql add-db`, `set-db`, `del-db`, `infra add` or
+`infra set-dashboard` on that layout. Older releases such as v4.6.0 have additional limitations.
+Prepare a fresh directory and review inventory and local overrides before switching `-H`. Downloading a new
+archive leaves an existing project in place. The [design record](/design/module-operations/#verification)
+describes the verified inputs.
+
+For `redis del-ins`, PIG checks that only the chosen service and data directory can be removed, even without
+an `infra` group. A recognized older monitoring template needs a temporary fix so that quoted and numeric
+port keys match the same endpoint. After removal, verify the remaining ports and update your inventory
+before registering the node again.

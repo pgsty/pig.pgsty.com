@@ -10,7 +10,7 @@ tags: [cli, inventory, sty, postgres]
 
 在控制端选择一份静态 Pigsty 清单，就可以按名称定位对象、检查实时状态或执行指定范围的剧本。
 管理本地 PostgreSQL 请用 [pig pg](/zh/pg/)，首次安装请用 [pig sty deploy](/zh/sty/)。
-本文介绍开发中的版本。使用前请先用 `pig help pgsql` 检查已安装的命令。
+本文对应 PIG v{{< param source_version >}}。升级控制端前，先用 `pig version` 查看本机版本并检查[项目兼容性](#compatibility)。
 
 ```bash
 # 在 Pigsty 项目中显式指定清单
@@ -27,6 +27,13 @@ pig redis set-conf 'redis-test-1-6379,redis-test-2-6380' -H . -i lab.yml --plan
 清单必须是不可执行的普通 YAML 文件，变更使用 IP 主机键。
 在线操作需要配套的 Pigsty 项目、Ansible、SSH、提权权限及目标端 Python 3。
 请把有效变量放在同一份清单中，外部主机或分组变量目录可能改变范围。
+
+请使用可信的 Pigsty 项目。模块命令可直接使用原生任务，也能识别 PostgreSQL 角色、PgBouncer、Grafana 数据源和 etcd 认证的部分旧版任务。
+需要适配时，PIG 会为当前步骤准备私有的临时剧本和任务文件，因此 `-v` 可能显示临时路径。项目中的剧本和角色文件保持原样。
+这项适配仅适用于模块命令。`pig sty deploy` 仍按项目自带的部署剧本运行。
+
+`--plan` 会将兼容性检查标为待执行。在线执行时，PIG 先核对任务结构和 Ansible 主机范围，再保存声明。
+遇到无法识别的任务，请检查错误中列出的文件，确认剧本、角色和辅助脚本来自同一套项目。`-y` 不能跳过这项检查。
 
 - `SEL` 可以写成一个位置参数或一个 `-l EXPR`。只有查询可以省略范围。
   裸名有歧义时用 `cls=`、`ins=`、`group=`、`host=`、`node=` 或 `ip=` 限定身份。
@@ -176,10 +183,10 @@ PIG 保护管理账号和默认业务角色。在线应用角色成员关系或�
 也可单独使用 `--password-env NAME`、`--password-file PATH`（私有普通文件）或 `--password-stdin`。
 文件和标准输入接受一行并保留空格。密码来自标准输入且操作需要确认时使用 `-y`。
 默认保存 SCRAM-SHA-256 校验串。显式 `--scram` 和经确认的 `--plaintext` 互斥，都需要密码来源。
-已有校验串请放入经审核的声明。Citus 密码传播需单独处理。
-使用配套 Pigsty 任务，确保 SQL 通过标准输入传递，清理已删除的连接池用户，并用 URI 模块管理 Grafana。
-更新控制端时请一起更新剧本、角色任务和项目脚本。若使用拆分后的任务，还需要共享的 Grafana 注销任务和支持 `--remove` 的 `pgb-user`。
-删除后请同时核对数据库和已启用连接池的回执。
+已有校验串请放入经审核的声明。Citus 的密码分发需单独处理。PIG 会拒绝带密码的 Citus 用户新增、更新，以及使用含密码用户清单的初始化和扩容。SCRAM 校验串同样受限。
+
+带密码的角色 SQL 通过标准输入送给 `psql`。若旧版连接池脚本只支持添加用户，删除时会精确匹配带引号的用户名，移除对应记录后重载连接池。
+若拆分版剧本显式调用 `pgb-user --remove`，仍需配套的脚本。删除已注册的数据库时，PIG 会在每台基础设施节点上核对 Grafana 接口和生成的数据源文件。
 
 ## 机器节点 {#node}
 
@@ -223,6 +230,9 @@ pig infra set-repo infra-1 --modules node,pgsql -i lab.yml --plan
 | `set-env SEL [--only patroni\|etcd]` | 刷新所有管理环境或指定其中之一 |
 | `set-dashboard SEL` | 配置 Grafana 仪表盘 |
 
+重新加入已退役的成员时，软件包可能以 root 身份重建 `/var/lib/grafana`。
+若项目只准备了插件子目录，`infra add` 会在启动前将父目录交给 Grafana 用户。此步骤不会递归修改目录内容，`set-dashboard` 也不会运行它。
+
 ## etcd {#etcd}
 
 ```bash
@@ -234,7 +244,7 @@ pig etcd set-cert etcd -H . -i lab.yml --plan
 |:---|:---|
 | `list [SEL]` | 列出声明的投票者与 learner |
 | `status [SEL]` | 查看集群 ID、成员 ID、领导者与健康票数 |
-| `add-cls CLS` | 在与逻辑集群匹配的全新组中引导集群 |
+| `add-cls CLS` | 初始化全新集群并核验认证、成员身份和健康票数 |
 | `del-cls CLS` | 检查依赖和快照后停用全体成员 |
 | `add-ins INS` | 使用已有集群初始化语义加入单个投票者或 learner |
 | `del-ins INS` | 核实该 ID 已离群后再清理 |
@@ -273,3 +283,18 @@ pig redis del-ins 10.10.10.12:6380 --keep-data -i lab.yml --plan
 原生 Cluster 已有集群的加入、迁槽与退群请另行处理。
 新增进程、执行 `set-conf` 或 `set-sentinel` 后，每个进程最多等待 30 秒，复查复制、仲裁或槽位覆盖。仅在进程已存在但尚未就绪时重复只读探测，探测出错即停止。
 退役后，`/etc/redis/` 下可能保留实例配置。复用端口前先检查旧配置。即使端口空闲，已有配置也会阻止创建。
+
+## 项目兼容性 {#compatibility}
+
+建议使用当前 [Pigsty v4.7.0 源码包](https://repo.pigsty.cc/src/pigsty-v4.7.0.tgz)或与之匹配的检出。
+本次验证的源码包 SHA-256 为 `a8440f3a1eef19d167fcd92d9717ecb7a234808d96dd121dbc365705391150ac`。
+可用 `shasum -a 256 pigsty-v4.7.0.tgz` 核对本地副本。
+
+较早的同名包缺少禁用 PgBouncer 时的判断和受保护的 Grafana 仪表盘任务。
+PIG 遇到这类任务结构，会在应用 `pgsql add-db`、`set-db`、`del-db`、`infra add` 或 `infra set-dashboard` 前停止。
+v4.6.0 等旧版本还有其他限制。请在新目录准备项目，核对清单和本地定制后再切换 `-H`。
+单独下载新包不会更新已有项目。验证范围见[设计记录](/zh/design/module-operations/#verification)。
+
+即使没有 `infra` 组，`redis del-ins` 也会先核对停服和数据删除是否仅作用于所选进程。
+对于可识别的旧监控模板，PIG 在临时副本中按数值比较端口，兼容带引号和不带引号的键。
+退役后先核对剩余端口，再更新清单，避免下次注册时把已退役的端口加回监控。
