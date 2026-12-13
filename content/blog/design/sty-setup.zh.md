@@ -13,6 +13,7 @@ draft: false
 > **决策日期：** 2026-12-12<br>
 > **状态：** 已在 [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1) 实现（Implemented）。发布情况见[发布历史](/zh/release/)。<br>
 > **主机与剧本范围：** 已在 [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
+> **发行包中的空证书目录：** [`f31be2f`](https://github.com/pgsty/pig/commit/f31be2f28ea64f62d86d64ce1d60531860826211) 已实现，尚未发布。<br>
 > **当前参考：** [pig sty setup](/zh/sty/#sty-setup) 和 [Inventory 来源](/zh/inventory/#source-selection)<br>
 > **范围：** 在一台控制节点准备一个标准 Pigsty 项目，至本地验收结束。
 
@@ -51,6 +52,7 @@ draft: false
 - 仅引导阶段可提权，关闭其隐式安装步骤。沿用[引导的仓库恢复范围](/zh/design/native-sty-boot/#contract)。
   软件包、locale 和本机 SSH 的更改可能在后续失败后保留。
 - 复用已有项目和清单。显式要求重写已有清单时拒绝执行。`--force` 只刷新源码，保留清单、ansible.cfg 和 PKI，不覆盖 Git 工作区。
+  补建清单时允许发行包自带的空证书目录，写入前再次检查。若证书目录树中存在嵌套密钥、不可读的条目或符号链接，停止操作。
 - 在提交前验证完整静态清单、控制端工具和 Ansible 解析。新清单权限为 `0600`。占位配置可供编辑，必须标示尚未就绪。
   结构化输出只含一份结果，报告阶段、未完成项和下一步，不含声明值、凭据或子进程正文。
 - 只有连续声明的主机键能接收显式地址。多给地址报错，少给地址且仍有样例时标记草稿。读取项目模板后再确认实际容量。
@@ -63,6 +65,8 @@ draft: false
 本地验收无法证明远程主机可达。安装剧本由后续命令显式选择，见[部署范围与验收](/zh/design/sty-deployment-flow/)。
 
 ## 验证 {#verification}
+
+运行 `go test ./cli/sty -run TestSetupReleasePKIDirectories`，核对空目录与符号链接的处理。
 
 在实现提交上运行 `go test -count=1 ./cli/sty ./cmd -run "Test(Setup|StySetup)"`。
 测试覆盖首次解包和再次执行、模板优先级与地址冲突、非默认目录、离线仓库、缺少确认、已有清单和 PKI、

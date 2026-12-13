@@ -118,7 +118,7 @@ Both `-s` and build templates reject explicit addresses.
 - For a new project, setup extracts the source into a temporary directory on the same filesystem and ignores the sample Inventory.
   It writes the new Inventory with mode `0600` and publishes the project only after verification.
 - Setup reuses projects unpacked by an installer, Git or an offline installation. It can create a missing `pigsty.yml`.
-  If PKI remains, restore its matching Inventory first. A requested `-v` must match the local version.
+  Empty directories shipped under `files/pki/` are safe for setup. If certificates or keys remain, restore their matching Inventory first. A requested `-v` must match the local version.
   Use Git to update a checkout. For other projects, preview a source refresh with `--force --plan`.
 - New installations select the latest release by default. If the release list is unavailable and no version was requested,
   the community edition tries the highest versioned source archive in `/www/pigsty/`. Use `-d` with a full `-v` to reuse a downloaded source archive.

@@ -13,6 +13,7 @@ draft: false
 > **Decision date:** 2026-12-12<br>
 > **Status:** Implemented in [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1). See the [release history](/release/) for availability.<br>
 > **Host and playbook scope:** Implemented in [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004). See [release history](/release/) for availability.<br>
+> **Empty PKI directories in release archives:** [`f31be2f`](https://github.com/pgsty/pig/commit/f31be2f28ea64f62d86d64ce1d60531860826211) implements this check. Release pending.<br>
 > **Current reference:** [pig sty setup](/sty/#sty-setup) and [Inventory sources](/inventory/#source-selection)<br>
 > **Scope:** Prepare one standard Pigsty project on a controller through local verification.
 
@@ -60,6 +61,8 @@ active passwords. Permission to generate a new Inventory depends on whether the 
   Package, locale and localhost SSH changes may survive a later failure.
 - Reuse existing projects and inventories. Reject explicit attempts to regenerate an existing Inventory. `--force` refreshes source files,
   preserves the Inventory, ansible.cfg and PKI, and refuses Git workspaces.
+  When generating a missing Inventory, allow the empty PKI directories shipped in a release. Check again before writing.
+  Block nested key material, unreadable entries and symbolic links in the PKI tree.
 - Verify the complete static Inventory, controller tools and Ansible parsing before publication. Write new inventories with mode `0600`.
   Mark placeholder configurations as unready. Emit one structured result with stages, incomplete work and next actions.
   Exclude declaration values, credentials and raw subprocess output.
@@ -74,6 +77,8 @@ No persistent project marker is needed. A retry never treats an existing file as
 Local checks cannot establish remote reachability. Select the playbook explicitly at deployment. See [deployment scope](/design/sty-deployment-flow/).
 
 ## Verification {#verification}
+
+Run `go test ./cli/sty -run TestSetupReleasePKIDirectories` to check empty directories and symbolic links.
 
 Run `go test -count=1 ./cli/sty ./cmd -run "Test(Setup|StySetup)"` at the implementation revision.
 The tests cover fresh extraction and reruns, template precedence, address conflicts, custom paths, offline repositories, missing consent,
