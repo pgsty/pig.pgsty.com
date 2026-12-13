@@ -1,7 +1,7 @@
 ---
 title: "pig v1.14.0"
 linkTitle: "v1.14.0"
-date: 2026-12-14
+date: 2026-12-14T00:00:00+08:00
 description: "Manage five Pigsty modules from one inventory, follow deployment progress and verify services after changes."
 tags: [cli, sty, inventory, postgres]
 weight: -6
