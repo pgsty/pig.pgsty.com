@@ -173,6 +173,7 @@ pig pitr -o json --help | jq '.schema | {name, type, risk, confirm, os_user, ide
 pig install -v 18 pg18 vector nginx  # PostgreSQL 18、对应 PG 18 的 pgvector，以及 nginx
 pig install pg_duckdb -v 17      # 按 PostgreSQL 17 翻译包名
 pig install pg18 --plan          # 只打印翻译后的包名，不安装
+pig install mimus mimus-extra    # Mimus 19 内核、contrib 和全部 17 个 Mimus 扩展包
 pig install vector=VERSION -y    # 安装仓库中的指定版本，不询问
 pig install postgresql18 -n      # -n：不翻译，按原名安装
 ```

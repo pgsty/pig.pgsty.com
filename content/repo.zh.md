@@ -50,8 +50,10 @@ pig repo set                     # 备份全部定义，写入 node + infra + pg
 `percona`（带 pg_tde 的 Percona PostgreSQL）、`groonga`（PGroonga）、`llvm`、`nginx`、`docker`、`grafana`、`haproxy`、
 `redis`、`mongo`、`mysql`、`kube`、`gitlab`。
 
+在 EL9、EL10 的 `x86_64` 主机上，使用 `pig repo add extra -u` 启用包含 `pgdg19-nonfree` 的可选仓库组，可安装 `db2_fdw_19` 和 `oracle_fdw_19` 等包。
+
 并非每个仓库在所有平台上都存在，例如 PGDG 没有为 EL 8 发布 PostgreSQL 19 软件包。PIG 只保留适用于本机操作系统版本和架构的仓库，
-用 `pig repo list` 查看本机的结果。EL 9 的 PGDG 仓库从 9.7 起支持，EL 10 从 10.1 起支持，对应 OpenSSL 3.5。
+用 `pig repo list` 查看本机的结果。Pigsty 当前的 EL 部署基线为 9.9 和 10.3。PGDG 镜像继续为 9.8 和 10.2 主机同步兼容仓库。
 EL 8–10 的内置 EPEL 定义排除 `pgbouncer`，以便从 PostgreSQL 仓库安装。Debian 11 的历史安装使用 PGDG 官方签名的 `bullseye-pgdg` 归档，该归档已停止更新。需要旧版系统库的主机还应配置匹配的 [Debian 归档](https://archive.debian.org/)。
 
 ## 追加还是替换 {#trust-and-configuration-ownership}

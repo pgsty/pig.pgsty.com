@@ -85,8 +85,8 @@ PIG v{{< param source_version >}} supports PostgreSQL **15 to 19** on the platfo
 | OS code | Distribution | Version |
 |:---|:---|:---|
 | `el8` | RHEL, Rocky Linux, AlmaLinux | 8 (PGDG through PG 18, IvorySQL 6.0 on PG 19) |
-| `el9` | RHEL, Rocky Linux, AlmaLinux | 9.7 or later for PGDG packages |
-| `el10` | RHEL, Rocky Linux, AlmaLinux | 10.1 or later for PGDG packages |
+| `el9` | RHEL, Rocky Linux, AlmaLinux | 9.9 (current deployment baseline) |
+| `el10` | RHEL, Rocky Linux, AlmaLinux | 10.3 (current deployment baseline) |
 | `d12` | Debian | 12 |
 | `d13` | Debian | 13 |
 | `u22` | Ubuntu | 22.04 LTS |

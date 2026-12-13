@@ -57,9 +57,11 @@ Optional modules add third-party repositories: `extra` (PGDG non-free, Timescale
 (PGroonga), `llvm`, `nginx`, `docker`, `grafana`, `haproxy`, `redis`, `mongo`, `mysql`, `kube`,
 and `gitlab`.
 
+On EL9 and EL10 `x86_64` hosts, use `pig repo add extra -u` to enable the optional repositories, including `pgdg19-nonfree` for packages such as `db2_fdw_19` and `oracle_fdw_19`.
+
 Not every repository exists on every platform; for example, PGDG publishes no PostgreSQL 19
 packages for EL 8. PIG keeps only what applies to the host's OS release and architecture. Run
-`pig repo list` to see the result for your host. The supported PGDG baseline for EL 9 is 9.7 or later, and for EL 10 it is 10.1 or later (OpenSSL 3.5).
+`pig repo list` to see the result for your host. Pigsty targets EL 9.9 and 10.3 for new deployments. Its PGDG mirror also syncs the 9.8 and 10.2 repositories for existing hosts.
 On EL 8–10, the bundled EPEL definition excludes `pgbouncer` so it can come from the PostgreSQL repositories. For historical Debian 11 installations, `pgdg` uses the signed `bullseye-pgdg` archive, which receives no further package updates. Installations that need older system libraries also need matching [Debian archives](https://archive.debian.org/).
 
 ## Add or replace {#trust-and-configuration-ownership}

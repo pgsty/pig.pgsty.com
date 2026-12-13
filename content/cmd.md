@@ -186,6 +186,7 @@ command can mix PostgreSQL and ordinary packages:
 pig install -v 18 pg18 vector nginx  # PostgreSQL 18, pgvector for PG 18, and nginx
 pig install pg_duckdb -v 17    # translate for PostgreSQL 17
 pig install pg18 --plan        # print the translated package names, install nothing
+pig install mimus mimus-extra   # Mimus 19, contrib, and all 17 Mimus extension packages
 pig install vector=VERSION -y  # a version available in the repository; no prompt
 pig install postgresql18 -n    # -n: no translation, use the name as is
 ```
