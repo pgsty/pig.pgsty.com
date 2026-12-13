@@ -18,7 +18,7 @@ stop instances, back up and restore with pgBackRest, operate Patroni, and deploy
 
 This manual covers PIG v{{< param source_version >}}, PostgreSQL 15–19 and {{< param pgext_count >}} catalog entries. A fresh host defaults to PostgreSQL 18.
 
-Run `pig version` to check your installation. Earlier manuals are available for [v1.12](/v1.12/docs/) and [v1.11](/v1.11/docs/). Published binaries and checksums are in the [release notes](/release/).
+Run `pig version` to check your installation. If you use an earlier release, choose its [archived manual](#historical-manuals). Published binaries and checksums are in the [release notes](/release/).
 
 ## Try it {#install-postgresql-and-extensions}
 
@@ -62,6 +62,12 @@ continues from here: start an instance and run a vector query.
 For automation, inspect a command with `pig -o json <command> --help` to see its flags, risk,
 and required privileges. The [automation reference](/cmd/#automation) also covers
 JSONL log snapshots, raw Inventory YAML, and native patronictl output.
+
+## Archived manuals {#historical-manuals}
+
+Each manual covers the last published patch in its minor series. The version menu also lets you switch releases while reading a command reference.
+
+{{% pig-manual-versions %}}
 
 ## Find more information {#find-more-information}
 

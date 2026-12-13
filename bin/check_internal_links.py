@@ -38,15 +38,19 @@ ROOT_DOC_SLUGS = (
     "pb",
     "pitr",
 )
+SITE_DIR = pathlib.Path(__file__).resolve().parents[1]
 ARCHIVE_HOMES = {
-    root: root + "docs/"
-    for version in ("v1.12", "v1.11")
-    for root in (f"/{version}/", f"/{version}/zh/")
+    f"/{archive.name}/{lang}": f"/{archive.name}/{lang}docs/"
+    for archive in (SITE_DIR / "archive").glob("v[0-9]*.[0-9]*") if archive.is_dir()
+    for lang in ("", "zh/")
 }
 MANUAL_ROOTS = ("/", "/zh/", *ARCHIVE_HOMES)
+# The Inventory command first shipped in v1.6.
+UNAVAILABLE_ROUTES = {f"/v1.{minor}/{lang}inventory/" for minor in range(6) for lang in ("", "zh/")}
+REFERENCE_ROUTES = {f"{root}{slug}/" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS} - UNAVAILABLE_ROUTES
 REQUIRED_ROUTES = {
     *(root + page for root in MANUAL_ROOTS for page in ("", "docs/", "download/")),
-    *(f"{root}{slug}/" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS),
+    *REFERENCE_ROUTES,
     *(f"{root}{slug}/" for root in ("/", "/zh/") for slug in ("blog", "design", "release")),
 }
 FORBIDDEN_ROUTE_PREFIXES = (
@@ -57,7 +61,7 @@ FORBIDDEN_ROUTE_PREFIXES = (
 )
 REQUIRED_OUTPUTS = {
     *(root[1:] + name for root in MANUAL_ROOTS for name in ("index.md", "llms.txt", "docs/index.md")),
-    *(f"{root[1:]}{slug}/index.md" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS),
+    *(f"{route[1:]}index.md" for route in REFERENCE_ROUTES),
     "design/index.md",
     "release/index.md",
     "zh/design/index.md",
@@ -155,6 +159,8 @@ def main() -> int:
     rendered_routes = {route_for_file(public, path) for path in html_files}
     for route in sorted(REQUIRED_ROUTES - rendered_routes):
         failures[f"missing required route {route}"].append("site contract")
+    for route in sorted(UNAVAILABLE_ROUTES & rendered_routes):
+        failures[f"command unavailable in this release at {route}"].append("site contract")
     for route, overview in ARCHIVE_HOMES.items():
         home = documents.get((public / route.lstrip("/") / "index.html").resolve())
         if home and home.redirect_target != overview:

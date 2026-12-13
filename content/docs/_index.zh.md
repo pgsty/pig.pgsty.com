@@ -17,7 +17,7 @@ PIG 是 PostgreSQL 扩展的包管理器。说出扩展的名字，比如 `vecto
 
 本手册对应 PIG v{{< param source_version >}}，覆盖 PostgreSQL 15–19 和 {{< param pgext_count >}} 条目录记录。新装主机默认选择 PostgreSQL 18。
 
-用 `pig version` 查看本机版本。旧版手册见 [v1.12](/v1.12/zh/docs/) 和 [v1.11](/v1.11/zh/docs/)。已发布的安装包和校验和见[发布注记](/zh/release/)。
+用 `pig version` 查看本机版本。如果安装的是旧版，请查阅对应的[历史版本手册](#historical-manuals)。安装包和校验和见[发布注记](/zh/release/)。
 
 ## 试一试 {#install-postgresql-and-extensions}
 
@@ -60,6 +60,12 @@ sudo pig install -v 18 pg18 vector             # PostgreSQL 18 + pgvector
 
 编写自动化脚本时，先用 `pig -o json <命令> --help` 查看该命令的选项、风险和所需权限。
 日志快照的 JSONL、Inventory 原始 YAML 以及 patronictl 的原生输出见[脚本与 Agent](/zh/cmd/#automation)。
+
+## 历史版本手册 {#historical-manuals}
+
+每个小版本收录最后一个正式发布的补丁版。阅读命令参考时，也可以用版本菜单切换到另一版。
+
+{{% pig-manual-versions %}}
 
 ## 查找更多信息 {#find-more-information}
 

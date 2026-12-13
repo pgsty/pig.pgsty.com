@@ -1,0 +1,628 @@
+---
+title: "pig postgres"
+description: "启停、连接、维护、调优和复制本机的 PostgreSQL 实例，不用记二进制路径、端口和用户切换"
+weight: 160
+icon: fas fa-database
+categories: [参考]
+tags: [postgres]
+---
+
+`pig postgres`（别名 `pig pg`）管理本机 PostgreSQL 实例。用它初始化数据目录、启停数据库、连接和维护数据库，或创建可独立启动的测试副本。Pigsty 的默认数据目录是 `/pg/data`，数据库操作系统用户默认为 `postgres`。
+
+由 Patroni 管理的集群请用 [pig pt](/zh/pt/)，从 pgBackRest 备份回退实例请用 [pig pitr](/zh/pitr/)。
+
+## 常用操作 {#quick-start}
+
+下面的例子沿用 Pigsty 默认布局：数据在 `/pg/data`，日志在 `/pg/log/postgres`。
+操作其他数据目录时加 `-D DIR`。
+
+```bash
+# 这台机器上跑着什么？
+pig pg status                                   # 进程、控制文件摘要、相关服务
+pig pg role                                     # primary、replica 或 unknown
+
+# 以数据库超级用户打开 psql
+pig pg psql                                     # 交互式会话
+pig pg psql app -c 'SELECT count(*) FROM orders'
+
+# 找出并结束卡住的会话
+pig pg ps -d app                                # app 库上的会话
+pig pg kill -d app -s 'idle in transaction'     # 演练：只列出将被终止的会话
+pig pg kill -d app -s 'idle in transaction' -x  # 真正终止
+
+# 日常维护
+pig pg vacuum app                               # 对一个库执行 VACUUM
+pig pg analyze -a                               # 对所有库执行 ANALYZE
+
+# 按本机硬件给出 postgresql.conf 的参考值
+pig pg tune -p olap
+
+# 创建停止状态的副本，以便检查
+pig pg fork dev
+```
+
+安装 PostgreSQL 并创建第一个实例，请看[快速上手](/zh/start/)。
+
+## 命令概览 {#command-overview}
+
+| 命令 | 别名 | 用途 |
+|:---|:---|:---|
+| [`init`](#pg-init) | `initdb`、`i` | 用 `initdb` 创建数据目录 |
+| [`start`](#pg-start) | `boot`、`up` | 用 `pg_ctl` 启动实例 |
+| [`stop`](#pg-stop) | `halt`、`down` | 停止实例 |
+| [`restart`](#pg-restart) | `reboot` | 重启实例 |
+| [`reload`](#pg-reload) | `hup` | 重新加载配置文件 |
+| [`status`](#pg-status) | `st`、`stat` | 查看实例状态与相关服务 |
+| [`promote`](#pg-promote) | `pro` | 把备库提升为可写主库 |
+| [`role`](#pg-role) | `r` | 报告 primary、replica 或 unknown |
+| [`psql`](#pg-psql) | `sql`、`connect` | 打开 psql 或执行 SQL |
+| [`ps`](#pg-ps) | `activity`、`act` | 从 `pg_stat_activity` 列出会话 |
+| [`kill`](#pg-kill) | `k` | 取消或终止会话（默认只演练） |
+| [`clone`](#pg-clone) | | 在实例内复制一个数据库 |
+| [`vacuum`](#pg-vacuum) | `vac`、`vc` | 执行 `VACUUM`，可选 `VACUUM FULL` |
+| [`analyze`](#pg-analyze) | `ana`、`az` | 刷新优化器统计信息 |
+| [`freeze`](#pg-freeze) | | 执行 `VACUUM (FREEZE)` |
+| [`repack`](#pg-repack) | `rp` | 用 `pg_repack` 在线重建膨胀的表 |
+| [`tune`](#pg-tune) | `tuning` | 按本机硬件输出调优参数 |
+| [`fork`](#pg-fork) | | 创建、列出、启停和删除实例副本 |
+| [`log`](#pg-log) | `l` | 查看 PostgreSQL 日志 |
+| [`svc`](#pg-svc) | `service`、`s` | 控制 `postgres` systemd 服务 |
+{.full-width .wide .expand}
+
+有些操作会删数据或打断客户端，PIG 会先和你确认：`init --force`、`promote`、`clone` 和
+`vacuum --full` 会提示确认；`fork rm`，以及只能退回完整复制时的 `fork init`，会倒数五秒，
+给你按 Ctrl+C 取消的机会。使用结构化输出时没有交互提示，这些操作必须加 `--yes`；多数还支持
+`--plan`。详见[计划与确认](/zh/cmd/#plan-and-confirm)。`kill` 的规则不同：不加 `-x` 时只列出目标，
+不会动手。
+
+## 选择实例 {#global-options}
+
+所有 `pig pg` 子命令都接受以下选项：
+
+| 选项 | 简写 | 默认值 | 说明 |
+|:---|:---|:---|:---|
+| `--version` | `-v` | 自动探测 | PostgreSQL 大版本 |
+| `--data` | `-D` | `/pg/data` | 数据目录 |
+| `--dbsu` | `-U` | `$PIG_DBSU`，其次 `postgres` | 执行 PostgreSQL 工具的数据库系统用户 |
+{.full-width}
+
+`-D` 选择实例控制命令的数据目录。`psql -D DIR` 从该目录的 `postmaster.pid` 读取端口和套接字。运行 `ps`、`kill` 或维护命令前，在数据库系统用户的环境中设置 `PGHOST`、`PGPORT`，并用 `SHOW data_directory` 核对目标。`clone` 用 `--port`，`fork` 用 `--src-data` 和 `--src-port`。路径请写绝对路径。
+
+## 实例控制 {#service-control-commands}
+
+### pg init {#pg-init}
+
+用 `initdb` 创建新的数据目录，默认设置由 PIG 决定：
+
+- 启用数据校验和，用 `-K` 关闭。
+- 编码为 `UTF8`。PostgreSQL 17 及以上使用内置的 `C.UTF-8` locale；更早的版本使用系统的
+  `C.UTF-8` locale，系统没有时用 `C`。需要其他 locale 或编码，请直接运行 `initdb`。
+- 目标目录必须为空，或者能由数据库系统用户创建。如果父目录对该用户不可写，先建好目录，例如
+  `sudo install -d -m 700 -o postgres -g postgres /pg/data-demo`。
+
+```bash
+pig pg init                       # 初始化 /pg/data
+pig pg init -v 18 -D /data/pg18   # 在另一个目录初始化 PostgreSQL 18
+pig pg init -K                    # 不启用数据校验和
+pig pg init -- --waldir=/wal      # 额外的 initdb 参数放在 -- 之后
+pig pg init -f                    # 清空已有目录后重新初始化
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--no-data-checksums` | `-K` | 关闭数据校验和 |
+| `--force` | `-f` | 删除已有数据目录后再初始化 |
+| `--yes` | `-y` | 配合 `--force` 时跳过确认 |
+{.full-width}
+
+编码、locale 和校验和相关的参数不能放在 `--` 之后，它们会覆盖上面的默认设置。
+
+> [!WARNING]
+> `--force` 会删除已有的数据目录。先确认目标目录已停止并核对备份，再确认覆盖。
+
+旧脚本中的 `--encoding`（`-E`）、`--locale`、`--data-checksum`（`-k`）在帮助中隐藏，指定这些设置会报错。使用默认设置时省略它们。
+
+### pg start {#pg-start}
+
+用 `pg_ctl start` 启动实例。实例已经在运行时，PIG 打印其 PID 并返回成功。
+
+```bash
+pig pg start                      # 启动 /pg/data
+pig pg start -D /data/pg18        # 另一个数据目录
+pig pg start -O '-p 5433'         # 给 postgres 传参数
+pig pg start -l /pg/log/start.log # 启动输出写到别处
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--options` | `-O` | 传给 `postgres` 的参数 |
+| `--log` | `-l` | 启动输出文件，默认 `/tmp/pig-pg-start.log` |
+| `--timeout` | `-t` | 等待秒数，默认取 `$PGCTLTIMEOUT`，其次 60 |
+| `--no-wait` | | 不等待启动完成 |
+{.full-width}
+
+如果该数据目录由 Patroni 管理，请改用 `pig pt start`；由 systemd 管理的实例用
+[`pig pg svc start`](#pg-svc)。
+
+### pg stop {#pg-stop}
+
+用 `pg_ctl stop` 停止实例。
+
+```bash
+pig pg stop                       # 快速关闭
+pig pg stop -m smart              # 等客户端全部断开
+pig pg stop -m immediate          # 立即中止，下次启动时做崩溃恢复
+pig pg stop --plan                # 只看计划
+```
+
+| 选项 | 简写 | 默认值 | 说明 |
+|:---|:---|:---|:---|
+| `--mode` | `-m` | `fast` | `smart`、`fast` 或 `immediate` |
+| `--timeout` | `-t` | `$PGCTLTIMEOUT`，其次 60 | 等待秒数 |
+| `--no-wait` | | | 不等待关闭完成 |
+| `--plan` | | | 只看计划，不停止 |
+{.full-width}
+
+| 模式 | 效果 |
+|:---|:---|
+| `smart` | 等所有客户端断开 |
+| `fast` | 回滚未提交事务、断开客户端，然后正常关闭 |
+| `immediate` | 立即终止所有进程，下次启动执行崩溃恢复 |
+{.full-width}
+
+> [!WARNING]
+> 在 Patroni 管理的实例上直接停止 PostgreSQL，Patroni 可能把它重新拉起，或者切换到备库。
+> Patroni 服务在运行时 PIG 会给出警告。请先用 `pig pt svc stop` 停掉 Patroni，或者用 `pig pt`
+> 完成切换和重启。
+
+### pg restart {#pg-restart}
+
+用 `pg_ctl restart` 重启实例。选项与 `stop` 相同，另外可以用 `-O` 给 `postgres` 传新参数。
+
+```bash
+pig pg restart                    # 快速重启
+pig pg restart -m immediate       # 立即重启
+pig pg restart -O '-p 5433'       # 换一组 postgres 参数重启
+pig pg restart --plan             # 只看计划
+```
+
+### pg reload {#pg-reload}
+
+不重启实例，重新加载 `postgresql.conf` 和 `pg_hba.conf`（即 `pg_ctl reload`，发送 `SIGHUP`）。
+
+```bash
+pig pg reload
+pig pg reload -D /data/pg18
+```
+
+### pg status {#pg-status}
+
+查看所选实例的状态：`pg_ctl status`、`pg_controldata` 摘要、数据库系统用户名下的进程，以及
+`patroni`、`pgbouncer`、`vip-manager`、`haproxy` 的服务状态。
+
+```bash
+pig pg status
+pig pg status -D /data/pg18 -o json   # 数据目录、版本、PID、端口、控制文件信息
+```
+
+实例停止后，文本模式的 `pig pg status` 仍可能返回 0。请查看实际状态，或用 `pg_isready` 对目标端口做存活检查。
+
+### pg promote {#pg-promote}
+
+把备库，或暂停在恢复目标上的实例，提升为可写主库。PIG 会请你确认，并等待实例退出恢复状态。
+
+```bash
+pig pg promote --plan             # 先看会发生什么
+pig pg promote                    # 确认后提升 /pg/data
+pig pg promote -D /data/pg18 -y   # 另一个目录，不提示
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--timeout` | `-t` | 等待秒数，默认取 `$PGCTLTIMEOUT`，其次 60 |
+| `--no-wait` | | 不等待提升完成 |
+| `--plan` | | 只看计划，不提升 |
+| `--yes` | `-y` | 跳过确认 |
+{.full-width}
+
+在 Patroni 集群里，请用 `pig pt switchover` 或 `pig pt failover`，让整个集群对新主库达成一致。
+
+### pg role {#pg-role}
+
+输出 `primary`、`replica` 或 `unknown`。
+
+```bash
+pig pg role                       # 一个词，方便脚本使用
+pig pg role -V                    # 说明角色是怎么判断出来的
+```
+
+PIG 先检查所选实例正在运行的 postmaster，再用 `pg_is_in_recovery()` 询问服务器，最后查看
+`standby.signal`、`recovery.signal` 或 `recovery.conf`。实例停止时，仍可以根据这些文件报告它被
+配置成的角色。
+
+## 连接与查询 {#connection-and-query-commands}
+
+### pg psql {#pg-psql}
+
+以数据库超级用户打开 `psql`，或者非交互地执行 SQL。
+
+```bash
+pig pg psql                       # 交互式会话
+pig pg psql mydb                  # 连接 mydb
+pig pg psql mydb -c 'SELECT 1'    # 执行一条语句
+pig pg psql mydb -f /srv/sql/migrate.sql   # 执行 SQL 脚本
+pig pg psql -D /pg/data-dev       # 连接该目录对应的实例
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--command` | `-c` | 执行一条 SQL |
+| `--file` | `-f` | 执行 SQL 脚本文件 |
+{.full-width}
+
+脚本遇到 SQL 错误也可能继续执行。需要遇错即停时，在脚本第一行写 `\set ON_ERROR_STOP on`。
+
+### pg ps {#pg-ps}
+
+从 `pg_stat_activity` 列出当前会话。
+
+```bash
+pig pg ps                         # 客户端会话
+pig pg ps -a                      # 包括后台进程
+pig pg ps -u admin -d mydb        # 按用户和数据库过滤
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--all` | `-a` | 包括后台进程 |
+| `--user` | `-u` | 按用户过滤 |
+| `--database` | `-d` | 按数据库过滤 |
+{.full-width}
+
+### pg kill {#pg-kill}
+
+终止或取消会话。不加 `-x` 时只列出将要处理的会话。
+
+```bash
+pig pg kill -d mydb               # 演练：列出 mydb 上的会话
+pig pg kill -d mydb -x            # 终止这些会话
+pig pg kill --pid 12345 -x        # 只处理一个后端进程
+pig pg kill -s idle -x            # 终止空闲会话
+pig pg kill -q 'pg_sleep' -c -x   # 取消匹配的查询，保留会话
+pig pg kill -s idle --watch 5 -x  # 每 5 秒执行一次
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--execute` | `-x` | 真正执行；不加则只演练 |
+| `--pid` | | 只选一个后端进程，优先于其他过滤条件 |
+| `--user` | `-u` | 按用户过滤 |
+| `--database` | `-d` | 按数据库过滤 |
+| `--state` | `-s` | 按状态过滤：`active`、`idle`、`idle in transaction` 等 |
+| `--query` | `-q` | 按查询文本过滤，不区分大小写 |
+| `--all` | `-a` | 包括非客户端的后台进程 |
+| `--cancel` | `-c` | 只取消正在执行的查询，不终止会话 |
+| `--watch` | | 每 N 秒重复一次 |
+| `--plan` | | 只看计划，不执行 |
+{.full-width .wide .expand}
+
+不加任何过滤条件时，`kill` 会选中除自己以外的所有客户端会话，加上 `-x` 就会全部断开。
+务必先看一遍演练结果。
+
+`--pid` 请传正整数。值为 0 时可能退回到按过滤条件选择会话。启用 `-x` 前，请用相同参数预览并核对 PID。
+
+### pg clone {#pg-clone}
+
+用 `CREATE DATABASE ... TEMPLATE` 在同一个实例内复制一个数据库，比如给开发人员一份生产数据的
+副本。PostgreSQL 15 及以上使用 `STRATEGY FILE_COPY`。在 PostgreSQL 18 上，如果设置了
+`file_copy_method = clone` 且文件系统支持写时复制，复制会以共享数据块的方式完成。要复制整个实例，
+请用 [`pg fork`](#pg-fork)。
+
+```bash
+pig pg clone meta --plan          # 先看计划
+pig pg clone meta                 # 复制 meta 为 meta_1（或下一个可用后缀）
+pig pg clone meta meta_dev        # 复制为指定名称
+pig pg clone meta meta_dev --owner dev --port 5433
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--port` | | 服务器端口，默认取 `$PG_PORT`，其次 `5432` |
+| `--conn-db` | | 执行复制时连接的数据库，默认 `postgres`；复制 `postgres` 本身时用 `template1` |
+| `--owner` | | 复制完成后修改新库的属主 |
+| `--conn-limit` | | 新库的连接数上限：`-1` 不限，`0` 禁止连接 |
+| `--plan` | | 只看计划，不复制 |
+| `--yes` | `-y` | 跳过确认 |
+{.full-width}
+
+PostgreSQL 无法复制仍有会话连接的数据库，所以 PIG 会在复制前一刻终止源库上的所有会话。请在
+可以接受这次中断时执行；PIG 会先展示计划并请你确认。
+
+## 数据库维护 {#database-maintenance-commands}
+
+维护命令接受一个数据库名（默认 `postgres`），或用 `-a` 选择所有非模板数据库。请显式给出库名和表名，尤其是 `vacuum --full`。
+
+### pg vacuum {#pg-vacuum}
+
+执行 `VACUUM`，回收死元组占用的空间。
+
+```bash
+pig pg vacuum                     # postgres 库
+pig pg vacuum mydb                # 一个库
+pig pg vacuum -a                  # 所有库
+pig pg vacuum mydb --schema app -t orders   # 一张表
+pig pg vacuum mydb -t orders --full         # 重写整张表（排他锁）
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--all` | `-a` | 所有数据库 |
+| `--table` | `-t` | 指定表 |
+| `--schema` | | `--table` 所在的模式 |
+| `--verbose` | `-V` | 详细输出 |
+| `--full` | `-F` | 执行 `VACUUM FULL` |
+| `--plan` | | 只看计划，不执行 |
+| `--yes` | `-y` | 跳过 `VACUUM FULL` 的确认 |
+{.full-width}
+
+清理或冻结一张表时，请同时给出 `--schema` 和 `-t`。单给模式名时，PIG 会在 `DO` 块中逐表运行；模式里有表时，PostgreSQL 会拒绝块内的 `VACUUM`。
+
+`VACUUM FULL` 会在排他锁下重写整张表，期间阻塞读写。PIG 会请你确认。需要在线收缩表时，可用 [`pg repack`](#pg-repack)。
+
+### pg analyze {#pg-analyze}
+
+执行 `ANALYZE` 刷新优化器统计信息，比如在批量导入数据之后。
+
+```bash
+pig pg analyze                    # postgres 库
+pig pg analyze mydb               # 一个库
+pig pg analyze -a                 # 所有库
+pig pg analyze mydb --schema app  # 一个模式下的所有表
+pig pg analyze mydb -t orders     # 一张表
+```
+
+选项 `-a`、`--schema`、`-t`、`-V` 与 `vacuum` 相同，但这里 `--schema` 可以单独使用。
+
+### pg freeze {#pg-freeze}
+
+执行 `VACUUM (FREEZE)`，提前冻结旧事务号，防止事务号回卷。
+
+```bash
+pig pg freeze mydb
+pig pg freeze -a
+```
+
+选项有 `-a`、`--schema`、`-t`、`-V`。按模式限定表时，与 [`vacuum`](#pg-vacuum) 一样需要同时指定表名。
+
+### pg repack {#pg-repack}
+
+用 `pg_repack` 在线重建膨胀的表和索引，只在开始和结束时短暂持有排他锁。使用前先安装
+`pg_repack` 软件包（`pig ext add pg_repack`），并在每个目标库中执行 `CREATE EXTENSION pg_repack`。
+
+```bash
+pig pg repack mydb --plan         # 只列出要处理的表
+pig pg repack mydb                # mydb 中的所有表
+pig pg repack mydb -t orders      # 一张表
+pig pg repack mydb --schema app   # 一个模式下的所有表
+pig pg repack -a -j 4             # 所有库，4 个并行任务
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--all` | `-a` | 所有数据库 |
+| `--schema` | | 一个模式下的所有表 |
+| `--table` | `-t` | 指定表 |
+| `--jobs` | `-j` | 并行任务数，默认 1 |
+| `--verbose` | `-V` | 详细输出 |
+| `--plan` | | 只列出表，不执行 |
+{.full-width}
+
+## 参数调优 {#parameter-tuning-commands}
+
+### pg tune {#pg-tune}
+
+根据 CPU 核数、内存、磁盘容量、PostgreSQL 版本和负载类型，输出内存、并行与 WAL 相关参数的
+建议起始值。计算公式假定使用 SSD。命令只打印结果，不修改任何配置文件。
+
+```bash
+pig pg tune                       # 自动探测硬件，使用 oltp 配置
+pig pg tune -p olap               # 分析型负载
+pig pg tune -c 8 -m 32768 -d 500  # 按另一台机器计算：8 核、32 GiB 内存、500 GB 磁盘
+pig pg tune -C 500 -R 0.3         # 500 个连接，内存的 30% 给 shared_buffers
+pig pg tune -o json               # 参数在 data.parameters 中
+```
+
+| 选项 | 简写 | 默认值 | 说明 |
+|:---|:---|:---|:---|
+| `--profile` | `-p` | `oltp` | `oltp`、`olap`、`tiny` 或 `crit` |
+| `--cpu` | `-c` | 自动探测 | CPU 核数 |
+| `--mem` | `-m` | 自动探测 | 内存，单位 MB |
+| `--disk` | `-d` | 自动探测 | 数据盘容量，单位 GB |
+| `--max-conn` | `-C` | 100 | `max_connections` |
+| `--shmem-ratio` | `-R` | 0.25 | `shared_buffers` 占内存的比例，范围 0.1 到 0.4 |
+{.full-width}
+
+| 配置 | 适用场景 | 特点 |
+|:---|:---|:---|
+| `oltp` | 事务型负载 | 连接数、缓存与并行度均衡 |
+| `olap` | 分析型负载 | 更多并行进程，更大的工作内存 |
+| `tiny` | 小规格机器 | 内存占用小，并行度最低 |
+| `crit` | 延迟敏感的核心系统 | 不使用并行收集，响应时间更稳定 |
+{.full-width}
+
+PIG 按指定的 PostgreSQL 大版本计算，探测失败时按 17 计算。目标版本为 18 或更高时都会输出 `io_workers`。写入配置前，请确认目标服务器支持这些参数。
+
+文本输出里带有一行状态信息，请只把参数行复制到配置文件中，不要把整个输出重定向进去。脚本中
+请读取 `-o json` 结果里的 `data.parameters`。按各参数的要求重新加载或重启 PostgreSQL。
+
+## 实例副本 {#instance-fork}
+
+### pg fork {#pg-fork}
+
+fork 是本机实例的一份完整物理副本，放在新的数据目录里，使用独立的端口。需要用真实数据、又
+不能碰原实例时就用它：演练迁移或升级、在生产规模的表上复现问题、跑一条很重的分析查询，或者
+验证恢复出来的备份。用完直接删掉。
+
+```bash
+pig pg fork dev --plan            # 先看复制方式和目标位置
+pig pg fork dev                   # 把 /pg/data 复制到 /pg/data-dev，不启动
+pig pg fork start dev             # 在分配给副本的端口上启动
+pig pg psql -D /pg/data-dev       # 连接这个副本
+pig pg fork list                  # 列出副本及其端口、状态和存在时长
+pig pg fork rm dev --stop         # 停止并删除
+```
+
+PIG 这样制作副本：
+
+- 源实例在运行时，通过 PostgreSQL 的备份接口（配合快速检查点）在线复制出一致的副本；源实例
+  已停止时直接复制文件。
+- 源和目标位于同一个支持写时复制的文件系统上（开启 `reflink=1` 的 XFS、Btrfs、bcachefs 或
+  OCFS2）时，文件以克隆方式复制。否则做完整复制，需要与源实例同样大小的空闲空间；此时 PIG 会
+  给出警告并倒数五秒，你可以按 Ctrl+C 取消。
+- 启动副本前检查 `postgresql.conf`、`postgresql.auto.conf` 和包含文件，核对数据目录、认证文件、PID 文件、端口、归档和恢复命令都指向副本。
+- 副本不会注册到 Pigsty、systemd 或 Patroni，只在你让它运行时运行。
+
+按名称创建的副本位于 `/pg/data-<name>`，可用 `fork list` 列出，按名称启停或删除。用 `--dst-data DIR` 创建的副本须按路径管理，列表中不显示。源目录与目标目录应当互不重叠。PIG 会写入 `fork.json` 供后续管理使用。
+
+`fork init --force` 可以清空已有的非受管目录，即使里面没有 `fork.json`。请使用新目录，并先核对目标绝对路径。对于丢失元数据的受管副本，`fork rm NAME -f` 允许按名称清理；运行中的副本还需要 `--stop`。
+
+创建选项（`pig pg fork <name>` 是 `pig pg fork init <name>` 的简写）：
+
+| 选项 | 简写 | 默认值 | 说明 |
+|:---|:---|:---|:---|
+| `--src-data` | | `$PG_DATA`，其次 `/pg/data` | 源数据目录，`-D` 也可以设置 |
+| `--src-port` | | `$PG_PORT`，其次 `5432` | 源实例端口 |
+| `--dst-port` | | 从 15432 起第一个空闲端口 | 副本端口 |
+| `--dst-data` | | `/pg/data-<name>` | 非受管副本的目标目录 |
+| `--start` | `-s` | | 复制完成后启动副本 |
+| `--timeout` | `-t` | 60 | 等待启动的秒数 |
+| `--force` | `-f` | | 替换已停止的同名副本，并跳过等待 |
+| `--yes` | `-y` | | 跳过确认等待 |
+| `--plan` | | | 只看计划，不复制 |
+{.full-width .wide .expand}
+
+管理副本：
+
+| 命令 | 选项 | 说明 |
+|:---|:---|:---|
+| `pig pg fork list` | `-o json` | 列出受管副本，`pig pg fork --list` 是它的简写 |
+| `pig pg fork start NAME` | `--dst-port`、`-t`、`--plan` | 启动副本，可以换一个端口 |
+| `pig pg fork stop NAME` | `-m`、`-t`、`--plan` | 停止副本 |
+| `pig pg fork rm NAME` | `--stop`、`-m`、`-t`、`-f`、`-y`、`--plan` | 删除副本；运行中的副本需要加 `--stop` |
+{.full-width .wide .expand}
+
+非受管副本把 `NAME` 换成 `--dst-data DIR`。`fork rm` 删除前会倒数五秒，加 `-y` 或 `-f` 可跳过。
+
+`fork list` 输出 `NAME`、`PORT`、`STATE`、`PID`、`AGE`、`SOURCE`、`COPY` 和 `DATA`。`STATE` 有 `running`、`stopped`、`orphan` 三种。`orphan` 表示副本元数据缺失或损坏。进程状态读取失败时可能显示为 `stopped`，替换或删除前请自行核实。
+
+复制含自定义绝对路径的实例时，请先创建停止状态的副本，核对配置后再用 `pig pg fork start NAME` 启动。
+
+创建时的 `--run`（`-r`）是 `--start` 的隐藏兼容选项。若源库使用外置 `pg_wal` 或用户表空间，请用能映射这些路径的备份工具制作副本。
+
+## 日志 {#log-commands}
+
+日志命令读取 `/pg/log/postgres` 下的 PostgreSQL CSV 日志，共用以下选项：
+
+| 选项 | 简写 | 默认值 | 说明 |
+|:---|:---|:---|:---|
+| `--log-dir` | | `/pg/log/postgres` | 日志目录 |
+| `--lines` | `-n` | 50 | 显示的行数 |
+| `--follow` | `-f` | | 持续跟踪最新日志（仅 `pg log`） |
+{.full-width}
+
+普通用户读不了日志时，PIG 会以选定的数据库操作系统用户读取。日志文件应是目录内的普通文件。`pg log -o json` 和 `pg log show -o json`
+每条日志记录输出一个 JSON 对象（JSONL），其他日志命令只输出文本。
+
+### pg log {#pg-log}
+
+显示最新日志的末尾，或者用 `-f` 持续跟踪。
+
+```bash
+pig pg log                        # 最后 50 行
+pig pg log -n 200                 # 最后 200 行
+pig pg log -f                     # 持续跟踪
+```
+
+### pg log list {#pg-log-list}
+
+列出日志文件。
+
+```bash
+pig pg log list
+pig pg log list --log-dir /var/log/postgresql
+```
+
+### pg log tail {#pg-log-tail}
+
+像 `tail -f` 一样跟踪日志文件。别名 `t`、`f`。
+
+```bash
+pig pg log tail                   # 最新的 CSV 日志
+pig pg log tail postgresql-Mon.csv -n 100
+```
+
+### pg log show {#pg-log-show}
+
+打印日志文件的末尾。别名 `cat`、`c`。
+
+```bash
+pig pg log show                   # 最新的 CSV 日志
+pig pg log show postgresql-Mon.csv -n 100
+```
+
+### pg log less {#pg-log-less}
+
+用 `less` 打开日志文件，并定位到末尾。别名 `vi`、`v`。
+
+```bash
+pig pg log less
+pig pg log less postgresql-Mon.csv
+```
+
+### pg log grep {#pg-log-grep}
+
+搜索日志文件。别名 `g`、`search`。
+
+```bash
+pig pg log grep ERROR             # 在最新日志中搜索
+pig pg log grep -C 3 'deadlock'   # 带上下文 3 行
+pig pg log grep --ignore-case timeout postgresql-Mon.csv
+```
+
+| 选项 | 简写 | 说明 |
+|:---|:---|:---|
+| `--ignore-case` | | 不区分大小写 |
+| `--context` | `-C` | 每个匹配前后显示的行数 |
+{.full-width}
+
+## systemd 服务 {#pg-svc}
+
+`pig pg svc`（也可写作 `service` 或 `s`）通过 `systemctl` 控制 Pigsty 安装的 `postgres` systemd
+服务。实例由 systemd 托管时用它；前面的 `start`、`stop` 等命令则直接调用 `pg_ctl`。发行版自带的
+服务（如 `postgresql-18`、`postgresql@18-main`）请直接用 `systemctl` 加真实的服务名操作。
+
+| 命令 | 别名 |
+|:---|:---|
+| `pig pg svc start` | `boot`、`up` |
+| `pig pg svc stop` | `halt`、`dn`、`down` |
+| `pig pg svc restart` | `reboot`、`rt` |
+| `pig pg svc reload` | `rl`、`hup` |
+| `pig pg svc status` | `st`、`stat` |
+{.full-width}
+
+## 工具与权限 {#tools-and-privileges}
+
+`pig pg` 调用所选 PostgreSQL 安装中的 `initdb`、`pg_ctl`、`psql` 和 `pg_repack`；`pig pg` 没有
+提供的选项，请直接使用这些工具。它们以数据库系统用户身份运行（[PIG 如何切换用户](/zh/cmd/#run-as-dbsu)）。
+更改 `postgres` 服务需要 systemd 和 root 或 sudo 权限，查询服务状态可用普通用户。这些命令面向 Linux。
+
+## 设计记录 {#design-records}
+
+- [七成正确的调优器：界定 pig pg tune 的边界](/zh/design/pg-tune/)
+- [PIG 运维 CLI 安全契约](/zh/design/ops-cli-safety/)
+
+---
+
+[PIG v1.8.1](https://github.com/pgsty/pig/tree/1c6f52401accc8ad6d7e8ab51248895632d7629b) · [同期中文命令参考](https://github.com/pgsty/pig.pgsty.com/blob/75050c0c7e94499191856b359fa17caccf5e3a58/content/pg.zh.md)
+
+按本版命令和运行结果校订。

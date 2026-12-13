@@ -1,0 +1,9 @@
+{{- $links := slice -}}
+{{- range where hugo.Sites "Language.Lang" .Page.Language.Lang -}}
+  {{- if not .Version.IsDefault -}}
+    {{- with .GetPage "/docs" -}}
+      {{- $links = $links | append (printf "[v%s](%s)" (.Param "version") .RelPermalink) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- delimit $links " · " -}}

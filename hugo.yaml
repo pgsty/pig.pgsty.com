@@ -10,6 +10,17 @@ versions:
   v1.13: {weight: 1}
   v1.12: {weight: 2}
   v1.11: {weight: 3}
+  v1.10: {weight: 4}
+  v1.9: {weight: 5}
+  v1.8: {weight: 6}
+  v1.7: {weight: 7}
+  v1.6: {weight: 8}
+  v1.5: {weight: 9}
+  v1.4: {weight: 10}
+  v1.3: {weight: 11}
+  v1.2: {weight: 12}
+  v1.1: {weight: 13}
+  v1.0: {weight: 14}
 enableRobotsTXT: true
 enableGitInfo: true
 hasCJKLanguage: true
@@ -28,30 +39,73 @@ module:
   proxy: direct
   mounts:
     - {source: content, target: content, sites: {matrix: {versions: [v1.13]}}}
-    - {source: v1.12, target: content, sites: {matrix: {versions: [v1.12]}}}
-    - {source: v1.11, target: content, sites: {matrix: {versions: [v1.11]}}}
+    - {source: archive/v1.12, target: content, sites: {matrix: {versions: [v1.12]}}}
+    - {source: archive/v1.11, target: content, sites: {matrix: {versions: [v1.11]}}}
+    - {source: archive/v1.10, target: content, sites: {matrix: {versions: [v1.10]}}}
+    - {source: archive/v1.9, target: content, sites: {matrix: {versions: [v1.9]}}}
+    - {source: archive/v1.8, target: content, sites: {matrix: {versions: [v1.8]}}}
+    - {source: archive/v1.7, target: content, sites: {matrix: {versions: [v1.7]}}}
+    - {source: archive/v1.6, target: content, sites: {matrix: {versions: [v1.6]}}}
+    - {source: archive/v1.5, target: content, sites: {matrix: {versions: [v1.5]}}}
+    - {source: archive/v1.4, target: content, sites: {matrix: {versions: [v1.4]}}}
+    - {source: archive/v1.3, target: content, sites: {matrix: {versions: [v1.3]}}}
+    - {source: archive/v1.2, target: content, sites: {matrix: {versions: [v1.2]}}}
+    - {source: archive/v1.1, target: content, sites: {matrix: {versions: [v1.1]}}}
+    - {source: archive/v1.0, target: content, sites: {matrix: {versions: [v1.0]}}}
+    - source: archive/common
+      target: content
+      sites: &archived {matrix: {versions: [v1.12, v1.11, v1.10, v1.9, v1.8, v1.7, v1.6, v1.5, v1.4, v1.3, v1.2, v1.1, v1.0]}}
+    - source: content
+      target: content
+      files: ['_div_cmd*.md', '_link_release*.md']
+      sites: *archived
   imports:
     - path: github.com/pgsty/oink
       disable: false
 
 #=======================================#
-# Archive metadata from the v1.12.2 (1dc8db1) and v1.11.0 (038631f) release manuals.
-# The historical manual uses these page parameters in prose and commands.
+# Pin each manual to its published patch and embedded catalog.
 #=======================================#
 cascade:
-  - target: {sites: {matrix: {versions: [v1.12]}}}
-    params:
-      version_status: archived
-      version: 1.12.2
-      source_version: 1.12.2
-      pigsty_version: 4.7.0
-      pgext_count: 632
-  - target: {sites: {matrix: {versions: [v1.11]}}}
-    params:
-      version_status: archived
-      version: 1.11.0
-      pigsty_version: 4.6.0
-      pgext_count: 625
+  - {target: {sites: {matrix: {versions: [v1.12]}}}, params: {version_status: archived, version: 1.12.2, source_version: 1.12.2, pigsty_version: 4.7.0, pgext_count: 632}}
+  - {target: {sites: {matrix: {versions: [v1.11]}}}, params: {version_status: archived, version: 1.11.0, pigsty_version: 4.6.0, pgext_count: 625}}
+  - {target: {sites: {matrix: {versions: [v1.10]}}}, params: {version_status: archived, version: 1.10.4, pigsty_version: 4.5.0, pgext_count: 626}}
+  - {target: {sites: {matrix: {versions: [v1.9]}}}, params: {version_status: archived, version: 1.9.0, pigsty_version: 4.5.0, pgext_count: 600}}
+  - {target: {sites: {matrix: {versions: [v1.8]}}}, params: {version_status: archived, version: 1.8.1, pigsty_version: 4.5.0, pgext_count: 578}}
+  - {target: {sites: {matrix: {versions: [v1.7]}}}, params: {version_status: archived, version: 1.7.0, pigsty_version: 4.5.0, pgext_count: 575}}
+  - {target: {sites: {matrix: {versions: [v1.6]}}}, params: {version_status: archived, version: 1.6.2, pigsty_version: 4.5.0, pgext_count: 572}}
+  - {target: {sites: {matrix: {versions: [v1.5]}}}, params: {version_status: archived, version: 1.5.1, pigsty_version: 4.4.0, pgext_count: 531}}
+  - {target: {sites: {matrix: {versions: [v1.4]}}}, params: {version_status: archived, version: 1.4.2, pigsty_version: 4.3.0, pgext_count: 524}}
+  - {target: {sites: {matrix: {versions: [v1.3]}}}, params: {version_status: archived, version: 1.3.4, pigsty_version: 4.3.0, pgext_count: 504}}
+  - {target: {sites: {matrix: {versions: [v1.2]}}}, params: {version_status: archived, version: 1.2.0, pigsty_version: 4.2.0, pgext_count: 451}}
+  - {target: {sites: {matrix: {versions: [v1.1]}}}, params: {version_status: archived, version: 1.1.1, pigsty_version: 4.1.0, pgext_count: 451}}
+  - {target: {sites: {matrix: {versions: [v1.0]}}}, params: {version_status: archived, version: 1.0.0, pigsty_version: 4.0.0, pgext_count: 444}}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.12], languages: [en]}}}, title: PIG v1.12 Documentation, linkTitle: PIG v1.12}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.12], languages: [zh]}}}, title: PIG v1.12 文档, linkTitle: PIG v1.12}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.11], languages: [en]}}}, title: PIG v1.11 Documentation, linkTitle: PIG v1.11}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.11], languages: [zh]}}}, title: PIG v1.11 文档, linkTitle: PIG v1.11}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.10], languages: [en]}}}, title: PIG v1.10 Documentation, linkTitle: PIG v1.10}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.10], languages: [zh]}}}, title: PIG v1.10 文档, linkTitle: PIG v1.10}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.9], languages: [en]}}}, title: PIG v1.9 Documentation, linkTitle: PIG v1.9}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.9], languages: [zh]}}}, title: PIG v1.9 文档, linkTitle: PIG v1.9}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.8], languages: [en]}}}, title: PIG v1.8 Documentation, linkTitle: PIG v1.8}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.8], languages: [zh]}}}, title: PIG v1.8 文档, linkTitle: PIG v1.8}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.7], languages: [en]}}}, title: PIG v1.7 Documentation, linkTitle: PIG v1.7}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.7], languages: [zh]}}}, title: PIG v1.7 文档, linkTitle: PIG v1.7}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.6], languages: [en]}}}, title: PIG v1.6 Documentation, linkTitle: PIG v1.6}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.6], languages: [zh]}}}, title: PIG v1.6 文档, linkTitle: PIG v1.6}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.5], languages: [en]}}}, title: PIG v1.5 Documentation, linkTitle: PIG v1.5}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.5], languages: [zh]}}}, title: PIG v1.5 文档, linkTitle: PIG v1.5}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.4], languages: [en]}}}, title: PIG v1.4 Documentation, linkTitle: PIG v1.4}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.4], languages: [zh]}}}, title: PIG v1.4 文档, linkTitle: PIG v1.4}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.3], languages: [en]}}}, title: PIG v1.3 Documentation, linkTitle: PIG v1.3}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.3], languages: [zh]}}}, title: PIG v1.3 文档, linkTitle: PIG v1.3}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.2], languages: [en]}}}, title: PIG v1.2 Documentation, linkTitle: PIG v1.2}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.2], languages: [zh]}}}, title: PIG v1.2 文档, linkTitle: PIG v1.2}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.1], languages: [en]}}}, title: PIG v1.1 Documentation, linkTitle: PIG v1.1}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.1], languages: [zh]}}}, title: PIG v1.1 文档, linkTitle: PIG v1.1}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.0], languages: [en]}}}, title: PIG v1.0 Documentation, linkTitle: PIG v1.0}
+  - {target: {kind: home, sites: {matrix: {versions: [v1.0], languages: [zh]}}}, title: PIG v1.0 文档, linkTitle: PIG v1.0}
 
 #=======================================#
 # Languages and navigation
@@ -66,7 +120,6 @@ languages:
     title: PIG
     params:
       description: "PIG is a PostgreSQL package manager. Find extension packages, configure repositories, and install with apt or dnf."
-      time_format_blog: 'January 02, 2006'
       copyright:
         authors: '[Ruohang Feng](https://vonng.com) ([Vonng](https://github.com/Vonng)) @ [PGSTY](https://pgsty.com)'
         from_year: 2025
@@ -83,25 +136,33 @@ languages:
           name: Getting Started
           weight: 10
           pageRef: /start
-          params: { icon: fa-solid fa-rocket }
+          params:
+            icon: fa-solid fa-rocket
+            description: Install PostgreSQL and pgvector, start an instance, and run a query
         - identifier: docs-intro
           parent: docs
           name: Introduction
           weight: 20
           pageRef: /intro
-          params: { icon: fa-solid fa-circle-info }
+          params:
+            icon: fa-solid fa-circle-info
+            description: How PIG resolves package names and which platforms it supports
         - identifier: docs-install
           parent: docs
           name: Installation
           weight: 30
           pageRef: /install
-          params: { icon: fa-solid fa-download }
+          params:
+            icon: fa-solid fa-download
+            description: Installer script, signed APT/DNF repositories, and binary archives
         - identifier: docs-reference
           parent: docs
           name: Reference
           weight: 40
           pageRef: /cmd
-          params: { icon: fa-solid fa-terminal }
+          params:
+            icon: fa-solid fa-terminal
+            description: Global flags, privileges, dry-run plans, and structured output
         - identifier: download
           name: Download
           weight: 20
@@ -114,16 +175,20 @@ languages:
           pre: <i class='fa-solid fa-blog'></i>
         - identifier: blog-article
           parent: blog
-          name: Article
+          name: Articles
           weight: 10
           pageRef: /blog/article
-          params: { icon: fa-solid fa-newspaper }
+          params:
+            icon: fa-solid fa-newspaper
+            description: Engineering articles, guides, and ecosystem updates
         - identifier: blog-design
           parent: blog
           name: Design
           weight: 20
           pageRef: /blog/design
-          params: { icon: fa-solid fa-pen-ruler }
+          params:
+            icon: fa-solid fa-pen-ruler
+            description: Architectural decisions, contracts, and rejected alternatives
         - identifier: release
           name: Release
           weight: 40
@@ -165,7 +230,6 @@ languages:
                 - ['$$', '$$']
     params:
       description: "PIG 是 PostgreSQL 包管理器，用于查找扩展包、配置软件仓库，并通过 apt 或 dnf 安装。"
-      time_format_blog: '2006年01月02日'
       copyright:
         authors: '[冯若航](https://vonng.com)（[Vonng](https://github.com/Vonng)）@ [PGSTY](https://pgsty.com)'
         from_year: 2025
@@ -187,25 +251,33 @@ languages:
           name: 上手
           weight: 10
           pageRef: /start
-          params: { icon: fa-solid fa-rocket }
+          params:
+            icon: fa-solid fa-rocket
+            description: 安装 PostgreSQL 与 pgvector，启动实例并运行首条查询
         - identifier: docs-intro
           parent: docs
           name: 简介
           weight: 20
           pageRef: /intro
-          params: { icon: fa-solid fa-circle-info }
+          params:
+            icon: fa-solid fa-circle-info
+            description: PIG 如何解析软件包名称，以及支持的发行版与架构矩阵
         - identifier: docs-install
           parent: docs
           name: 安装
           weight: 30
           pageRef: /install
-          params: { icon: fa-solid fa-download }
+          params:
+            icon: fa-solid fa-download
+            description: 一行安装脚本、签名 APT/DNF 软件源与离线二进制归档
         - identifier: docs-reference
           parent: docs
           name: 参考
           weight: 40
           pageRef: /cmd
-          params: { icon: fa-solid fa-terminal }
+          params:
+            icon: fa-solid fa-terminal
+            description: 全局选项、系统用户、执行计划预览与结构化输出契约
         - identifier: download
           name: 下载
           weight: 20
@@ -221,13 +293,17 @@ languages:
           name: 文章
           weight: 10
           pageRef: /blog/article
-          params: { icon: fa-solid fa-newspaper }
+          params:
+            icon: fa-solid fa-newspaper
+            description: 工程实践、使用指南与生态动态
         - identifier: blog-design
           parent: blog
           name: 设计
           weight: 20
           pageRef: /blog/design
-          params: { icon: fa-solid fa-pen-ruler }
+          params:
+            icon: fa-solid fa-pen-ruler
+            description: 架构权衡、命令契约与演进记录
         - identifier: release
           name: 发布
           weight: 40
@@ -335,6 +411,8 @@ params:
   # 正文列宽模式：normal（1050px，默认）| wide（1300px）| full（占满可用宽）。
   # 页面 front matter 可单页覆盖（page_width: wide），栏目可经 cascade 继承。
   page_width: normal
+  time_format_blog: 2006-01-02
+  time_format_default: 2006-01-02
   # 页脚底栏中间那句话（接受行内 Markdown，OINK 默认是 "Powered by Oink"）。
   # ICP 备案号也放这里，例如：
   # footer_center_info: '[浙ICP备15016890号-2](https://beian.miit.gov.cn/)'
@@ -386,7 +464,6 @@ params:
     breadcrumb: true
     navbar_logo: true
     navbar_translucent_over_cover_disable: false
-    navbar_theme: dark
     sidebar_menu_compact: true
     sidebar_menu_foldable: true
     sidebar_menu_truncate: 2000
