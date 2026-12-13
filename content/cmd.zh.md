@@ -139,7 +139,7 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 成功时 `code` 为 `0`。PIG 错误码有六位（`MMCCNN`），中间两位标识错误类别。
 例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。`-o xml` 等不支持的输出格式会在生成结构化结果前以 1 退出。转发给 patronictl 的命令使用其原生退出码。
 
-PIG 自身的配置初始化失败时，机器结果返回 `990701`，进程以 8 退出。
+PIG 自身的配置初始化失败时，机器结果返回 `990701`，进程以 8 退出。[模块命令](/zh/ops/) 也遵循这条规则。
 文本模式下，[实例控制](/zh/pg/#service-control-commands) 和 [物理备份](/zh/pb/#pb-backup) 在调用原生工具后传回子进程的退出码。
 结构化输出可能还要核实操作结果。`pb backup` 返回 `140802` 时，先检查 `data.backup_completed` 再决定是否重试。
 

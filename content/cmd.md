@@ -151,7 +151,7 @@ On success, `code` is `0`. A PIG error uses six digits (`MMCCNN`). The middle pa
 the error category. For example, `100101` denotes an argument error (category `01`) and maps to
 process exit status `2`. An unsupported output format such as `-o xml` exits 1 before a structured result is available. Forwarded patronictl commands return patronictl's exit status.
 
-A failure to initialize PIG's own configuration returns `990701` and exits 8.
+A failure to initialize PIG's own configuration returns `990701` and exits 8, including for [module commands](/ops/).
 In text mode, [instance control](/pg/#service-control-commands) and [physical backups](/pb/#pb-backup) pass through the native tool's exit status once invoked.
 Structured results may require additional verification. When `pb backup` returns `140802`, check `data.backup_completed` before retrying.
 

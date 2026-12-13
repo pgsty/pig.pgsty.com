@@ -44,6 +44,15 @@ pig redis set-conf 'redis-test-1-6379,redis-test-2-6380' -H . -i lab.yml --plan
   参见[确认机制](/zh/cmd/#plan-and-confirm)和[结构化输出](/zh/cmd/#automation)。
   预览不会访问主机或读取密码来源。执行时重新解析范围。
 
+显式指定 `--log-path` 时，请确保父目录已存在且日志文件可写。即使只列出目标或查看计划，PIG 也会打开该文件。打开失败时，命令以 1 退出，清单保持原样。
+
+用 `pig pgsql add-ins --help -o json` 查看参数。变更命令的位置范围可用 `--limit` 替代，帮助中的 `required_unless` 会标明这一点。
+用户和数据库命令必须同时给出对象名和 `-l CLS`。`node add-pkg` 必须用 `-l` 选择主机，包名可以省略。
+
+机器帮助中的 `schema.confirm` 表示最低确认要求。所有删除操作，以及 `etcd set-conf`、`etcd set-cert`、
+`node set-ntp`、`node set-repo`、`node set-tune`、`redis set-conf` 和 `redis set-sentinel` 都需要确认。
+声明的权限和运行时检查可能增加确认要求。
+
 > [!WARNING]
 > 确认前请检查直接主机、委派目标、软件包和数据保留策略。删除操作可能停服并永久清除数据。
 > 拓扑操作保留原清单。退役后请先更新声明，再刷新服务和监控。

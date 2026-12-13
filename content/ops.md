@@ -45,6 +45,17 @@ Keep effective variables in this file. External host and group variable director
   See [confirmation](/cmd/#plan-and-confirm) and [structured output](/cmd/#automation).
   A preview does not contact hosts or read password sources. Execution resolves the scope again.
 
+When using `--log-path`, choose a writable file in an existing directory. PIG opens it even for a list or a preview.
+If the file cannot be opened, the command exits 1 and leaves the inventory untouched.
+
+Inspect the operands with `pig pgsql add-ins --help -o json`. For a change with a positional scope,
+`required_unless` identifies `--limit` as the alternative. User and database commands require both a name
+and `-l CLS`. For `node add-pkg`, supply `-l` even when omitting the package list.
+
+Machine help reports the minimum confirmation requirement in `schema.confirm`. All deletions require confirmation,
+as do `etcd set-conf`, `etcd set-cert`, `node set-ntp`, `node set-repo`, `node set-tune`, `redis set-conf`,
+and `redis set-sentinel`. Declared privileges and live checks can add confirmation requirements.
+
 > [!WARNING]
 > Review direct hosts, delegates, packages and retained data before confirming. Removal may stop services and permanently erase data.
 > Topology operations leave the inventory intact. Correct retired declarations before refreshing services or monitoring.

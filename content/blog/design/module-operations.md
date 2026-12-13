@@ -41,6 +41,8 @@ Reserve the full preview for `--plan`. Confirmation must still cover every affec
 
 - List declarations offline. Observe live health separately and retain unknown results.
 - Require an explicit scope for every change. Check the effective inventory, limits, roles and safety policies again before mutation.
+- [Machine help](/ops/#scope) distinguishes positional scopes, required object names and optional package lists.
+  Help, plans and execution share the unconditional confirmation policy. Declarations and live checks may strengthen it.
 - Add a unique business declaration, reread it and apply it. Set consumes an existing declaration.
   Delete records an absent state before runtime removal. Only the four editing commands support offline writes.
 - Read a requested password only at save time. Store SCRAM by default. Require confirmation for plaintext and destructive operations.
@@ -69,6 +71,15 @@ A listening Redis socket can precede peer discovery. Bound readiness checks afte
 ## Verification {#verification}
 
 Local tests on 2026-12-13 covered the [progress display](https://github.com/pgsty/pig/commit/1c64e2382deca14f00e629d4ce68be11f70e9912), [operation engine](https://github.com/pgsty/pig/commit/8c1beb26fbc58c23e65fa1c6b4066c01ce54c3a1) and [five command families](https://github.com/pgsty/pig/commit/8f738bdc09b1bbb74dfbbae71b09a4c6261b2ac8).
+Compared with the initial command integration, the [unified output revision](https://github.com/pgsty/pig/commit/810ea57e1b489a2bd897a10d318cd2c02f7f3d8f) produced matching plans for 49 changes in four formats.
+Across 1,176 simulated executions covering confirmation, takeover and failures at different stages, the steps, resulting
+inventory, standard output, exit status and result codes matched. The [unconditional confirmation rule](https://github.com/pgsty/pig/commit/704560ef721a658f0a9800bb634cb63ed25f0343) covered 18 actions.
+Separate checks returned `990801` for an unavailable log file and `990701` for invalid PIG configuration.
+When the caller canceled the request during confirmation, [both offline and simulated online operations](https://github.com/pgsty/pig/commit/6e8f9c6b6893a4ec79c066430ea1820c460bec01) left the inventory unchanged.
+These tests used temporary inventories. Joint validation with a pinned Pigsty revision on a disposable cluster remains necessary.
+
+For each command compare its advertised operands with missing and valid inputs. Preview the same inventory in each
+format. Every plan must retain the confirmation requirement advertised by its help.
 
 Check the command tree and scope against the [Pigsty HA examples](https://github.com/pgsty/pigsty/tree/699023ec15b7ac2523403e158aa759d2dd13ecfd/conf/ha).
 Exercise concurrent edits, lost receipts and failures after save. Verify authentication with PostgreSQL and PgBouncer.

@@ -40,6 +40,8 @@ draft: false
 
 - 离线列出声明，单独观测实时健康，保留状态未知的结果。
 - 所有变更要求显式范围。在变更前再次核对有效清单、主机范围、角色和保护策略。
+- [机器帮助](/zh/ops/#scope)区分位置范围、必填对象名和可变包名列表。帮助、计划和执行共用固定确认规则。
+  计划中的声明和实时预检可以增加确认要求，不能降低固定要求。
 - 新增时唯一追加业务声明，重读后应用。设置时读取已有声明。删除时先标记 absent 再清理运行对象。
   只有四条编辑命令支持离线写入。
 - 仅在保存前读取显式指定的密码来源。默认保存 SCRAM。明文落盘和破坏性操作均需确认。
@@ -63,6 +65,13 @@ Redis 开始监听时，其他成员可能还未被发现。启动或重配后�
 ## 验证 {#verification}
 
 2026-12-13 的本地测试覆盖了[进度显示](https://github.com/pgsty/pig/commit/1c64e2382deca14f00e629d4ce68be11f70e9912)、[操作执行与核验](https://github.com/pgsty/pig/commit/8c1beb26fbc58c23e65fa1c6b4066c01ce54c3a1)和[五个模块的命令入口](https://github.com/pgsty/pig/commit/8f738bdc09b1bbb74dfbbae71b09a4c6261b2ac8)。
+对照命令接入时的版本与[统一输出后的版本](https://github.com/pgsty/pig/commit/810ea57e1b489a2bd897a10d318cd2c02f7f3d8f)，49 个变更动作在四种格式下的计划一致。
+覆盖确认、接管和不同阶段失败的 1,176 组模拟执行中，步骤、清单结果、标准输出、退出码与结果码一致。
+[固定确认规则](https://github.com/pgsty/pig/commit/704560ef721a658f0a9800bb634cb63ed25f0343)覆盖 18 个动作。另测日志文件打开失败和配置损坏，分别返回 `990801` 和 `990701`。
+调用方在确认期间取消请求时，[离线操作与模拟在线操作](https://github.com/pgsty/pig/commit/6e8f9c6b6893a4ec79c066430ea1820c460bec01)均未写入清单。
+模拟执行只使用临时清单，尚需与指定版本的 Pigsty 在一次性集群中联调。
+
+对每条命令，比较帮助声明、缺参错误与有效调用。用同一份清单检查四种格式的计划。帮助要求确认的命令，计划必须保留该要求。
 
 对照 [Pigsty 高可用样例](https://github.com/pgsty/pigsty/tree/699023ec15b7ac2523403e158aa759d2dd13ecfd/conf/ha) 核对命令树与范围。
 覆盖并发编辑、回执丢失和落盘后故障。用 PostgreSQL 和 PgBouncer 实测认证。
