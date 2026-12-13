@@ -17,22 +17,31 @@ Documentation pages live at the **site root** — `/install/`, `/repo/`,
 documentation overview page, and the sidebar tree is built from the top-level
 pages by front-matter `weight`.
 
-The current manual lives in `content/`. Hugo mounts it as the default edition, v1.13. The `v1.12/` archive uses the [v1.12.2 release manual](https://github.com/pgsty/pig.pgsty.com/tree/1dc8db1576bcdfc70f6aa6435adcf2ff13a01200/content).
-The `v1.11/` directory contains the bilingual manual from [the v1.11.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/038631f63197a0cc9953b8024d0e90b2089d4a85/content)
-for [PIG v1.11.0](https://github.com/pgsty/pig/tree/v1.11.0). Its version, Pigsty version and catalog
-count are pinned in the v1.11 cascade in `hugo.yaml`. Its installation examples select that release.
-The version menu switches between matching pages, such as `/zh/pg/` and `/v1.11/zh/pg/`.
+The current manual lives in `content/`. Hugo mounts it as the default edition, v1.13.
+Earlier minor series from v1.0 onward live under `archive/vX.Y/`, sharing common
+archived-home metadata in `archive/common/`. Each directory name supplies the menu
+label, and installation examples, downloads, and catalog counts correspond to the
+last published patch in that series. `archive/v1.0/` through `archive/v1.10/` contain
+manuals reconstructed from the tagged commands and contemporary documentation, with
+each reference linking to its sources and historical downloads listing the files from
+the corresponding GitHub release. `archive/v1.11/` comes from
+[the v1.11.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/038631f63197a0cc9953b8024d0e90b2089d4a85/content). The v1.12 archive comes from
+[the v1.12.2 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/1dc8db1576bcdfc70f6aa6435adcf2ff13a01200/content).
+
+The version menu switches between matching pages, such as `/zh/pg/` and `/v1.0/zh/pg/`.
+If a command did not exist in that release, the menu opens its documentation overview
+in the same language. Archive metadata and Hugo mounts are in `hugo.yaml`.
 Blog posts, design records and release notes are shared across editions.
 
 ```text
 content/
-  _index.md            # landing page metadata (the page itself is layouts/index.html)
-  download.md          # /download/ — the release matrix page (layouts/download/single.html)
+  _index.md            # landing page metadata (driven by data/home/<lang>.yaml)
+  download.md          # /download/ — the release matrix page (layouts/download/landing.html)
   docs/_index.md       # /docs/ — documentation overview, listed in the sidebar root menu
   start.md             # /start/      weight 10
   intro.md             # /intro/      weight 20
   install.md           # /install/    weight 30
-  _link_release.md     # sidebar entry pointing at /release/ (manualLink, not a page)
+  _link_release.md     # sidebar entry pointing at /release/ (manual_link, not a page)
   _div_cmd.md          # sidebar group heading (sidebar_divider, not a page)
   cmd.md               # /cmd/        weight 100
   repo.md ext.md build.md sty.md inventory.md do.md pg.md pt.md pe.md pb.md pitr.md
@@ -41,7 +50,12 @@ content/
     design/            # /design/ and dated bilingual decision records
   release/             # /release/ and /release/pig-X.Y.Z/
   authors/vonng/       # /authors/vonng/ — an author profile (the `authors` taxonomy term)
-data/home/metrics.yaml # landing page counters
+archive/
+  common/              # shared archived-home metadata for v1.0–v1.12
+  v1.0/ .. v1.12/      # bilingual archived manuals mounted by minor series
+data/
+  home/{en,zh}.yaml    # OINK 1.9.1 native homepage sections
+  footer/{en,zh}.yaml  # shared fat footer
 ```
 
 Blog URLs drop the `blog` prefix: `permalinks.page` and
@@ -138,35 +152,26 @@ The pinned OINK module owns the documentation and blog layouts, navigation shell
 of contents, blocks and shortcodes, styles, scripts, fonts, and third-party
 runtimes. The site pins the OINK Hugo Module in `go.mod`.
 
-The landing page and the download page keep their bespoke visual design, but
-they render *inside* the theme shell: OINK supplies `<head>`, the navbar, the
-fat footer, the search box and command palette, and the script bundle. Neither
-page hand-rolls chrome any more. Documentation uses the new search metadata, sidebar icon policy,
-content primitives, and assistant page actions. The blog root provides `pig.webp` as its
-fallback featured image. Release and Design replace that fallback with `pig-release.webp`
-and `pig-design.webp` on both the section page and its descendant cascade, so an article's
-own featured resource or explicit `images` value can still take precedence.
+The home page uses OINK 1.9.1's native data-driven landing sections (`data/home/en.yaml`
+and `data/home/zh.yaml`), while the download page keeps its release-matrix layout inside
+the theme shell: OINK supplies `<head>`, the navbar, the fat footer, the search box and
+command palette, fonts, and the script bundle. Documentation uses the search metadata,
+sidebar icon policy, content primitives, and assistant page actions. The blog root provides
+`pig.webp` as its fallback featured image. Release and Design replace that fallback with
+`pig-release.webp` and `pig-design.webp` on both the section page and its descendant cascade,
+so an article's own featured resource or explicit `images` value can still take precedence.
 
 The local layout surface is intentionally small:
 
-- `layouts/index.html` and `layouts/download/landing.html` are the two bespoke
-  page bodies. Each is a `{{ define "main" }}` block inside OINK's landing
-  shell, so the navbar, footer, search, and scripts are the theme's. The only
-  site partial they carry is `pig/hero-diagram.html`, the home page's inline
-  SVG. `content/download.md` sets `layout: landing` so the landing base
-  template applies and the navbar keeps its search box.
-- `layouts/_partials/hooks/head-end.html` and `body-end.html` load
-  `landing-v3.css` / `pig-v3.css` / `download.css` / `fonts.css` and
-  `landing-v3.js` (plus `download.js`) on the home and download pages only.
-  Every other page gets the theme bundle and nothing else.
-- The landing stylesheets carry a short "shell seam" block. OINK gives every
-  `section` inside `main` a 5rem block padding (`.td-default main section`,
-  specificity `0,1,2`), which outranks the landing's own `.hero` /
-  `.landing-section` rules. The fix is not a blanket reset — that would erase
-  the landing's rhythm too — but a `.landing-page` prefix on the handful of
-  rules that set section padding, since two classes outrank one class plus two
-  elements. The first section is special-cased through the
-  `--pig-section-pad-top` custom property so its value is still declared once.
+- `data/home/<lang>.yaml` and `static/img/pig-hero-*.svg` drive the native OINK 1.9.1
+  home page, styled via `assets/css/project.css`.
+- `layouts/download/landing.html` is the bespoke download page body (`{{ define "main" }}`
+  inside OINK's landing shell), paired with `static/css/download.css` and
+  `static/js/download.js` loaded only on `.Type == "download"` via
+  `layouts/_partials/hooks/head-end.html` and `body-end.html`.
+- `layouts/_partials/version-banner.html` suppresses the top snapshot notice on
+  archived manuals, while each edition's `docs/_index*.md` and sidebar root link
+  explicitly display `PIG vX.Y`.
 - `data/footer/<lang>.yaml` drives OINK's fat footer, and the copyright line
   comes from each language's `params.copyright.authors` (rendered as Markdown).
   ICP filings, if ever needed, belong in `params.footer_center_info`.

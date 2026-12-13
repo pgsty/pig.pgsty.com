@@ -4,45 +4,46 @@
      role="img" aria-labelledby="pig-title pig-desc"
      shape-rendering="geometricPrecision">
   <title id="pig-title">PIG emblem</title>
-  <desc id="pig-desc">A geometric pig head with two floppy ears and a round snout, framed by a rounded square.</desc>
+  <desc id="pig-desc">An isometric package cube framed by a PostgreSQL-blue circular arc and a coiled copper spiral loop.</desc>
 
   <defs>
-    <linearGradient id="pig-skin" x1="24" y1="104" x2="104" y2="30" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#d9647f"/>
-      <stop offset="0.55" stop-color="#f191a6"/>
-      <stop offset="1" stop-color="#fcccd7"/>
+    <linearGradient id="pig-arc" x1="14" y1="112" x2="80" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#14497A"/>
+      <stop offset="0.55" stop-color="#2476B5"/>
+      <stop offset="1" stop-color="#3CA4DF"/>
     </linearGradient>
-    <linearGradient id="pig-snout" x1="46" y1="98" x2="82" y2="74" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#bc4a68"/>
-      <stop offset="1" stop-color="#e2778f"/>
+    <linearGradient id="pig-curl" x1="78" y1="14" x2="118" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6BC6E"/>
+      <stop offset="1" stop-color="#C2782C"/>
+    </linearGradient>
+    <linearGradient id="pig-lid" x1="32" y1="49" x2="72" y2="71" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6BC6E"/>
+      <stop offset="1" stop-color="#C47A2D"/>
+    </linearGradient>
+    <linearGradient id="pig-left" x1="30" y1="62" x2="50" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3995DA"/>
+      <stop offset="1" stop-color="#1D5C94"/>
+    </linearGradient>
+    <linearGradient id="pig-right" x1="54" y1="62" x2="74" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#256FA9"/>
+      <stop offset="1" stop-color="#14436E"/>
     </linearGradient>
   </defs>
 
-  <rect width="128" height="128" rx="28" fill="#0b1119"/>
-  <rect x="1.75" y="1.75" width="124.5" height="124.5" rx="26.25"
-        fill="none" stroke="#3E668F" stroke-opacity="0.45" stroke-width="3.5"/>
+  <!-- Outer architectural C-arc (cx=57.5, cy=68, R=49) -->
+  <path d="M 98.1 95.4 A 49 49 0 1 1 63.7 19.4"
+        fill="none" stroke="url(#pig-arc)" stroke-width="11.5" stroke-linecap="round"/>
 
-  <g fill="url(#pig-skin)">
-    <!-- Floppy ears: triangles fattened by a round-joined stroke, drawn under
-         the head so the joins stay clean. -->
-    <g stroke="url(#pig-skin)" stroke-width="7" stroke-linejoin="round">
-      <path d="M 28 31 L 56 39 L 39 62 Z"/>
-      <path d="M 100 31 L 72 39 L 89 62 Z"/>
-    </g>
-    <!-- Head: wider than tall, the way a pig reads at 16 px. -->
-    <rect x="23" y="38" width="82" height="63" rx="29"/>
-  </g>
+  <!-- Coiled copper spiral loop at upper-right (abstract curl & dependency seal) -->
+  <path d="M 82.0 20.5
+           C 102.5 24.0, 116.5 39.2, 113.5 55.5
+           C 111.0 67.8, 97.8 72.6, 88.4 65.8
+           C 81.6 60.8, 82.2 50.4, 89.5 46.0
+           C 94.8 42.8, 101.0 45.4, 101.6 51.2"
+        fill="none" stroke="url(#pig-curl)" stroke-width="9.8" stroke-linecap="round"/>
 
-  <!-- Eyes. -->
-  <g fill="#0b1119">
-    <circle cx="47" cy="61" r="4.6"/>
-    <circle cx="81" cy="61" r="4.6"/>
-  </g>
-
-  <!-- Snout. -->
-  <g>
-    <rect x="45" y="72" width="38" height="24" rx="12" fill="url(#pig-snout)"/>
-    <ellipse cx="56.5" cy="84" rx="3.7" ry="5.6" fill="#0b1119" fill-opacity="0.75"/>
-    <ellipse cx="71.5" cy="84" rx="3.7" ry="5.6" fill="#0b1119" fill-opacity="0.75"/>
-  </g>
+  <!-- Isometric 3-face package cube centered at (52.5, 72.5) with clean moat from curl -->
+  <path d="M 52.5 69.5 L 33.0 58.2 L 52.5 47.0 L 72.0 58.2 Z" fill="url(#pig-lid)"/>
+  <path d="M 49.9 74.0 L 30.4 62.7 L 30.4 85.3 L 49.9 96.5 Z" fill="url(#pig-left)"/>
+  <path d="M 55.1 74.0 L 74.6 62.7 L 74.6 85.3 L 55.1 96.5 Z" fill="url(#pig-right)"/>
 </svg>

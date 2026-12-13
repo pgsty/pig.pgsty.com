@@ -1,0 +1,279 @@
+sections:
+  - hero
+  - metrics
+  - capabilities
+  - type: logo-wall
+    key: commands
+  - type: logo-wall
+    key: extensions
+  - steps
+  - faq
+  - cta
+
+hero:
+  class: pig-home-hero
+  eyebrow: PostgreSQL Package Manager
+  title_lines:
+    - PGSTY PIG
+  title_size: 4.1rem
+  # prettier-ignore
+  lead: 按扩展名解析包名，调用 apt 或 dnf 安装<br>一个命令行管理实例、Patroni 与备份恢复
+  note: PIG v1.13.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
+  image:
+    light: img/pig-hero-zh-light.svg
+    dark: img/pig-hero-zh-dark.svg
+    alt: >-
+      PIG 依据内置软件包目录，从 Pigsty、PGDG 与操作系统基础源解析对应包名，
+      通过单个静态二进制配置仓库，向 PostgreSQL 15–19 交付原生 RPM 与 DEB 扩展包。
+  media:
+    ratio: 1.02fr 0.98fr
+    max_width: 580px
+    hide_below: lg
+  actions:
+    - label: 快速上手
+      url: start/
+      icon: fa-solid fa-rocket
+      style: primary
+    - label: 下载安装
+      url: download/
+      icon: fa-solid fa-download
+      style: ghost
+    - label: 浏览文档
+      url: docs/
+      icon: fa-solid fa-book-open
+      style: ghost
+  detail:
+    label: 查看 PIG v1.13.0 发布注记
+    url: release/pig-1.13.0/
+    icon: fa-solid fa-tag
+
+metrics:
+  class: pig-home-metrics
+  eyebrow: 平台矩阵
+  title: 一套目录，覆盖主流系统与内核
+  desc: 内置扩展元数据目录，统一映射 PGDG 与 Pigsty 原生软件包。
+  columns: 4
+  items:
+    - value: "632"
+      icon: fa-solid fa-cubes
+      label: 扩展包目录
+      desc: 扩展、工具与内核软件包
+      url: ext/
+    - value: "PG 15–19"
+      icon: fa-solid fa-database
+      label: 五大内核版本
+      desc: 同步覆盖主流大版本
+      url: intro/#linux-compatibility
+    - value: "8 发行版"
+      icon: fa-brands fa-linux
+      label: 主流 Linux 系统
+      desc: EL 8–10 · Deb 12–13 · Ubuntu
+      url: intro/#linux-compatibility
+    - value: "x86 · ARM64"
+      icon: fa-solid fa-microchip
+      label: 双架构原生包
+      desc: amd64 与 aarch64 对等构建
+      url: download/
+
+capabilities:
+  class: pig-home-capabilities
+  eyebrow: 核心能力
+  title: 一个二进制，贯通包管理与日常运维
+  text: 将扩展名解析为系统原生包交由 apt 或 dnf 安装，无需常驻守护进程即可完成实例管理与灾备恢复。
+  items:
+    - ref: 01 / 软件包交付
+      title: 按扩展名安装软件包
+      url: ext/
+      motto: 在 EL、Debian 与 Ubuntu 上共用同一套名称
+      bullets:
+        - '将 `vector` 解析为 EL 的 `pgvector_18` 或 Debian 对应包'
+        - '用 [`pig ext list`](ext/) 检索目录，用 `pig ext avail` 核对可用性'
+        - '最终依赖解析与安装事务交由系统原生 `apt` 或 `dnf` 完成'
+      value: 数据库直接运行在系统原生软件包之上，运行时不依赖 PIG 进程。
+      visual:
+        type: code
+        aria_label: 用 pig 查询并安装 PostgreSQL 18 扩展
+        title: install.sh
+        lines:
+          - { class: c, prefix: '# 检索目录并安装 PostgreSQL 18 扩展包', text: '' }
+          - { class: p, prefix: '$ ', text: 'pig ext list duckdb' }
+          - { class: p, prefix: '$ ', text: 'sudo pig install pg18 vector pg_duckdb -v 18' }
+          - { class: ok, prefix: '✓ 已通过 apt / dnf 解析依赖并完成安装', text: '' }
+    - ref: 02 / 软件仓库
+      title: 在线镜像与离线源包
+      url: repo/
+      motto: GPG 签名的 PGDG 与 Pigsty 软件仓库
+      bullets:
+        - '一条 [`pig repo add`](repo/) 写入软件源定义并导入 GPG 公钥'
+        - '通过 `-r default|china` 切换全球 CDN 或中国大陆镜像'
+        - '用 `pig repo cache` 导出离线包，`pig repo boot` 内网引导'
+      value: 联网服务器与隔离内网共用同一套仓库定义与签名校验逻辑。
+      visual:
+        type: code
+        aria_label: 添加软件仓库或构建离线仓库索引
+        title: repo.sh
+        lines:
+          - { class: c, prefix: '# 写入 PGDG + Pigsty 仓库并刷新元数据', text: '' }
+          - { class: p, prefix: '$ ', text: 'sudo pig repo add pgsql -u' }
+          - { class: c, prefix: '# 为隔离内网主机生成本地仓库索引', text: '' }
+          - { class: p, prefix: '$ ', text: 'sudo pig repo create /www/pigsty' }
+          - { class: ok, prefix: '✓ repodata / Packages.gz 索引已就绪', text: '' }
+    - ref: 03 / 数据库运维
+      title: 实例、高可用与备份恢复
+      url: pg/
+      motto: 统一管理本地 PostgreSQL、Patroni 与 pgBackRest
+      bullets:
+        - '用 [`pig pg`](pg/) 初始化、启停、重载和检查本机 PostgreSQL 实例'
+        - '经 [`pig pt`](pt/) 原生透传 `patronictl`，用 [`pig pe`](pe/) 采集指标'
+        - '用 [`pig pb`](pb/) 管理备份集，用 [`pig pitr`](pitr/) 编排时间点恢复'
+      value: 底层原语（`pig pb restore`）与恢复编排（`pig pitr`）职责边界清晰。
+      visual:
+        type: components
+        aria_label: PIG 数据库运维子命令
+        columns: 2
+        items:
+          - { icon: fa-solid fa-database, title: pig pg, detail: 本地实例生命周期, url: pg/ }
+          - { icon: fa-solid fa-infinity, title: pig pt, detail: patronictl 集群高可用, url: pt/ }
+          - { icon: fa-solid fa-box-archive, title: pig pb, detail: pgBackRest 备份还原, url: pb/ }
+          - { icon: fa-solid fa-clock-rotate-left, title: pig pitr, detail: 时间点恢复编排, url: pitr/ }
+          - { icon: fa-solid fa-chart-line, title: pig pe, detail: pg_exporter 监控指标, url: pe/ }
+          - { icon: fa-solid fa-server, title: pig sty, detail: Pigsty 引导与管控, url: sty/ }
+    - ref: 04 / 自动化与构建
+      title: 结构化输出与源码构建
+      url: cmd/
+      motto: JSON / YAML 输出、无副作用预演与双格式打包
+      bullets:
+        - '用 `pig -o json --help` 查询参数结构、所需权限与确认门禁'
+        - '高危操作支持 `--plan` 无副作用预演，缺少确认默认拒绝执行'
+        - '用 [`pig build`](build/) 按打包规格从源码构建 RPM 与 DEB 扩展包'
+      value: 标准输出仅返回干净的 JSON 或 YAML，子进程日志统一走标准错误。
+      visual:
+        type: code
+        aria_label: 采集结构化状态、预览恢复计划与构建扩展包
+        title: automation.sh
+        lines:
+          - { class: c, prefix: '# 输出主机上下文、预演恢复计划与源码打包', text: '' }
+          - { class: p, prefix: '$ ', text: 'pig context -o json' }
+          - { class: p, prefix: '$ ', text: 'sudo pig pitr -t "2026-12-06 10:00:00+08" --plan' }
+          - { class: p, prefix: '$ ', text: 'pig build pkg citus' }
+          - { class: ok, prefix: '✓ stdout 结构化输出 · 退出码明确可判', text: '' }
+
+commands:
+  class: pig-home-commands
+  eyebrow: 命令矩阵
+  title: 十二组子命令，一套界面
+  desc: 运行 `pig help` 查看命令清单，或点开任一命令族查阅示例与参数说明。
+  columns: 4
+  items:
+    - { icon: fa-solid fa-warehouse, name: pig repo, desc: APT 与 DNF 软件仓库, url: repo/ }
+    - { icon: fa-solid fa-puzzle-piece, name: pig ext, desc: 扩展目录查询与包管理, url: ext/ }
+    - { icon: fa-solid fa-download, name: pig install, desc: 原生软件包统一安装, url: cmd/#pig-install }
+    - { icon: fa-solid fa-hammer, name: pig build, desc: 从源码构建 RPM 与 DEB, url: build/ }
+    - { icon: fa-solid fa-database, name: pig pg, desc: 本地 PostgreSQL 实例, url: pg/ }
+    - { icon: fa-solid fa-infinity, name: pig pt, desc: Patroni 集群命令透传, url: pt/ }
+    - { icon: fa-solid fa-box-archive, name: pig pb, desc: pgBackRest 备份与还原, url: pb/ }
+    - { icon: fa-solid fa-clock-rotate-left, name: pig pitr, desc: 实例时间点恢复编排, url: pitr/ }
+    - { icon: fa-solid fa-chart-line, name: pig pe, desc: pg_exporter 指标与重载, url: pe/ }
+    - { icon: fa-solid fa-server, name: pig sty, desc: Pigsty 部署引导与面板, url: sty/ }
+    - { icon: fa-solid fa-table-list, name: pig inventory, desc: 配置清单读写与校验, url: inventory/ }
+    - { icon: fa-solid fa-list-check, name: pig do, desc: Pigsty 常用运维剧本, url: do/ }
+
+extensions:
+  class: pig-home-extensions
+  eyebrow: 扩展目录
+  title: 主流 PostgreSQL 扩展，开箱即装
+  desc: 在 [Pigsty 扩展目录](https://pigsty.cc/ext/list/)中按发行版与架构查阅全部 632 条打包记录。
+  layout: marquee
+  rows: 2
+  speed: slow
+  items:
+    - { icon: fa-solid fa-earth-americas, name: postgis, desc: 地理空间数据类型与索引, url: 'https://pigsty.cc/ext/e/postgis', external: true }
+    - { icon: fa-solid fa-vector-square, name: vector, desc: pgvector 向量相似度检索, url: 'https://pigsty.cc/ext/e/vector', external: true }
+    - { icon: fa-solid fa-clock, name: timescaledb, desc: 时序超表与自动压缩, url: 'https://pigsty.cc/ext/e/timescaledb', external: true }
+    - { icon: fa-solid fa-cubes, name: citus, desc: 分布式水平分片引擎, url: 'https://pigsty.cc/ext/e/citus', external: true }
+    - { icon: fa-solid fa-bolt, name: pg_duckdb, desc: 内嵌 DuckDB 列式分析, url: 'https://pigsty.cc/ext/e/pg_duckdb', external: true }
+    - { icon: fa-solid fa-layer-group, name: vchord, desc: 磁盘友好型 RaBitQ 向量索引, url: 'https://pigsty.cc/ext/e/vchord', external: true }
+    - { icon: fa-solid fa-magnifying-glass, name: pg_search, desc: Tantivy BM25 全文检索, url: 'https://pigsty.cc/ext/e/pg_search', external: true }
+    - { icon: fa-solid fa-table-columns, name: pg_mooncake, desc: 列存镜像与 Iceberg 表, url: 'https://pigsty.cc/ext/e/pg_mooncake', external: true }
+    - { icon: fa-solid fa-calendar-days, name: pg_partman, desc: 分区表自动创建与维护, url: 'https://pigsty.cc/ext/e/pg_partman', external: true }
+    - { icon: fa-solid fa-shield-halved, name: pgaudit, desc: 会话与对象级安全审计, url: 'https://pigsty.cc/ext/e/pgaudit', external: true }
+    - { icon: fa-solid fa-compress, name: pg_repack, desc: 在线清理表与索引膨胀, url: 'https://pigsty.cc/ext/e/pg_repack', external: true }
+    - { icon: fa-solid fa-route, name: pgrouting, desc: 空间路网拓扑与路径规划, url: 'https://pigsty.cc/ext/e/pgrouting', external: true }
+    - { icon: fa-solid fa-hourglass-half, name: pg_cron, desc: 数据库内定时任务调度, url: 'https://pigsty.cc/ext/e/pg_cron', external: true }
+    - { icon: fa-solid fa-envelope-open-text, name: pgmq, desc: 轻量级持久化消息队列, url: 'https://pigsty.cc/ext/e/pgmq', external: true }
+    - { icon: fa-solid fa-file-code, name: documentdb, desc: 文档模型存储与查询引擎, url: 'https://pigsty.cc/ext/e/documentdb', external: true }
+    - { icon: fa-brands fa-js, name: plv8, desc: V8 JavaScript 过程语言, url: 'https://pigsty.cc/ext/e/plv8', external: true }
+
+steps:
+  class: pig-home-steps
+  eyebrow: 快速上手
+  title: 三条命令，装好数据库与扩展
+  desc: 在受支持的 Linux 主机上安装 `pig`，配置软件源，再按扩展名安装 PostgreSQL 18 与所需扩展。
+  items:
+    - icon: fa-solid fa-download
+      title: 安装 PIG
+      desc: 自动识别发行版与架构，下载安装对应 RPM 或 DEB 包。
+      cmd:
+        code: curl -fsSL https://repo.pigsty.cc/pig | bash
+    - icon: fa-solid fa-warehouse
+      title: 添加软件源
+      desc: 写入 GPG 签名的 PGDG 与 Pigsty 软件源并刷新索引。
+      cmd:
+        code: sudo pig repo add pgsql -u
+    - icon: fa-solid fa-box-open
+      title: 安装内核与扩展
+      desc: 解析本机包名，安装 PostgreSQL 18 与 `pgvector`、`pg_duckdb`。
+      cmd:
+        code: sudo pig install pg18 vector pg_duckdb -v 18
+
+faq:
+  class: pig-home-faq
+  eyebrow: 常见问题
+  title: 职责边界与常见问题
+  desc: 关于包名解析、平台支持范围、离线部署与恢复原语边界的说明。
+  items:
+    - question: PostgreSQL 运行时依赖 PIG 吗？
+      answer: >-
+        不依赖。PIG 负责将扩展名映射为发行版包名、配置带签名的 APT 或 DNF 仓库，并调用系统原生
+        `apt` 或 `dnf` 完成安装。安装完毕后，PostgreSQL 直接运行在操作系统原生软件包上，无常驻进程或动态库依赖。
+      open: true
+    - question: 支持哪些 Linux 发行版与内核版本？
+      answer: >-
+        PIG v1.13 支持 **PostgreSQL 15–19**，覆盖 **EL 8 / 9 / 10**（RHEL、Rocky、AlmaLinux）、
+        **Debian 12 / 13** 与 **Ubuntu 22.04 / 24.04 / 26.04**，均提供 **x86_64** 与 **ARM64** 原生包。
+        平台矩阵详见[简介](intro/#linux-compatibility)。
+      open: true
+    - question: 隔离内网或离线环境如何使用？
+      answer: >-
+        在同发行版、同架构的联网中转机上建立本地仓库并用 `pig repo cache` 导出离线归档包，拷贝至内网主机后执行
+        `pig repo boot` 即可配置本地源，随后照常运行 `pig install`。详见 [`pig repo`](repo/)。
+    - question: '`pig pb restore` 与 `pig pitr` 有何区别？'
+      answer: >-
+        [`pig pb restore`](pb/) 是直接调用 pgBackRest 的底层还原原语，只向已停机目录恢复数据文件；
+        [`pig pitr`](pitr/) 是时间点恢复编排器，负责检查拓扑、停机、按目标恢复并给出核验指引。执行前均可加 `--plan` 预演。
+    - question: macOS 上可以使用 PIG 吗？
+      answer: >-
+        [下载页](download/)提供 `darwin-amd64` 与 `darwin-arm64` 二进制，可在 macOS 上检索扩展目录（`pig ext`）、
+        校验配置清单（`pig inventory`）及查询结构化命令帮助。PostgreSQL 的 RPM / DEB 安装在 Linux 主机上执行。
+    - question: 历史版本的文档在哪里查阅？
+      answer: >-
+        本站完整收录 **v1.0** 至 **v1.13** 各版本的中英文手册。可通过顶栏版本菜单在同页切换，
+        或打开 [PIG v1.13 文档](docs/#historical-manuals)直达任意版本。
+
+cta:
+  class: pig-home-cta
+  title: 开始按名字安装 PostgreSQL 扩展
+  desc: 跟随上手教程跑通第一台实例，获取对应平台安装包，或直接查阅完整命令参考。
+  actions:
+    - label: 快速上手
+      url: start/
+      icon: fa-solid fa-rocket
+      style: primary
+    - label: 下载安装
+      url: download/
+      icon: fa-solid fa-download
+      style: ghost
+    - label: 命令参考
+      url: cmd/
+      icon: fa-solid fa-terminal
+      style: ghost

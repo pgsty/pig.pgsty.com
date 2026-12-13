@@ -1,7 +1,326 @@
 /* ============================================================
-   PIG Download — release matrix / installation workbench
-   Extends the landing-page design tokens from landing-v3.css.
+   PIG Download — release matrix & installation workbench
+   Runs inside OINK v1.9.0's landing shell and inherits its six visual presets.
    ============================================================ */
+
+:where([data-td-preset]) .landing-page,
+.landing-page {
+  --container-max: 1280px;
+  --bg: var(--bs-body-bg);
+  --bg-soft: var(--bs-secondary-bg);
+  --bg-elev: var(--td-brand-elev);
+  --bg-elev-2: var(--bs-tertiary-bg);
+  --ink: var(--bs-body-color);
+  --ink-soft: var(--bs-secondary-color);
+  --ink-mute: var(--bs-tertiary-color);
+  --line: var(--bs-border-color);
+  --line-strong: var(--td-brand-line-strong);
+  --silk: var(--td-brand-silk);
+  --pg: var(--bs-link-color);
+  --pg-strong: var(--bs-link-hover-color);
+  --copper: var(--td-brand-copper);
+  --copper-dim: var(--td-brand-copper-dim);
+  --trace: var(--td-brand-copper-dim);
+  --ok: #178a53;
+  --card-hover-border: var(--td-brand-copper-dim);
+  --btn-primary-bg: var(--bs-link-color);
+  --btn-primary-bg-hover: var(--bs-link-hover-color);
+  --btn-primary-ink: var(--td-on-link, #ffffff);
+  --shadow-sm: var(--td-brand-shadow-sm);
+  --shadow-md: var(--td-brand-shadow-md);
+  --font-body: var(--td-body-font-family);
+  --font-head: var(--td-heading-font-family);
+  --font-display: var(--td-display-font-family);
+  --font-mono: var(--td-code-font-family);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --grid-line: transparent;
+  --terminal-bg: #121110;
+  --terminal-line: rgba(236, 233, 227, 0.16);
+  --wordmark-gradient: linear-gradient(115deg, var(--pg-strong) 6%, var(--copper) 94%);
+}
+
+[data-bs-theme="dark"] .landing-page {
+  --ok: #55c98a;
+}
+
+[data-td-preset="slate"] .landing-page {
+  --btn-primary-bg: #2f6793;
+  --btn-primary-bg-hover: #275a82;
+  --btn-primary-ink: #ffffff;
+  --grid-line: rgba(47, 103, 147, 0.06);
+  --terminal-bg: #101821;
+  --terminal-line: rgba(148, 176, 210, 0.22);
+}
+
+[data-td-preset="slate"][data-bs-theme="dark"] .landing-page {
+  --btn-primary-bg-hover: #3a7cae;
+  --btn-primary-ink: #f2f7fc;
+  --grid-line: rgba(120, 150, 190, 0.055);
+  --terminal-bg: #0a0f16;
+}
+
+[data-td-preset="github"] .landing-page {
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --terminal-bg: #0d1117;
+  --terminal-line: #3d444d;
+}
+
+:is([data-td-preset="ink"], [data-td-preset="news"]) .landing-page {
+  --shadow-sm: none;
+  --shadow-md: none;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+}
+
+[data-td-preset="terminal"] .landing-page {
+  --shadow-sm: none;
+  --shadow-md: none;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --terminal-bg: #0c0f0e;
+  --terminal-line: rgba(211, 219, 214, 0.32);
+}
+
+/* -- OINK shell seam & shared landing primitives -------------------------- */
+html {
+  scroll-behavior: smooth;
+}
+
+body.landing-page {
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.landing-page *,
+.landing-page *::before,
+.landing-page *::after {
+  box-sizing: border-box;
+}
+
+.landing-page main img {
+  max-width: 100%;
+  height: auto;
+}
+
+.landing-page main a {
+  color: var(--pg);
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.landing-page main a:hover {
+  color: var(--pg-strong);
+}
+
+.landing-page main :focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+body.landing-page .td-outer {
+  max-width: none;
+  padding: 0;
+}
+
+body.landing-page .td-main {
+  padding: 0;
+}
+
+body.landing-page .td-default main > section:first-of-type {
+  padding-top: var(--pig-section-pad-top, 0);
+}
+
+.landing-container {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.silkscreen {
+  color: var(--silk);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.section-head {
+  margin-bottom: clamp(40px, 5vw, 64px);
+}
+
+.section-head--compact {
+  margin-bottom: clamp(24px, 3.5vw, 38px);
+}
+
+.section-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+}
+
+.section-eyebrow .silkscreen {
+  flex: none;
+  white-space: nowrap;
+}
+
+.section-eyebrow .silkscreen::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
+  border: 1.5px solid var(--copper);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--bg);
+}
+
+.eyebrow-trace {
+  position: relative;
+  flex: 1;
+  min-width: 40px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--trace), transparent 92%);
+}
+
+.eyebrow-trace::before {
+  content: "";
+  position: absolute;
+  top: -2.5px;
+  left: 38%;
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid var(--copper-dim);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.section-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: clamp(1.9rem, 3.8vw, 2.85rem);
+  font-weight: 800;
+  line-height: 1.16;
+}
+
+.section-title--sm {
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+}
+
+.section-subtitle {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-size: clamp(1rem, 1.25vw, 1.12rem);
+}
+
+.landing-page main .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 24px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.landing-page main .btn i {
+  font-size: 0.92em;
+}
+
+.landing-page main .btn:active {
+  transform: translateY(1px);
+}
+
+.landing-page main .btn-primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.landing-page main .btn-primary:hover {
+  background: var(--btn-primary-bg-hover);
+  color: var(--btn-primary-ink);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.landing-page main .btn-line {
+  border: 1px dashed var(--copper-dim);
+  background: transparent;
+  color: var(--copper);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.landing-page main .btn-line:hover {
+  border-style: solid;
+  background: color-mix(in srgb, var(--copper) 8%, transparent);
+  color: var(--copper);
+}
+
+html.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 540ms cubic-bezier(0.22, 0.8, 0.3, 1), transform 540ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+html.js [data-reveal].revealed {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 768px) {
+  .landing-container {
+    padding: 0 18px;
+  }
+
+  .section-eyebrow {
+    gap: 10px;
+  }
+
+  .section-eyebrow .silkscreen {
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+  }
+
+  .eyebrow-trace {
+    min-width: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  html.js [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
 
 .download-page {
   --download-blue: color-mix(in srgb, var(--pg) 82%, #65c8ff);
@@ -621,15 +940,13 @@
 .method-main > .security-note { margin-top: 22px; }
 
 .method-main > p,
-.method-lead,
-.ansible-intro p {
+.method-lead {
   margin: 0 0 24px;
   color: var(--ink-soft);
   line-height: 1.78;
 }
 
 .method-main p code,
-.ansible-intro code,
 .aside-card code {
   padding: 0.08em 0.35em;
   border: 1px solid var(--line);
@@ -742,16 +1059,6 @@
   color: var(--copper);
 }
 
-.security-note--full {
-  min-height: 100%;
-  align-items: center;
-  padding: 26px;
-  font-size: 0.86rem;
-}
-
-.security-note--full i {
-  font-size: 1.2rem;
-}
 
 /* Command blocks */
 .download-code {
@@ -1023,143 +1330,6 @@
   font-size: 0.72rem;
 }
 
-/* Ansible */
-.ansible-intro {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 30px;
-  margin-bottom: 28px;
-  padding: 0 0 26px;
-  border-bottom: 1px solid var(--line);
-}
-
-.ansible-intro p {
-  max-width: 900px;
-  margin: 0;
-}
-
-.ansible-intro > a {
-  flex: none;
-  color: var(--pg-strong);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.ansible-flow {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  counter-reset: flow;
-}
-
-.ansible-flow > article {
-  position: relative;
-  min-width: 0;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--bg-elev-2);
-}
-
-.ansible-flow > article:not(:last-child)::after {
-  content: "→";
-  position: absolute;
-  top: 32px;
-  right: -12px;
-  z-index: 2;
-  display: flex;
-  width: 23px;
-  height: 23px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--bg-elev);
-  color: var(--copper);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-}
-
-.flow-num {
-  display: inline-block;
-  margin-bottom: 10px;
-  color: var(--copper);
-  font: 600 0.59rem/1 var(--font-mono);
-  letter-spacing: 0.12em;
-}
-
-.ansible-flow h4 {
-  min-height: 2.8em;
-  margin: 0 0 16px;
-  color: var(--ink);
-  font-family: var(--font-head);
-  font-size: 0.95rem;
-}
-
-.ansible-flow .download-code {
-  border-radius: 8px;
-  box-shadow: none;
-}
-
-.ansible-flow .download-code-head {
-  min-height: 38px;
-}
-
-.ansible-flow .download-code pre {
-  min-height: 142px;
-  padding: 16px;
-  font-size: 0.6rem;
-  line-height: 1.75;
-}
-
-.ansible-flow .download-code-head button b {
-  display: none;
-}
-
-.ansible-links {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.ansible-links > a {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 13px;
-  padding: 16px 17px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev-2);
-  color: inherit !important;
-  transition: border-color 160ms ease, transform 160ms ease;
-}
-
-.ansible-links > a:hover {
-  transform: translateY(-2px);
-  border-color: var(--card-hover-border);
-}
-
-.ansible-links > a > i {
-  color: var(--pg-strong);
-}
-
-.ansible-links span {
-  display: grid;
-  gap: 2px;
-}
-
-.ansible-links b {
-  color: var(--ink);
-  font-size: 0.78rem;
-}
-
-.ansible-links small {
-  color: var(--ink-mute);
-  font: 0.56rem/1.4 var(--font-mono);
-}
 
 /* Source build plate */
 .build-plate {
@@ -1218,50 +1388,6 @@
   font-style: normal;
 }
 
-/* Client quick command */
-.client-quick-command {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 15px;
-  margin-top: 22px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev-2);
-}
-
-.client-quick-command > span {
-  color: var(--ink-mute);
-  font: 600 0.55rem/1 var(--font-mono);
-  letter-spacing: 0.1em;
-}
-
-.client-quick-command code {
-  overflow-x: auto;
-  color: var(--ink-soft);
-  font-size: 0.69rem;
-  white-space: nowrap;
-}
-
-.client-quick-command button {
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--bg-elev);
-  color: var(--ink-mute);
-  cursor: pointer;
-}
-
-.client-quick-command button:hover {
-  color: var(--pg-strong);
-  border-color: var(--line-strong);
-}
-
-.client-quick-command button.copied {
-  color: var(--ok);
-}
 
 /* Topology */
 .landing-page .topology-section {
@@ -1474,8 +1600,6 @@
 
   .asset-family-grid,
   .binary-grid,
-  .ansible-flow,
-  .ansible-links,
   .topology-grid,
   .support-grid {
     grid-template-columns: 1fr;
@@ -1486,17 +1610,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .ansible-flow > article:not(:last-child)::after {
-    top: auto;
-    right: 50%;
-    bottom: -12px;
-    transform: translateX(50%) rotate(90deg);
-  }
-
-  .ansible-flow h4,
-  .ansible-flow .download-code pre {
-    min-height: 0;
-  }
 
   .topology-grid p {
     min-height: 0;
@@ -1522,8 +1635,7 @@
     height: 540px;
   }
 
-  .method-heading,
-  .ansible-intro {
+  .method-heading {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -1536,17 +1648,6 @@
     grid-template-columns: 1fr;
   }
 
-  .client-quick-command {
-    grid-template-columns: 1fr auto;
-  }
-
-  .client-quick-command > span {
-    grid-column: 1 / -1;
-  }
-
-  .client-quick-command code {
-    min-width: 0;
-  }
 }
 
 @media (max-width: 580px) {
@@ -1626,9 +1727,6 @@
     flex-direction: column;
   }
 
-  .client-quick-command {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
 
   .support-grid > a {
     min-height: 235px;

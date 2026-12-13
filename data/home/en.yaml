@@ -1,0 +1,284 @@
+sections:
+  - hero
+  - metrics
+  - capabilities
+  - type: logo-wall
+    key: commands
+  - type: logo-wall
+    key: extensions
+  - steps
+  - faq
+  - cta
+
+hero:
+  class: pig-home-hero
+  eyebrow: PostgreSQL Package Manager
+  title_lines:
+    - PGSTY PIG
+  title_size: 4.1rem
+  # prettier-ignore
+  lead: Install PostgreSQL and extensions by name.<br>Manage instances, Patroni, backups, and PITR.
+  note: PIG v1.13.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
+  image:
+    light: img/pig-hero-light.svg
+    dark: img/pig-hero-dark.svg
+    alt: >-
+      PIG resolves packages from Pigsty, PGDG, and operating-system repositories
+      using its embedded catalog, then delivers PostgreSQL 15–19 and native RPM
+      and DEB extension packages through one static binary.
+  media:
+    ratio: 1.02fr 0.98fr
+    max_width: 580px
+    hide_below: lg
+  actions:
+    - label: Get Started
+      url: start/
+      icon: fa-solid fa-rocket
+      style: primary
+    - label: Download
+      url: download/
+      icon: fa-solid fa-download
+      style: ghost
+    - label: Docs
+      url: docs/
+      icon: fa-solid fa-book-open
+      style: ghost
+  detail:
+    label: What's new in PIG v1.13.0
+    url: release/pig-1.13.0/
+    icon: fa-solid fa-tag
+
+metrics:
+  class: pig-home-metrics
+  eyebrow: Platform Matrix
+  title: One catalog across Linux and PostgreSQL
+  desc: One embedded catalog mapping extension names across PGDG and Pigsty native repositories.
+  columns: 4
+  items:
+    - value: "632"
+      icon: fa-solid fa-cubes
+      label: Catalog Entries
+      desc: Extensions, tools & kernels
+      url: ext/
+    - value: "PG 15–19"
+      icon: fa-solid fa-database
+      label: 5 Major Releases
+      desc: PostgreSQL 15 through 19
+      url: intro/#linux-compatibility
+    - value: "8 Distros"
+      icon: fa-brands fa-linux
+      label: Linux Releases
+      desc: EL 8–10 · Deb 12–13 · Ubuntu
+      url: intro/#linux-compatibility
+    - value: "x86 · ARM64"
+      icon: fa-solid fa-microchip
+      label: Dual Native Arch
+      desc: amd64 & aarch64 native builds
+      url: download/
+
+capabilities:
+  class: pig-home-capabilities
+  eyebrow: Core Capabilities
+  title: Packages and operations in one binary
+  text: Resolves distro-specific package names for apt or dnf, and runs day-to-day PostgreSQL operations without a daemon.
+  items:
+    - ref: 01 / PACKAGE DELIVERY
+      title: Install extensions by name
+      url: ext/
+      motto: One extension name across EL, Debian, and Ubuntu
+      bullets:
+        - 'Maps `vector` to `pgvector_18` on EL and native DEB packages'
+        - 'Searches the catalog via [`pig ext list`](ext/) and checks `avail`'
+        - 'Hands dependency resolution and installation to `apt` or `dnf`'
+      value: PostgreSQL runs on native OS packages with zero runtime dependency on PIG.
+      visual:
+        type: code
+        aria_label: Search and install PostgreSQL 18 extensions with pig
+        title: install.sh
+        lines:
+          - { class: c, prefix: '# Search the catalog and install for PostgreSQL 18', text: '' }
+          - { class: p, prefix: '$ ', text: 'pig ext list duckdb' }
+          - { class: p, prefix: '$ ', text: 'sudo pig install pg18 vector pg_duckdb -v 18' }
+          - { class: ok, prefix: '✓ resolved and installed via apt / dnf', text: '' }
+    - ref: 02 / REPOSITORIES
+      title: Mirrors and offline bundles
+      url: repo/
+      motto: GPG-signed PGDG and Pigsty package repositories
+      bullets:
+        - 'Adds PGDG and Pigsty sources with GPG keys via [`pig repo add`](repo/)'
+        - 'Switches global CDN or China mirrors via `-r default|china`'
+        - 'Packs `pig repo cache` tarballs for air-gapped `pig repo boot`'
+      value: Connected servers and air-gapped networks share the same signed repository layout.
+      visual:
+        type: code
+        aria_label: Add repositories or build an offline bundle
+        title: repo.sh
+        lines:
+          - { class: c, prefix: '# Add PGDG + Pigsty repos and refresh metadata', text: '' }
+          - { class: p, prefix: '$ ', text: 'sudo pig repo add pgsql -u' }
+          - { class: c, prefix: '# Build a local repository index for air-gapped hosts', text: '' }
+          - { class: p, prefix: '$ ', text: 'sudo pig repo create /www/pigsty' }
+          - { class: ok, prefix: '✓ repodata / Packages.gz ready to serve', text: '' }
+    - ref: 03 / OPERATIONS
+      title: Instances, HA, and recovery
+      url: pg/
+      motto: Operate local PostgreSQL, Patroni clusters, and pgBackRest
+      bullets:
+        - 'Initializes, starts, reloads, and inspects instances via [`pig pg`](pg/)'
+        - 'Passes `patronictl` through [`pig pt`](pt/) and scrapes [`pig pe`](pe/)'
+        - 'Runs [`pig pb`](pb/) backups and orchestrates [`pig pitr`](pitr/) recovery'
+      value: Primitives (`pig pb restore`) and orchestrators (`pig pitr`) stay cleanly separated.
+      visual:
+        type: components
+        aria_label: PostgreSQL operational subcommands in PIG
+        columns: 2
+        items:
+          - { icon: fa-solid fa-database, title: pig pg, detail: Local instance lifecycle, url: pg/ }
+          - { icon: fa-solid fa-infinity, title: pig pt, detail: patronictl cluster HA, url: pt/ }
+          - { icon: fa-solid fa-box-archive, title: pig pb, detail: pgBackRest backup & restore, url: pb/ }
+          - { icon: fa-solid fa-clock-rotate-left, title: pig pitr, detail: Point-in-time recovery, url: pitr/ }
+          - { icon: fa-solid fa-chart-line, title: pig pe, detail: pg_exporter metrics, url: pe/ }
+          - { icon: fa-solid fa-server, title: pig sty, detail: Pigsty bootstrap & admin, url: sty/ }
+    - ref: 04 / AUTOMATION & BUILD
+      title: Automation and source builds
+      url: cmd/
+      motto: JSON/YAML stdout, dry-run plans, and RPM/DEB source builds
+      bullets:
+        - 'Queries schemas and confirmation gates via `pig -o json --help`'
+        - 'Previews actions via `--plan` and requires explicit confirmation'
+        - 'Builds RPM and DEB packages from source specs with [`pig build`](build/)'
+      value: Clean JSON or YAML on stdout; subprocess chatter stays strictly on stderr.
+      visual:
+        type: code
+        aria_label: Inspect structured context, recovery plan, and package build
+        title: automation.sh
+        lines:
+          - { class: c, prefix: '# Structured context, dry-run plan, and source build', text: '' }
+          - { class: p, prefix: '$ ', text: 'pig context -o json' }
+          - { class: p, prefix: '$ ', text: 'sudo pig pitr -t "2026-12-06 10:00:00+08" --plan' }
+          - { class: p, prefix: '$ ', text: 'pig build pkg citus' }
+          - { class: ok, prefix: '✓ structured result on stdout · exit code verified', text: '' }
+
+commands:
+  class: pig-home-commands
+  eyebrow: Command Surface
+  title: Twelve command families, one CLI
+  desc: Run `pig help` to list subcommands, or open any command family below for runnable examples and flags.
+  columns: 4
+  items:
+    - { icon: fa-solid fa-warehouse, name: pig repo, desc: APT and DNF repositories, url: repo/ }
+    - { icon: fa-solid fa-puzzle-piece, name: pig ext, desc: Extension catalog & packages, url: ext/ }
+    - { icon: fa-solid fa-download, name: pig install, desc: Native package installation, url: cmd/#pig-install }
+    - { icon: fa-solid fa-hammer, name: pig build, desc: Build RPM & DEB from source, url: build/ }
+    - { icon: fa-solid fa-database, name: pig pg, desc: Local PostgreSQL instances, url: pg/ }
+    - { icon: fa-solid fa-infinity, name: pig pt, desc: Patroni cluster passthrough, url: pt/ }
+    - { icon: fa-solid fa-box-archive, name: pig pb, desc: pgBackRest backup & restore, url: pb/ }
+    - { icon: fa-solid fa-clock-rotate-left, name: pig pitr, desc: Point-in-time recovery, url: pitr/ }
+    - { icon: fa-solid fa-chart-line, name: pig pe, desc: pg_exporter metrics & reload, url: pe/ }
+    - { icon: fa-solid fa-server, name: pig sty, desc: Pigsty bootstrap & dashboards, url: sty/ }
+    - { icon: fa-solid fa-table-list, name: pig inventory, desc: Inventory read & validation, url: inventory/ }
+    - { icon: fa-solid fa-list-check, name: pig do, desc: Pigsty operational playbooks, url: do/ }
+
+extensions:
+  class: pig-home-extensions
+  eyebrow: Extension Catalog
+  title: Popular extensions, ready to install
+  desc: Browse all 632 entries with per-distro availability in the [Pigsty Extension Catalog](https://pigsty.io/ext/list/).
+  layout: marquee
+  rows: 2
+  speed: slow
+  items:
+    - { icon: fa-solid fa-earth-americas, name: postgis, desc: Spatial & GIS types, url: 'https://pigsty.io/ext/e/postgis', external: true }
+    - { icon: fa-solid fa-vector-square, name: vector, desc: pgvector similarity search, url: 'https://pigsty.io/ext/e/vector', external: true }
+    - { icon: fa-solid fa-clock, name: timescaledb, desc: Time-series hypertables, url: 'https://pigsty.io/ext/e/timescaledb', external: true }
+    - { icon: fa-solid fa-cubes, name: citus, desc: Distributed PostgreSQL, url: 'https://pigsty.io/ext/e/citus', external: true }
+    - { icon: fa-solid fa-bolt, name: pg_duckdb, desc: Embedded DuckDB analytics, url: 'https://pigsty.io/ext/e/pg_duckdb', external: true }
+    - { icon: fa-solid fa-layer-group, name: vchord, desc: Disk-friendly RaBitQ vectors, url: 'https://pigsty.io/ext/e/vchord', external: true }
+    - { icon: fa-solid fa-magnifying-glass, name: pg_search, desc: Tantivy BM25 full-text search, url: 'https://pigsty.io/ext/e/pg_search', external: true }
+    - { icon: fa-solid fa-table-columns, name: pg_mooncake, desc: Columnstore & Iceberg mirrors, url: 'https://pigsty.io/ext/e/pg_mooncake', external: true }
+    - { icon: fa-solid fa-calendar-days, name: pg_partman, desc: Automated partition management, url: 'https://pigsty.io/ext/e/pg_partman', external: true }
+    - { icon: fa-solid fa-shield-halved, name: pgaudit, desc: Session & object audit logging, url: 'https://pigsty.io/ext/e/pgaudit', external: true }
+    - { icon: fa-solid fa-compress, name: pg_repack, desc: Online table & index rebuilds, url: 'https://pigsty.io/ext/e/pg_repack', external: true }
+    - { icon: fa-solid fa-route, name: pgrouting, desc: Geospatial network routing, url: 'https://pigsty.io/ext/e/pgrouting', external: true }
+    - { icon: fa-solid fa-hourglass-half, name: pg_cron, desc: In-database job scheduler, url: 'https://pigsty.io/ext/e/pg_cron', external: true }
+    - { icon: fa-solid fa-envelope-open-text, name: pgmq, desc: Lightweight message queues, url: 'https://pigsty.io/ext/e/pgmq', external: true }
+    - { icon: fa-solid fa-file-code, name: documentdb, desc: Document store engine, url: 'https://pigsty.io/ext/e/documentdb', external: true }
+    - { icon: fa-brands fa-js, name: plv8, desc: V8 JavaScript procedural language, url: 'https://pigsty.io/ext/e/plv8', external: true }
+
+steps:
+  class: pig-home-steps
+  eyebrow: Quick Start
+  title: Up and running in three commands
+  desc: Install `pig` on a supported Linux host, add signed repositories, and install PostgreSQL 18 with extensions.
+  items:
+    - icon: fa-solid fa-download
+      title: Install PIG
+      desc: Detect OS and architecture, then install the native RPM or DEB package.
+      cmd:
+        code: curl -fsSL https://repo.pigsty.io/pig | bash
+    - icon: fa-solid fa-warehouse
+      title: Add repositories
+      desc: Configure GPG-signed PGDG and Pigsty sources and refresh metadata.
+      cmd:
+        code: sudo pig repo add pgsql -u
+    - icon: fa-solid fa-box-open
+      title: Install PG & extensions
+      desc: Resolve host package names for PostgreSQL 18, `pgvector`, and `pg_duckdb`.
+      cmd:
+        code: sudo pig install pg18 vector pg_duckdb -v 18
+
+faq:
+  class: pig-home-faq
+  eyebrow: FAQ
+  title: Scope and common questions
+  desc: Direct answers on runtime dependencies, supported platforms, offline mirrors, and recovery boundaries.
+  items:
+    - question: Does PostgreSQL depend on PIG at runtime?
+      answer: >-
+        No. PIG resolves extension names to distribution package names, configures signed APT or DNF
+        repositories, and delegates installation to `apt` or `dnf`. PostgreSQL runs directly on native OS
+        packages without any PIG daemon or runtime library.
+      open: true
+    - question: Which Linux distros and PG majors are supported?
+      answer: >-
+        PIG v1.13 supports **PostgreSQL 15–19** on **EL 8 / 9 / 10** (RHEL, Rocky, AlmaLinux),
+        **Debian 12 / 13**, and **Ubuntu 22.04 / 24.04 / 26.04**, across **x86_64** (`amd64`) and
+        **ARM64** (`aarch64`). See [Linux Compatibility](intro/#linux-compatibility).
+      open: true
+    - question: How do I use PIG on air-gapped servers?
+      answer: >-
+        On a connected staging host with the same OS and architecture, build a local mirror and export an
+        offline archive with `pig repo cache`. Copy the tarball to the target host and run `pig repo boot`.
+        See [`pig repo`](repo/).
+    - question: How do `pig pb restore` and `pig pitr` differ?
+      answer: >-
+        [`pig pb restore`](pb/) is a direct pgBackRest primitive that restores files into a stopped data
+        directory. [`pig pitr`](pitr/) is a full recovery orchestrator: it inspects topology, stops services,
+        restores to your target, and guides post-recovery checks. Preview either with `--plan`.
+    - question: Can I run PIG on macOS?
+      answer: >-
+        Standalone `darwin-amd64` and `darwin-arm64` binaries on the [Download](download/) page let you
+        search the extension catalog (`pig ext`), validate inventories (`pig inventory`), and inspect command
+        schemas. Native PostgreSQL RPM and DEB installation runs on Linux hosts.
+    - question: Where are manuals for earlier PIG releases?
+      answer: >-
+        Complete bilingual manuals from **v1.0** through **v1.13** are published on this site. Use the
+        version menu in the top bar or open [PIG v1.13 Documentation](docs/#historical-manuals) to switch.
+
+cta:
+  class: pig-home-cta
+  title: Install PostgreSQL extensions by name
+  desc: Follow the hands-on tutorial, grab packages for your host, or browse the full command reference.
+  actions:
+    - label: Get Started
+      url: start/
+      icon: fa-solid fa-rocket
+      style: primary
+    - label: Download PIG
+      url: download/
+      icon: fa-solid fa-download
+      style: ghost
+    - label: Command Reference
+      url: cmd/
+      icon: fa-solid fa-terminal
+      style: ghost

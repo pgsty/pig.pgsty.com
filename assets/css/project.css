@@ -1,6 +1,584 @@
+/* PIG site styles layered on top of OINK v1.9.0.
+   Typography, color palettes, and surfaces belong to OINK's six visual presets. */
+
+/* -- Homepage: section rhythm & heading proportions ----------------------- */
+.td-home .td-landing-section {
+  padding: clamp(54px, 5.8vw, 84px) 0;
+}
+
+.td-home .td-landing-section__head {
+  margin-bottom: clamp(28px, 3.6vw, 44px);
+}
+
+.td-home .td-landing-section__head--compact {
+  margin-bottom: clamp(24px, 3vw, 34px);
+}
+
+.td-home .td-landing-section__head h2,
+.td-home .td-landing-section__head .h2 {
+  font-size: clamp(1.68rem, 2.85vw, 2.32rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.td-home .td-landing-section__head > p:last-child {
+  font-size: clamp(0.95rem, 1.15vw, 1.05rem);
+}
+
+/* -- Homepage Hero -------------------------------------------------------- */
+.pig-home-hero .td-landing-hero__media {
+  aspect-ratio: 720 / 500;
+  transform: none;
+  filter: drop-shadow(0 14px 30px rgba(18, 36, 58, 0.08));
+}
+
+[data-bs-theme="dark"] .pig-home-hero .td-landing-hero__media {
+  filter: drop-shadow(0 18px 36px rgba(1, 6, 14, 0.42));
+}
+
+.pig-home-hero .td-landing-hero__lead {
+  max-width: none;
+  line-height: 1.7;
+  text-wrap: normal;
+}
+
+/* -- Homepage Metrics: horizontal blueprint spec plates ------------------- */
+.pig-home-metrics .td-landing-metric-grid {
+  gap: 16px;
+}
+
+.pig-home-metrics .td-landing-metric {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  column-gap: 16px;
+  row-gap: 2px;
+  align-items: center;
+  justify-items: start;
+  overflow: hidden;
+  padding: 18px 20px;
+  border: 1px solid var(--td-line);
+  background: linear-gradient(
+    155deg,
+    var(--td-paper),
+    color-mix(in srgb, var(--bs-secondary-bg) 34%, var(--td-paper))
+  );
+  box-shadow: var(--td-shadow);
+  text-align: start;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.pig-home-metrics .td-landing-metric::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 18px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--td-copper), transparent);
+  opacity: 0.52;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+.pig-home-metrics .td-landing-metric:hover {
+  transform: translateY(-3px);
+  border-color: var(--td-copper-dim);
+}
+
+.pig-home-metrics .td-landing-metric:hover::before {
+  opacity: 0.9;
+}
+
+.pig-home-metrics .td-landing-metric > i {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--td-blue) 22%, var(--td-line));
+  border-radius: var(--td-radius-sm);
+  background: color-mix(in srgb, var(--td-blue) 8%, var(--bs-body-bg));
+  color: var(--td-blue);
+  font-size: 1.16rem;
+}
+
+.pig-home-metrics .td-landing-metric strong {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--td-ink);
+  font-size: clamp(1.2rem, 1.5vw, 1.38rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.pig-home-metrics .td-landing-metric span {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--td-ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.pig-home-metrics .td-landing-metric small,
+.pig-home-metrics .td-landing-metric .small {
+  grid-column: 2;
+  grid-row: 3;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--td-muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pig-home-metrics .td-landing-metric > .td-landing-card-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  font-size: 0;
+}
+
+.pig-home-metrics .td-landing-metric > .td-landing-card-link:focus-visible {
+  outline: none;
+}
+
+.pig-home-metrics .td-landing-metric:has(> .td-landing-card-link:focus-visible) {
+  outline: 2px solid var(--td-copper);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1279.98px) {
+  .pig-home-metrics .td-landing-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .pig-home-metrics .td-landing-metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* -- Homepage Capabilities: single-line titles, code chips & switchboard -- */
+.pig-home-capabilities .td-landing-module {
+  gap: clamp(28px, 4.4vw, 64px);
+  padding: clamp(32px, 4.2vw, 52px) 0;
+}
+
+.pig-home-capabilities .td-landing-module__copy h3,
+.pig-home-capabilities .td-landing-module__copy .h3 {
+  margin: 0 0 8px;
+  font-size: clamp(1.4rem, 2vw, 1.78rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.pig-home-capabilities .td-landing-module__copy li {
+  font-size: 0.92rem;
+  line-height: 1.62;
+}
+
+.pig-home-capabilities .td-landing-module__copy li code,
+.pig-home-capabilities .td-landing-module__value code {
+  padding: 1px 6px;
+  border: 1px solid var(--td-line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bs-secondary-bg) 74%, transparent);
+  color: var(--td-ink);
+  font-size: 0.84em;
+}
+
+.pig-home-capabilities .td-landing-module__copy li a {
+  color: var(--td-blue);
+  text-decoration: underline 1px color-mix(in srgb, var(--td-blue) 42%, transparent);
+  text-underline-offset: 3px;
+}
+
+.pig-home-capabilities .td-landing-module__copy li a:hover {
+  color: var(--td-blue-strong);
+  text-decoration-color: currentColor;
+}
+
+.pig-home-capabilities .td-landing-codeplate pre {
+  padding: clamp(18px, 2.6vw, 24px);
+  font-size: clamp(0.78rem, 1.05vw, 0.86rem);
+  line-height: 1.78;
+}
+
+.pig-home-capabilities .td-landing-component-board {
+  position: relative;
+  overflow: hidden;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--td-line-strong);
+  background: linear-gradient(
+    155deg,
+    var(--td-paper),
+    color-mix(in srgb, var(--bs-secondary-bg) 42%, var(--td-paper))
+  );
+}
+
+.pig-home-capabilities .td-landing-component-board::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 22px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--td-copper), transparent);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.pig-home-capabilities .td-landing-component-board--nav:hover {
+  border-color: var(--td-line-strong);
+}
+
+.pig-home-capabilities .td-landing-component-board > a,
+.pig-home-capabilities .td-landing-component-board > span {
+  gap: 2px 12px;
+  padding: 13px 15px;
+  border-radius: var(--td-radius-sm);
+  background: var(--bs-body-bg);
+}
+
+.pig-home-capabilities .td-landing-component-board > a > i,
+.pig-home-capabilities .td-landing-component-board > span > i {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid color-mix(in srgb, var(--td-blue) 20%, var(--td-line));
+  border-radius: var(--td-radius-sm);
+  background: color-mix(in srgb, var(--td-blue) 8%, transparent);
+  font-size: 0.98rem;
+}
+
+.pig-home-capabilities .td-landing-component-board > a b,
+.pig-home-capabilities .td-landing-component-board > span b {
+  font-family: var(--td-code-font-family);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.pig-home-capabilities .td-landing-component-board > a small,
+.pig-home-capabilities .td-landing-component-board > span small {
+  overflow: hidden;
+  color: var(--td-soft);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* -- Homepage Commands (4x3 grid) & Extensions (marquee) ------------------ */
+.pig-home-commands .td-landing-logo-card {
+  gap: 12px;
+  padding: 15px 16px;
+}
+
+.pig-home-commands .td-landing-logo-card:has(> .td-landing-card-link) {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.pig-home-commands .td-landing-logo-card:has(> .td-landing-card-link):hover {
+  transform: translateY(-2px);
+}
+
+.pig-home-commands .td-landing-logo-card__media {
+  width: 40px;
+  height: 40px;
+  border: 1px solid color-mix(in srgb, var(--td-blue) 20%, var(--td-line));
+  border-radius: var(--td-radius-sm);
+  background: color-mix(in srgb, var(--td-blue) 8%, var(--bs-body-bg));
+  font-size: 1.02rem;
+}
+
+.pig-home-commands .td-landing-logo-card__copy h3,
+.pig-home-commands .td-landing-logo-card__copy .h3 {
+  font-family: var(--td-code-font-family);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pig-home-commands .td-landing-logo-card__copy p {
+  margin-top: 3px;
+  color: var(--td-soft);
+  font-size: 0.77rem;
+}
+
+@media (max-width: 1199.98px) and (min-width: 768px) {
+  .pig-home-commands .td-landing-logo-wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) and (min-width: 520px) {
+  .pig-home-commands .td-landing-logo-wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.td-landing-logo-wall-section.pig-home-extensions {
+  background: transparent;
+}
+
+.pig-home-extensions .td-landing-marquee__group > .td-landing-logo-card {
+  width: min(276px, 74vw);
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.pig-home-extensions .td-landing-logo-card__media {
+  width: 38px;
+  height: 38px;
+  border: 1px solid color-mix(in srgb, var(--td-copper) 24%, var(--td-line));
+  border-radius: var(--td-radius-sm);
+  background: color-mix(in srgb, var(--td-copper) 9%, var(--bs-body-bg));
+  color: var(--td-copper);
+  font-size: 0.98rem;
+}
+
+.pig-home-extensions .td-landing-logo-card__copy h3,
+.pig-home-extensions .td-landing-logo-card__copy .h3 {
+  font-family: var(--td-code-font-family);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.pig-home-extensions .td-landing-logo-card__copy p {
+  margin-top: 3px;
+  color: var(--td-soft);
+  font-size: 0.76rem;
+}
+
+/* -- Homepage Quick Start Steps: horizontal blueprint bars ---------------- */
+.pig-home-steps {
+  background: color-mix(in srgb, var(--bs-secondary-bg) 42%, transparent);
+}
+
+.pig-home-steps .td-landing-landing-steps {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+}
+
+.pig-home-steps .td-landing-landing-steps > li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(430px, 510px);
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  row-gap: 5px;
+  align-items: center;
+  padding: 18px 22px;
+  box-shadow: var(--td-shadow);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.pig-home-steps .td-landing-landing-steps > li:hover {
+  border-color: var(--td-copper-dim);
+}
+
+.pig-home-steps .td-landing-landing-steps > li::before {
+  grid-column: 1;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--td-copper) 34%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--td-copper) 10%, transparent);
+  color: var(--td-copper);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.pig-home-steps .td-landing-landing-steps > li > i {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  color: var(--td-blue);
+  font-size: 0.94rem;
+}
+
+.pig-home-steps .td-landing-landing-steps > li h3,
+.pig-home-steps .td-landing-landing-steps > li .h3 {
+  grid-column: 3;
+  grid-row: 1;
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.pig-home-steps .td-landing-landing-steps > li > div:not(.td-landing-step-command) {
+  grid-column: 1 / 4;
+  grid-row: 2;
+  min-width: 0;
+  color: var(--td-soft);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.pig-home-steps .td-landing-landing-steps > li > div:not(.td-landing-step-command) p {
+  margin: 0;
+}
+
+.pig-home-steps .td-landing-landing-steps > li > div:not(.td-landing-step-command) code {
+  padding: 1px 5px;
+  border: 1px solid var(--td-line);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bs-secondary-bg) 70%, transparent);
+  color: var(--td-ink);
+  font-size: 0.84em;
+}
+
+.pig-home-steps .td-landing-landing-steps > li .td-landing-step-command {
+  grid-column: 4;
+  grid-row: 1 / span 2;
+  margin: 0;
+  padding: 7px 8px 7px 14px;
+  border: 1px solid var(--td-terminal-line);
+  border-radius: var(--td-radius-sm);
+}
+
+.pig-home-steps .td-landing-landing-steps > li .td-landing-step-command code {
+  display: block;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.pig-home-steps .td-landing-landing-steps > li .td-landing-step-command code::before {
+  content: "$ ";
+  color: #55c98a;
+  user-select: none;
+}
+
+.pig-home-steps .td-landing-landing-steps > li .td-landing-step-command button {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+@media (max-width: 1099.98px) {
+  .pig-home-steps .td-landing-landing-steps > li {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+  }
+
+  .pig-home-steps .td-landing-landing-steps > li .td-landing-step-command {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 8px;
+  }
+}
+
+/* -- Homepage FAQ: balanced 2-column Q01..Q06 accordion ------------------- */
+.td-landing-faq-section.pig-home-faq {
+  background: transparent;
+}
+
+.pig-home-faq .td-landing-faq-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  max-width: none;
+  gap: 14px;
+  counter-reset: pig-faq;
+}
+
+.pig-home-faq .td-landing-faq {
+  counter-increment: pig-faq;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.pig-home-faq .td-landing-faq:hover,
+.pig-home-faq .td-landing-faq[open] {
+  border-color: var(--td-copper-dim);
+}
+
+.pig-home-faq .td-landing-faq summary {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 18px 20px;
+  font-size: 0.96rem;
+}
+
+.pig-home-faq .td-landing-faq summary::before {
+  content: "Q" counter(pig-faq, decimal-leading-zero);
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--td-copper) 34%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--td-copper) 10%, transparent);
+  color: var(--td-copper);
+  font-family: var(--td-meta-font-family);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+
+.pig-home-faq .td-landing-faq summary > i {
+  margin-inline-start: auto;
+}
+
+.pig-home-faq .td-landing-faq__answer {
+  padding: 0 20px 20px;
+  font-size: 0.89rem;
+  line-height: 1.68;
+}
+
+@media (max-width: 991.98px) {
+  .pig-home-faq .td-landing-faq-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* -- Homepage Final CTA --------------------------------------------------- */
+.td-home .td-landing-section.pig-home-cta {
+  padding-top: 12px;
+  border-top: 0;
+}
+
+.pig-home-cta .td-landing-final-cta {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--td-copper) 40%, var(--td-line));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--td-copper) 7%, var(--td-paper)),
+    color-mix(in srgb, var(--td-blue) 4%, var(--td-paper))
+  );
+  box-shadow: var(--td-shadow);
+}
+
+.pig-home-cta .td-landing-final-cta > p > strong {
+  font-size: clamp(1.24rem, 1.9vw, 1.52rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* -- Sidebar command-group divider heading -------------------------------- */
 .td-shell-tree__heading {
   margin-top: 1.5rem;
 }
+
 .td-shell-tree__heading:first-child {
   margin-top: 0.5rem;
 }
@@ -17,6 +595,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 .td-shell-tree__heading-label::before {
   content: "";
   display: block;

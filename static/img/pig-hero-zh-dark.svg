@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="500" viewBox="0 0 720 500"
+     role="img" aria-labelledby="pig-flow-title" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">
+  <title id="pig-flow-title">PIG 软件包交付流程</title>
+  <defs>
+    <filter id="pf-shadow" x="-15%" y="-18%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#02060d" flood-opacity="0.42"/>
+    </filter>
+    <marker id="pf-arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4b95d4"/>
+    </marker>
+    <marker id="pf-arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#3fb07c"/>
+    </marker>
+    <marker id="pf-arr-copper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#d99244"/>
+    </marker>
+    <linearGradient id="pf-arc" x1="14" y1="112" x2="80" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#18558E"/>
+      <stop offset="0.55" stop-color="#2982C4"/>
+      <stop offset="1" stop-color="#48ADEC"/>
+    </linearGradient>
+    <linearGradient id="pf-curl" x1="78" y1="14" x2="118" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6BC6E"/>
+      <stop offset="1" stop-color="#C2782C"/>
+    </linearGradient>
+    <linearGradient id="pf-lid" x1="32" y1="49" x2="72" y2="71" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6BC6E"/>
+      <stop offset="1" stop-color="#C47A2D"/>
+    </linearGradient>
+    <linearGradient id="pf-left" x1="30" y1="62" x2="50" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3995DA"/>
+      <stop offset="1" stop-color="#1D5C94"/>
+    </linearGradient>
+    <linearGradient id="pf-right" x1="54" y1="62" x2="74" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#256FA9"/>
+      <stop offset="1" stop-color="#14436E"/>
+    </linearGradient>
+  </defs>
+
+  <text x="16" y="25" fill="#8298b2" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8">上游软件源</text>
+  <text x="385" y="25" text-anchor="middle" fill="#8298b2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" letter-spacing="1.8">PIG</text>
+  <text x="630" y="25" text-anchor="middle" fill="#8298b2" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.8">交付</text>
+
+  <!-- Upstream 1: Pigsty -->
+  <g filter="url(#pf-shadow)">
+    <rect x="8" y="48" width="206" height="82" rx="13" fill="#131c28" stroke="#2b3f58" stroke-width="1.2"/>
+    <rect x="24" y="66" width="44" height="44" rx="11" fill="rgba(88,166,232,0.14)" stroke="rgba(88,166,232,0.34)" stroke-width="1"/>
+    <text x="46" y="92" text-anchor="middle" fill="#58a6e8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="800">PI</text>
+    <text x="82" y="84" fill="#eef4fb" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="750">Pigsty</text>
+    <text x="82" y="105" fill="#8298b2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="500">pgsql · infra · extra</text>
+  </g>
+
+  <!-- Upstream 2: PGDG -->
+  <g filter="url(#pf-shadow)">
+    <rect x="8" y="158" width="206" height="82" rx="13" fill="#131c28" stroke="#2b3f58" stroke-width="1.2"/>
+    <rect x="24" y="176" width="44" height="44" rx="11" fill="rgba(76,195,138,0.14)" stroke="rgba(76,195,138,0.34)" stroke-width="1"/>
+    <text x="46" y="202" text-anchor="middle" fill="#4cc38a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="800">PG</text>
+    <text x="82" y="194" fill="#eef4fb" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="750">PGDG</text>
+    <text x="82" y="215" fill="#8298b2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="500">postgresql.org</text>
+  </g>
+
+  <!-- Upstream 3: OS Base -->
+  <g filter="url(#pf-shadow)">
+    <rect x="8" y="268" width="206" height="82" rx="13" fill="#131c28" stroke="#2b3f58" stroke-width="1.2"/>
+    <rect x="24" y="286" width="44" height="44" rx="11" fill="rgba(229,161,82,0.15)" stroke="rgba(229,161,82,0.36)" stroke-width="1"/>
+    <text x="46" y="312" text-anchor="middle" fill="#e5a152" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="800">OS</text>
+    <text x="82" y="304" fill="#eef4fb" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="750">系统基础源</text>
+    <text x="82" y="325" fill="#8298b2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="500">EPEL · Debian · Ubuntu</text>
+  </g>
+
+  <!-- Input Wires -->
+  <path d="M214 89 C252 89 246 151 280 151" fill="none" stroke="#4b95d4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="7 6" marker-end="url(#pf-arr-blue)"/>
+  <path d="M214 199 C252 199 246 226 280 226" fill="none" stroke="#3fb07c" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="7 6" marker-end="url(#pf-arr-green)"/>
+  <path d="M214 309 C252 309 246 301 280 301" fill="none" stroke="#d99244" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="7 6" marker-end="url(#pf-arr-copper)"/>
+
+  <!-- Core: PIG Static Binary -->
+  <g filter="url(#pf-shadow)">
+    <rect x="280" y="64" width="210" height="324" rx="18" fill="#152336" stroke="#3d7ab3" stroke-width="1.6"/>
+    <rect x="357" y="84" width="56" height="56" rx="15" fill="rgba(88,166,232,0.14)" stroke="rgba(88,166,232,0.34)" stroke-width="1"/>
+    <g transform="translate(362.6, 89.6) scale(0.35)">
+      <path d="M 98.1 95.4 A 49 49 0 1 1 63.7 19.4" fill="none" stroke="url(#pf-arc)" stroke-width="12" stroke-linecap="round"/>
+      <path d="M 82.0 20.5 C 102.5 24.0, 116.5 39.2, 113.5 55.5 C 111.0 67.8, 97.8 72.6, 88.4 65.8 C 81.6 60.8, 82.2 50.4, 89.5 46.0 C 94.8 42.8, 101.0 45.4, 101.6 51.2" fill="none" stroke="url(#pf-curl)" stroke-width="10.4" stroke-linecap="round"/>
+      <path d="M 52.5 69.5 L 33.0 58.2 L 52.5 47.0 L 72.0 58.2 Z" fill="url(#pf-lid)"/>
+      <path d="M 49.9 74.0 L 30.4 62.7 L 30.4 85.3 L 49.9 96.5 Z" fill="url(#pf-left)"/>
+      <path d="M 55.1 74.0 L 74.6 62.7 L 74.6 85.3 L 55.1 96.5 Z" fill="url(#pf-right)"/>
+    </g>
+    <text x="385" y="170" text-anchor="middle" fill="#eef4fb" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="850" letter-spacing="0.4">PIG</text>
+    <text x="385" y="192" text-anchor="middle" fill="#8298b2" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="9" font-weight="700" letter-spacing="1.4">单个静态二进制</text>
+    <line x1="296" y1="208" x2="474" y2="208" stroke="#25374d" stroke-width="1"/>
+
+    <rect x="296" y="223" width="178" height="34" rx="9" fill="#0e1620" stroke="#24354a" stroke-width="1"/>
+    <text x="385" y="244" text-anchor="middle" fill="#b6c7dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.2" font-weight="600">repo · ext · install</text>
+
+    <rect x="296" y="265" width="178" height="34" rx="9" fill="#0e1620" stroke="#24354a" stroke-width="1"/>
+    <text x="385" y="286" text-anchor="middle" fill="#b6c7dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.6" font-weight="600">catalog · packages · build</text>
+
+    <rect x="296" y="307" width="178" height="34" rx="9" fill="#0e1620" stroke="#24354a" stroke-width="1"/>
+    <text x="385" y="328" text-anchor="middle" fill="#b6c7dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.2" font-weight="600">pg · pt · pb · pitr</text>
+
+    <rect x="296" y="350" width="178" height="25" rx="8" fill="#2b74b0"/>
+    <text x="385" y="366.5" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.2" font-weight="700">pig install postgis</text>
+  </g>
+
+  <!-- Output Wires -->
+  <path d="M490 231 H520 C542 231 530 161 550 161" fill="none" stroke="#4b95d4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="7 6" marker-end="url(#pf-arr-blue)"/>
+  <path d="M520 231 C542 231 530 316 550 316" fill="none" stroke="#4b95d4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="7 6" marker-end="url(#pf-arr-blue)"/>
+  <circle cx="520" cy="231" r="4" fill="#4b95d4"/>
+
+  <!-- Output 1: PostgreSQL -->
+  <g filter="url(#pf-shadow)">
+    <rect x="550" y="105" width="160" height="112" rx="13" fill="#131c28" stroke="#2b3f58" stroke-width="1.2"/>
+    <rect x="609" y="120" width="42" height="42" rx="12" fill="rgba(88,166,232,0.14)" stroke="rgba(88,166,232,0.34)" stroke-width="1"/>
+    <text x="630" y="145" text-anchor="middle" fill="#58a6e8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="800">PG</text>
+    <text x="630" y="183" text-anchor="middle" fill="#eef4fb" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="750">PostgreSQL</text>
+    <text x="630" y="203" text-anchor="middle" fill="#8298b2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" font-weight="500">15-19 · RPM / DEB</text>
+  </g>
+
+  <!-- Output 2: Extensions -->
+  <g filter="url(#pf-shadow)">
+    <rect x="550" y="260" width="160" height="112" rx="13" fill="#131c28" stroke="#2b3f58" stroke-width="1.2"/>
+    <rect x="609" y="275" width="42" height="42" rx="12" fill="rgba(235,123,120,0.15)" stroke="rgba(235,123,120,0.36)" stroke-width="1"/>
+    <text x="630" y="300" text-anchor="middle" fill="#eb7b78" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="800">EX</text>
+    <text x="630" y="338" text-anchor="middle" fill="#eef4fb" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="750">扩展包</text>
+    <text x="630" y="358" text-anchor="middle" fill="#8298b2" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="10.2" font-weight="500">查找 · 安装 · 更新</text>
+  </g>
+
+  <!-- Bottom Catalog Input -->
+  <path d="M385 420 V394" fill="none" stroke="#4b95d4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="7 6" marker-end="url(#pf-arr-blue)"/>
+  <text x="396" y="410" fill="#8298b2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="600">catalog</text>
+  <g filter="url(#pf-shadow)">
+    <rect x="282" y="420" width="206" height="66" rx="13" fill="#131c28" stroke="#2b3f58" stroke-width="1.2"/>
+    <rect x="299" y="434" width="38" height="38" rx="10" fill="rgba(142,163,188,0.13)" stroke="rgba(142,163,188,0.28)" stroke-width="1"/>
+    <text x="318" y="458" text-anchor="middle" fill="#b6c7dc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="17" font-weight="700">≡</text>
+    <text x="350" y="449" fill="#eef4fb" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="750">软件包目录</text>
+    <text x="350" y="469" fill="#8298b2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="500">OS · arch · PG major</text>
+  </g>
+</svg>

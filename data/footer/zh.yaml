@@ -1,34 +1,38 @@
 # OINK 胖页脚（data/footer/<lang>.yaml）：品牌块 + 四列链接。
 # 站内链接写相对路径（主题会过 relLangURL），站外链接标 external: true。
 brand:
-  tagline: 'Postgres Install Guide'
-  slogan: 安装 PostgreSQL 与扩展软件包
+  tagline: 'PostgreSQL Package Manager'
+  slogan: 按扩展名安装 PostgreSQL 软件包，用同一个命令行工具完成日常运维。
 columns:
   - title: 获取 PIG
     links:
-      - { label: 下载, url: /download/ }
-      - { label: 安装, url: /install/ }
+      - { label: 下载安装, url: /download/ }
+      - { label: 安装指南, url: /install/ }
       - { label: 快速上手, url: /start/ }
-      - { label: 发行版本, url: 'https://github.com/pgsty/pig/releases', external: true }
-  - title: 文档
+      - { label: 发布注记, url: /release/ }
+      - { label: 技术博客, url: /blog/ }
+      - { label: GitHub Releases, url: 'https://github.com/pgsty/pig/releases', external: true }
+  - title: 文档与设计
     links:
       - { label: 文档总览, url: /docs/ }
       - { label: 简介, url: /intro/ }
-      - { label: 命令参考, url: /cmd/ }
-      - { label: 发布注记, url: /release/ }
-      - { label: "PG 中文文档", url: "https://pgsql.cc/docs/", external: true }
-      - { label: "PG 知识图谱", url: "https://pg.center/docs/reference/", external: true }
+      - { label: 命令总览, url: /cmd/ }
+      - { label: 设计归档, url: /design/ }
+      - { label: PG 中文文档, url: 'https://pgsql.cc/docs/', external: true }
+      - { label: PG 知识图谱, url: 'https://pg.center/docs/reference/', external: true }
   - title: 命令速查
     links:
       - { label: pig repo, url: /repo/ }
       - { label: pig ext, url: /ext/ }
       - { label: pig build, url: /build/ }
+      - { label: pig pg, url: /pg/ }
+      - { label: pig pitr, url: /pitr/ }
       - { label: pig sty, url: /sty/ }
-  - title: 社区
+  - title: 社区生态
     links:
       - { label: GitHub, url: 'https://github.com/pgsty/pig', external: true }
-      - { label: Issue, url: 'https://github.com/pgsty/pig/issues', external: true }
+      - { label: Issues, url: 'https://github.com/pgsty/pig/issues', external: true }
       - { label: Pigsty, url: 'https://pigsty.cc/', external: true }
       - { label: PGSTY, url: 'https://pgsty.com/', external: true }
-      - { label: "PGEXT.CLOUD", url: "https://pgext.cloud/", external: true }
-      - { label: "PG Exporter", url: "https://exp.pgsty.com/zh/", external: true }
+      - { label: PGEXT.CLOUD, url: 'https://pgext.cloud/', external: true }
+      - { label: PG Exporter, url: 'https://exp.pgsty.com/zh/', external: true }

@@ -1,9 +1,11 @@
 /**
  * PIG download page interactions:
- * accessible install-method tabs, copy controls, and platform hinting.
+ * accessible install-method tabs, copy controls, scroll reveal, and platform hinting.
  */
 (function () {
   'use strict';
+
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function writeClipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -54,22 +56,10 @@
         }).catch(function () {});
       });
     });
-
-    document.querySelectorAll('[data-copy-inline]').forEach(function (button) {
-      button.addEventListener('click', function () {
-        var row = button.closest('.client-quick-command');
-        var code = row && row.querySelector('code');
-        if (!code) return;
-        writeClipboard(code.textContent.trim()).then(function () {
-          flashCopied(button);
-        }).catch(function () {});
-      });
-    });
   }
 
-  // Tab groups can nest (e.g. image-variant sub-tabs inside an install-method
-  // panel), so every lookup is scoped to elements whose nearest group is the
-  // group being operated on - descendants owned by a nested group are ignored.
+  // Tab groups can nest (e.g. mirror sub-tabs inside an install-method panel),
+  // so every lookup is scoped to elements whose nearest group is the group being operated on.
   function ownedBy(group, selector) {
     return Array.prototype.filter.call(group.querySelectorAll(selector), function (el) {
       return el.closest('[data-download-tabs]') === group;
@@ -140,6 +130,27 @@
     }
   }
 
+  function initScrollReveal() {
+    var els = document.querySelectorAll('[data-reveal]');
+    if (!els.length) return;
+
+    if (!('IntersectionObserver' in window) || reduceMotion) {
+      els.forEach(function (el) { el.classList.add('revealed'); });
+      return;
+    }
+
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('revealed');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+    els.forEach(function (el) { observer.observe(el); });
+  }
+
   function initPlatformHint() {
     var source = ((navigator.userAgent || '') + ' ' + (navigator.platform || '')).toLowerCase();
     var platform = '';
@@ -157,6 +168,7 @@
   function init() {
     initTabs();
     initCopyControls();
+    initScrollReveal();
     initPlatformHint();
   }
 

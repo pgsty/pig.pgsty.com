@@ -68,8 +68,11 @@ front matter 与正文的具体形态见下面「发布注记写成 OINK 的原�
 - `{{< param pigsty_version >}}` —— pig 内嵌的 Pigsty 版本（`internal/config.PigstyVersion`）
 - `{{< param pgext_count >}}` —— 已打包扩展数量
 
-当前 v1.13 中英文手册维护在 `content/`。顶层 `v1.12/` 归档取自 v1.12.2 文档提交 `1dc8db1`，
-`v1.11/` 归档取自 v1.11.0 文档提交 `038631f`。Hugo 按版本独立挂载手册，归档参数在 `hugo.yaml` 中固定。
+当前 v1.13 中英文手册维护在 `content/`。自 v1.0 起，每个历史小版本放在 `archive/vX.Y/`
+目录下，对应该系列最后一个正式发布的补丁版，共用首页占位放在 `archive/common/`。
+`archive/v1.0/` 至 `archive/v1.10/` 的命令参考逐页附有当时的资料来源，`archive/v1.11/`
+取自 v1.11.0 的文档提交 `038631f`，`archive/v1.12/` 取自 v1.12.2 的文档提交 `1dc8db1`。Hugo 按版本独立挂载，归档入口为 `/vX.Y/docs/` 和
+`/vX.Y/zh/docs/`。各版 PIG、Pigsty 版本和目录条数在 `hugo.yaml` 的 cascade 中固定。
 更新当前手册和发布草稿时维护 `content/` 中的正文。实际发布后再切换稳定版下载参数。
 
 注意 `pigsty_version` 与 `version` 不是一回事：pigsty.cc 上的 `version` 指的是 Pigsty
@@ -83,50 +86,27 @@ silo / sow / pigsty.cc 的整套模板或 `pig-*` chrome 拷回本仓库。
 
 本站只保留站点专属覆盖：
 
-- `layouts/index.html`、`layouts/download/landing.html` 是首页与下载页的版面本体
-  （只出 `main`，chrome 由 OINK 提供）；
-- `assets/scss/_styles_project.scss` 保留 PIG 品牌与 `sidebar_divider` 的站点视觉；
-- 根级文档树由 `params.ui.docs_sidebar_root: home` 声明，`sidebar_divider`
-  由 OINK 原生侧栏组件渲染，不要再复制整个主题 sidebar partial。
+- 首页完全走 OINK 1.9.1 原生着陆数据 `data/home/<lang>.yaml` 与静态架构图 `static/img/pig-hero-*.svg`；`layouts/download/landing.html` 是下载页的定制版面本体（只出 `main`，chrome 由 OINK 提供）；
+- `layouts/_partials/version-banner.html` 置空以隐藏多版本页顶部的归档快照横幅；各版手册的 `docs/_index*.md` 标题带显式版本（如 `PIG v1.12 文档` / `PIG v1.12 Documentation`），左侧导航根链接统一显示 `PIG vX.Y` 并直达该版文档总览；
+- `assets/css/project.css` 保留原生 Hero 媒体比例、卡片整块热区与 `sidebar_divider` 的站点视觉；
+- 根级文档树由 `params.ui.docs_sidebar_root: home` 声明，`sidebar_divider` 由 OINK 原生侧栏组件渲染，不要再复制整个主题 sidebar partial。
 
 通用能力或 bug 修复应优先提交到 OINK；站点覆盖只承载 PIG 特有的信息架构或品牌外观。
 
 ### 首页与下载页跑在 OINK 的 landing shell 里
 
-`layouts/index.html` 与 `layouts/download/landing.html` 都只是一个
-`{{ define "main" }}` 块：`<head>`、navbar、胖页脚、搜索框与命令面板、脚本包
-全部由 OINK 提供，本站不再自己写一套 chrome。站点侧只剩：
+首页由 OINK 原生 `layouts/index.html` 驱动 `data/home/en.yaml` 与 `data/home/zh.yaml`；`layouts/download/landing.html` 是一个 `{{ define "main" }}` 块：`<head>`、navbar、胖页脚、搜索框与命令面板、脚本包全部由 OINK 提供，本站不再自己写一套 chrome。站点侧只剩：
 
-- `layouts/_partials/pig/hero-diagram.html` —— 首页 Hero 右半的内联 SVG 架构图；
-- `layouts/_partials/hooks/head-end.html` / `body-end.html` —— 只在首页与下载页
-  额外加载 `fonts.css` + `landing-v3.css` / `pig-v3.css` / `download.css` 与
-  `landing-v3.js`（下载页再加 `download.js`）；
+- `static/img/pig-hero-{light,dark,zh-light,zh-dark}.svg` —— 首页 Hero 右半的明暗双色中英架构流程图；
+- `layouts/_partials/hooks/head-end.html` / `body-end.html` —— 仅在下载页（`.Type == "download"`）按需挂入 `static/css/download.css` 与 `static/js/download.js`；
 - `data/footer/<lang>.yaml` —— 胖页脚的品牌块与四列链接；
-- 页脚版权行走各语言的 `params.copyright.authors`（按 Markdown 渲染）；
-  要放 ICP 备案号就写进 `params.footer_center_info`。
+- 页脚版权行走各语言的 `params.copyright.authors`（按 Markdown 渲染）；要放 ICP 备案号就写进 `params.footer_center_info`。
 
-`content/download.md` 写 `layout: landing`，一是让 `baseof.landing.html` 生效，
-二是 `params.ui.landing_search` 认这个 layout —— 否则 navbar 上不会有搜索框。
-两页的 front matter 都带 `body_class`，给站点样式圈定作用域。
+`content/download.md` 写 `layout: landing`，一是让 `baseof.landing.html` 生效，二是 `params.ui.landing_search` 认这个 layout —— 否则 navbar 上不会有搜索框。下载页的 front matter 带 `body_class: landing-page download-page`，给定制样式圈定作用域。
 
-**改样式前先看这段 shell 接缝。** OINK 会给 `main` 里的每个 `section` 压上 5rem
-区块内边距（`.td-default main section`，权重 (0,1,2)），它高过版面自己的
-`.hero` / `.landing-section`（(0,1,0)）。解决办法不是一刀清零 —— 那样连版面
-自己的节奏一起没了 —— 而是给「设置 section 内边距的那几条规则」加 `.landing-page`
-前缀：(0,2,0) 的类计数高于 (0,1,2)。首屏那一段还要再压过
-`.td-default main > section:first-of-type`（(0,2,2)），所以顶部内边距经
-`--pig-section-pad-top` 自定义属性交给 landing-v3.css 里的接缝规则，值仍然只写一处。
-下载页里的嵌套 `section`（安装方式面板、子标签面板）同理。
+`static/img/pig-word.svg` 是**纯文字**字标。OINK 的品牌是「图标 + 文字」的组合标：`static/img/pig.svg`（等轴软件包立方体与螺旋卷尾圆弧徽标）一直在，字标是旁边可折叠的那一半。
 
-`static/img/pig-word.svg` 是**纯文字**字标。OINK 的品牌是「图标 + 文字」的
-组合标：图标一直在，字标是旁边可折叠的那一半。字标里再画一次猪头会重复。
-
-改 Hero 文案时注意：`.pig-hero-title` 的窄屏字号 clamp 在 `pig-v3.css` 里，
-双栏版的覆盖必须写在 `@media (min-width: 981px)` 内，否则窄屏会被高权重规则压住。
-
-下载页的版本号与制品名全部由 `params.version` 推出来（`pig-X.Y.Z-1.x86_64.rpm`
-这类命名跟着 goreleaser 走），发布日期从 `/release/pig-<version>/` 那篇取。
-发新版时改 `hugo.yaml` 的 `version` 就够了，下载页不用动。
+下载页的版本号与制品名全部由 `params.version` 推出来（`pig-X.Y.Z-1.x86_64.rpm` 这类命名跟着 goreleaser 走），发布日期从 `/release/pig-<version>/` 那篇取。发新版时改 `hugo.yaml` 的 `version` 就够了，下载页不用动。
 
 ### 分类法：categories 本地化，tags 用一套子系统词表
 
@@ -235,7 +215,7 @@ Agent 要能照着做对。改写或新增文档页时遵守下面几条。
 - 改完模板或 CSS 跑 `make check` 验证：它会做 production 构建并跑
   `bin/check_internal_links.py`。`static/css/*` 靠 md5 query string 破缓存，
   不需要手动改版本号。
-- 首页计数在 `data/home/metrics.yaml`，每个数字都要能在它链向的文档页里查证。
+- 首页着陆数据在 `data/home/en.yaml` 与 `data/home/zh.yaml`，每项规格数字都应与所链接文档页中的事实保持一致。
 - 品牌图形：`static/img/pig.svg` 是源，`pig-*.png` / `favicon.*` /
   `pig-social-card.png` 是从它派生的位图。
 
