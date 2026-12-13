@@ -104,7 +104,7 @@ PIG 按以下顺序选定配置文件，交给 patronictl：
 如果某个 patronictl 命令与本地命令重名，在它前面加 `--`：`pig pt -- COMMAND ...`。
 
 转发的命令保留 patronictl 的交互提示、编辑器会话、流式输出和退出码。要 JSON 请用 patronictl
-自己的 `--format json`。PIG 的 `-o json`、`-o yaml` 无法改写这些命令的输出，用在转发命令上会被拒绝。
+自己的 `--format json`。在原生命令前指定 PIG 的 `-o json`、`-o json-pretty` 或 `-o yaml` 时，PIG 在读取配置和启动 patronictl 前以 2 退出。
 本地的 `set`、`status`、`service` 支持 PIG 的[结构化输出](/zh/cmd/#automation)，
 日志的输出格式见 [pt log](#pt-log)。
 
@@ -198,7 +198,7 @@ pig pt log grep ERROR          # 搜索日志
 | `--log-dir` | | 自动 | 日志目录 |
 {.full-width}
 
-`pt log` 与 `pt log show` 支持 `-o json`，输出 JSON Lines；持续跟踪和 `grep` 只输出文本。
+`pt log` 与 `pt log show` 支持 `-o json`，输出 JSON Lines。持续跟踪和 `grep` 只支持文本。PIG 在查找 Patroni 配置文件前检查日志格式和行数。指定的 `-n` 必须大于零。
 
 ## 运行要求与权限 {#requirements-and-privileges}
 

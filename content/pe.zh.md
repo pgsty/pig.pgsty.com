@@ -79,5 +79,8 @@ pig pe reload
 
 ## 输出与错误 {#output-and-errors}
 
-`--port` 无效时，退出码为 2。连接失败或服务器返回 HTTP 4xx/5xx 时，退出码为 1。使用 `-o json` 或 `-o yaml` 时，
-PIG 把命令的文本输出包装成[结构化结果](/zh/cmd/#automation)，其中的指标仍是 Prometheus 文本格式。
+`-o json`、`-o json-pretty` 和 `-o yaml` 把非空结果写入 [`data.captured_output`](/zh/cmd/#automation)。
+`get` 和 `list` 保留完整的筛选结果，行内容沿用 Prometheus 文本格式。空响应可以省略这个字段。
+
+主机名或端口无效时，PIG 在发起请求前以 2 退出。连接或读取失败、超时、HTTP 4xx 或 5xx 时，命令以 1 退出。
+连接和等待响应头各有 30 秒时限。需要限制整个采集耗时的脚本，请另设总超时。

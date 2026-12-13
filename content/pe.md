@@ -85,6 +85,8 @@ pig pe reload
 
 ## Output and errors {#output-and-errors}
 
-An invalid `--port` exits 2. A connection failure or an HTTP 4xx/5xx response exits 1.
-With `-o json` or `-o yaml`, PIG wraps the command's text output in a
-[structured result](/cmd/#automation); the metrics inside it stay in Prometheus text format.
+With `-o json`, `-o json-pretty`, or `-o yaml`, read the response from [`data.captured_output`](/cmd/#automation).
+For `get` and `list`, this field holds all matching lines in Prometheus text format. An empty response may omit it.
+
+An invalid host or port exits 2 before the request. Connection and read failures, timeouts, and HTTP 4xx or 5xx responses exit 1.
+Connection setup and the wait for response headers each have a 30-second timeout. Set an overall deadline in the calling script if the scrape must finish within a fixed time.

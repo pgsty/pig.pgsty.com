@@ -109,8 +109,8 @@ To reach a patronictl command whose name collides with a local one, put `--` bef
 `pig pt -- COMMAND ...`.
 
 Forwarded commands keep patronictl's prompts, editor sessions, streaming output, and exit codes.
-For JSON, use patronictl's own `--format json`. PIG's `-o json` and `-o yaml` are rejected for
-forwarded commands, because PIG cannot reformat their output. The local `set`, `status`, and
+For JSON, use patronictl's own `--format json`. Before a native command,
+PIG's `-o json`, `-o json-pretty`, or `-o yaml` exits 2 before configuration lookup or execution. The local `set`, `status`, and
 `service` commands support PIG's [structured output](/cmd/#automation); log output is described
 under [pt log](#pt-log).
 
@@ -217,7 +217,7 @@ pig pt log grep ERROR    # search the log
 | `--log-dir` | | auto | Log directory |
 {.full-width}
 
-`pt log` and `pt log show` accept `-o json` and print JSON Lines. Following and `grep` print text only.
+`pt log` and `pt log show` accept `-o json` and print JSON Lines. Following and `grep` print text only. PIG checks the output mode and line count before resolving Patroni configuration. An explicit `-n` must be positive.
 
 ## Requirements and privileges {#requirements-and-privileges}
 

@@ -109,7 +109,8 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 
 - `pig pt` 转发的命令使用 patronictl 自身的输出选项，例如 `pig pt list --format json`。指定 PIG 的结构化模式会报错。
 - `pig inventory show` 只在文本模式下打印原始 YAML，其中可能含有密码。请求结构化输出时，PIG 会在读取文件前报错。
-- 持续跟踪日志（`log tail`、`log -f`）需要文本模式。支持快照的命令（如 `pig pg log -o json`）输出 JSON Lines。
+- `pg`、`pb`、`pt` 的 `log` 和 `log show` 支持文本快照以及 `-o json` 的 JSON Lines，每条日志一行。`-o json-pretty` 或 `-o yaml` 以 2 退出。持续跟踪（`log tail`、`log -f`）只支持文本。
+- [`pig pb info --raw`](/zh/pb/#pb-info) 直接输出 pgBackRest 的原生文本或 JSON。
 
 ### 退出码 {#exit-status}
 
@@ -136,6 +137,10 @@ pig ext info vector -o json | jq '{api, success, code, extension: .data.name}'
 
 成功时 `code` 为 `0`。PIG 错误码有六位（`MMCCNN`），中间两位标识错误类别。
 例如，`100101` 属于参数错误（`01`），对应进程退出码 `2`。`-o xml` 等不支持的输出格式会在生成结构化结果前以 1 退出。转发给 patronictl 的命令使用其原生退出码。
+
+PIG 自身的配置初始化失败时，机器结果返回 `990701`，进程以 8 退出。
+文本模式下，[实例控制](/zh/pg/#service-control-commands) 和 [物理备份](/zh/pb/#pb-backup) 在调用原生工具后传回子进程的退出码。
+结构化输出可能还要核实操作结果。`pb backup` 返回 `140802` 时，先检查 `data.backup_completed` 再决定是否重试。
 
 ### 发现命令 {#discover-commands}
 

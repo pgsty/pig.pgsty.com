@@ -2,7 +2,7 @@
 title: "From Human-Friendly to Agent-Native: PIG's CLI Contract"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "How PIG separates terminal text, structured results, execution plans, and environment context."
 tags: [cli]
 weight: 10
@@ -12,7 +12,7 @@ draft: false
 
 > **Decision date:** 2026-02-12<br>
 > **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The collection, output, and input validation refinements through 2026-12-05 shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
-> **2026-12-12:** Implemented locally. See [verification](#verification) for the revisions.<br>
+> **2026-12-12 and 2026-12-13:** Implemented locally. See [verification](#verification) for the revisions.<br>
 > **Current reference:** [`pig` command overview](/cmd/)<br>
 > **Scope:** PIG-owned commands and their machine-consumption contract; opaque passthrough commands keep their native interface.
 
@@ -107,6 +107,16 @@ forwards such arguments, PIG keeps them out of its logs, omits them from `data.a
 withholds captured output and error details in structured mode. The child receives the
 original arguments and its text output still goes to the terminal.
 
+The 2026-12-13 revision requires the same machine result in JSON, pretty JSON, and YAML.
+Keep native progress and exit codes where text commands stream a child process. Verification needed for a machine
+result must not extend the wait or change the outcome of a native text command. Report each failure once.
+[Log snapshots](/cmd/#structured-output) retain record-by-record output.
+
+[Exporter metrics](/pe/#output-and-errors) are query data. Keeping only the head and tail of a diagnostic buffer
+would silently discard samples from a successful scrape. Preserve the `captured_output` field and select the lines
+directly from the response. Use the shared HTTP client's connection and header timeouts.
+A connection timeout must not become a deadline for reading the body. Preserve complete responses regardless of size.
+
 ## Consequences {#impact}
 
 This split makes scripts more reliable and lets agents choose commands based on risk and output
@@ -185,6 +195,13 @@ without a misspelled child. An Ansible substitute verified forwarding, redaction
 failure reporting in [`45b1c08`](https://github.com/pgsty/pig/commit/45b1c08068cc8d61cc29b443cbf7fe5026825367). Catalog tests for [`abf784b`](https://github.com/pgsty/pig/commit/abf784b3fd5e49dd968aa04347300103ce3244b1) resolved the installation advice
 for available entries on simulated Debian 13 and EL9 amd64 targets. PostgreSQL 18.7
 accepted the generated `CREATE EXTENSION "uuid-ossp";` statement.
+
+On 2026-12-13, local tests checked [diagnostics](https://github.com/pgsty/pig/commit/c9c562a9ebddb6749213ff3bd11e644714e00156), [required flags in help](https://github.com/pgsty/pig/commit/e00c427a3dce2072a8a547c640f3010b43bf713b) and [log readers](https://github.com/pgsty/pig/commit/c555985fa9e74ae64e6127cac152ecdf7aba8b5a).
+Unsupported YAML and pretty JSON snapshots now report `990101` and exit 2 before the log lookup.
+Native patronictl arguments and JSON Lines snapshots retain their own output rules.
+
+A loopback HTTP service returned 5,000 matching samples. The [exporter test](https://github.com/pgsty/pig/commit/521c6e8057b05bcf2a6a81f8d3cb2346a057c582) compared the full set in
+text, JSON, pretty JSON and YAML. Separate tests covered invalid ports, cancellation and HTTP errors.
 
 ## Current status {#status}
 

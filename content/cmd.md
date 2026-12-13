@@ -119,7 +119,8 @@ Check the output mode when scripting these commands:
 
 - Forwarded `pig pt` commands accept patronictl's own output options, such as `pig pt list --format json`. PIG structured modes are rejected.
 - `pig inventory show` prints raw YAML, including secrets, in text mode. A structured request returns an error before reading the file.
-- Log following (`log tail`, `log -f`) requires text mode. A supported snapshot such as `pig pg log -o json` prints JSON Lines.
+- For `pg`, `pb`, and `pt`, `log` and `log show` accept text or `-o json` for JSON Lines, one record per line. Using `-o json-pretty` or `-o yaml` exits 2. Following logs with `log tail` or `log -f` requires text mode.
+- [`pig pb info --raw`](/pb/#pb-info) prints pgBackRest's native text or JSON directly.
 
 ### Exit status {#exit-status}
 
@@ -148,6 +149,10 @@ A draft returns `8` from [`sty check`](/sty/#sty-check) and `sty status`. A comp
 On success, `code` is `0`. A PIG error uses six digits (`MMCCNN`). The middle pair identifies
 the error category. For example, `100101` denotes an argument error (category `01`) and maps to
 process exit status `2`. An unsupported output format such as `-o xml` exits 1 before a structured result is available. Forwarded patronictl commands return patronictl's exit status.
+
+A failure to initialize PIG's own configuration returns `990701` and exits 8.
+In text mode, [instance control](/pg/#service-control-commands) and [physical backups](/pb/#pb-backup) pass through the native tool's exit status once invoked.
+Structured results may require additional verification. When `pb backup` returns `140802`, check `data.backup_completed` before retrying.
 
 ### Discover commands {#discover-commands}
 

@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-12
+lastmod: 2026-12-13
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-02-12<br>
 > **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-05 的采集、输出和输入校验修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
-> **2026-12-12 修订：** 已在本地实现（Implemented），提交见[验证章节](#verification)。<br>
+> **2026-12-12 和 2026-12-13 修订：** 已在本地实现（Implemented），提交见[验证章节](#verification)。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 
@@ -92,6 +92,14 @@ PIG v1.12.0 的机器帮助省略零位置参数命令的 `args`，可重复的�
 
 [`pig do`](/zh/do/) 的两个位置参数已能说明 `pgsql-user` 和 `pgsql-db` 的操作目标。转发的 Ansible 参数可能带有私密值，子进程也可能回显这些值。转发额外参数时，PIG 日志和 `data.args` 省略转发部分，结构化结果隐藏捕获输出和错误详情。子进程仍收到原始参数，文本模式仍向终端显示 Ansible 的输出。
 
+2026-12-13 的修订要求同一份机器结果在 JSON、JSON Pretty 和 YAML 下具有相同语义。
+保留需要原生进度和退出码的文本命令。生成机器结果所需的额外核验不得延长原生文本命令的等待时间或改变其成败。
+错误只报告一次。[日志快照](/zh/cmd/#structured-output)按记录输出。
+
+[Exporter 指标](/zh/pe/#output-and-errors)是查询数据。若按诊断消息截取头尾，成功结果就会丢失中间的样本。
+因此保留 `captured_output` 字段，从响应直接选取指标。沿用公共 HTTP 客户端的连接和响应头超时，
+不把连接时限用作正文下载时限，也不对正常响应另设截断阈值。
+
 ## 影响 {#impact}
 
 这种分离让脚本更可靠，也让 Agent 能够依据风险与输出能力选择命令。与此同时，每个结构化字段都需要保持兼容，
@@ -143,6 +151,11 @@ JSON/YAML 解码会清空私有行指针，在名称和软件包两个索引中�
 2026-12-04 用 `go test ./internal/ancs ./cmd` 核对公开命令树的 JSON 与 YAML 参数序列化。定向测试涵盖 `pt set` 的重复赋值、原生参数边界和 fork 的条件参数。在 PostgreSQL 容器中，`pg fork --list` 可返回空列表，同时指定名字和 `--list` 会以参数错误退出（状态 2）。 [0e3b82f](https://github.com/pgsty/pig/commit/0e3b82fdc47c6f3492ff24ab3764c91a7daf34fb) · [49f6911](https://github.com/pgsty/pig/commit/49f69118cac8b58b90fadac2fa6836f18ef548ff)
 
 2026-12-12 在 [`b74a010`](https://github.com/pgsty/pig/commit/b74a01045cc821a095c2ed88c06f645f62e142b1) 上运行 `go test ./cmd ./cli/do ./cli/ext`，覆盖 10 个命令组的空调用与拼写错误。Ansible 替身验证了 [`45b1c08`](https://github.com/pgsty/pig/commit/45b1c08068cc8d61cc29b443cbf7fe5026825367) 的参数转发、脱敏和失败报告。[`abf784b`](https://github.com/pgsty/pig/commit/abf784b3fd5e49dd968aa04347300103ce3244b1) 的目录测试在模拟的 Debian 13 和 EL9 amd64 环境逐条解析可用扩展的安装建议。独立的 PostgreSQL 18.7 实例成功执行了生成的 `CREATE EXTENSION "uuid-ossp";`。
+
+2026-12-13 在本地验证了[错误提示](https://github.com/pgsty/pig/commit/c9c562a9ebddb6749213ff3bd11e644714e00156)、[帮助中的必填参数](https://github.com/pgsty/pig/commit/e00c427a3dce2072a8a547c640f3010b43bf713b)和[日志读取](https://github.com/pgsty/pig/commit/c555985fa9e74ae64e6127cac152ecdf7aba8b5a)。
+日志快照不支持 YAML 和 JSON Pretty。指定这两种格式时，在查找日志前返回 `990101`，退出码为 2。原生 patronictl 参数与 JSON Lines 快照沿用各自的输出规则。
+
+本地回环 HTTP 服务返回 5,000 条匹配的样本。[Exporter 测试](https://github.com/pgsty/pig/commit/521c6e8057b05bcf2a6a81f8d3cb2346a057c582)逐一对照文本、JSON、JSON Pretty 与 YAML 中的完整结果，另有测试覆盖无效端口、取消和 HTTP 错误。
 
 ## 当前状态 {#status}
 
