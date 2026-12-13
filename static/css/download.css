@@ -393,7 +393,6 @@ html.js [data-reveal].revealed {
   width: 9px;
   height: 9px;
   border: 0;
-  background: var(--copper);
   box-shadow:
     -340px 136px 0 -2px var(--pg),
     340px 92px 0 -2px var(--ok),

@@ -17,12 +17,14 @@
 .td-home .td-landing-section__head h2,
 .td-home .td-landing-section__head .h2 {
   font-size: clamp(1.68rem, 2.85vw, 2.32rem);
+  text-wrap: balance;
   line-height: 1.2;
   letter-spacing: -0.015em;
 }
 
 .td-home .td-landing-section__head > p:last-child {
   font-size: clamp(0.95rem, 1.15vw, 1.05rem);
+  text-wrap: balance;
 }
 
 /* -- Homepage Hero -------------------------------------------------------- */
