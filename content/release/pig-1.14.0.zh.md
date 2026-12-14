@@ -1,12 +1,12 @@
 ---
 title: "pig v1.14.0"
 linkTitle: "v1.14.0"
-date: 2026-12-14T00:00:00+08:00
+date: 2026-12-14T09:07:31+08:00
 description: "从一份清单管理五个 Pigsty 模块，跟踪部署进度，并在变更后复查实际服务。"
 tags: [cli, sty, inventory, postgres]
 weight: -6
 authors: [Vonng]
-draft: true
+draft: false
 release_url: https://github.com/pgsty/pig/releases/tag/v1.14.0
 ---
 
@@ -48,9 +48,26 @@ pig sty status -H . -i lab.yml
 
 ## 升级注意事项 {#upgrade}
 
+在通过 RPM 或 DEB 安装 PIG 的 Linux 主机上，运行 `sudo pig update -v 1.14.0`，再用 `pig version` 确认版本。[安装指南](/zh/install/)
+
 1. 检查控制端的 [Pigsty 项目](/zh/ops/#compatibility)。早期同名 v4.7.0 包缺少三条数据库操作、基础设施扩容和仪表盘刷新所需的任务。请整套更新项目。静态计划会把兼容性检查标为待执行。
 2. [`pig do`](/zh/do/) 的 `pgsql-rm`、`pgmon-rm`、`node-rm` 和 `redis-rm` 现在必须确认。自动化脚本应单独执行 `--plan`，审核范围后再用 `-y` 执行。管理本地 PostgreSQL 继续用 `pig pg`，操作 Patroni 继续用 `pig pt`。
 3. 新脚本请使用 `pig inv info` 和 `pig sty check`。旧的 `inv status`/`st` 与 `inv check`/`ck` 仍可调用，帮助和补全中已隐藏。结构化帮助将 `pg tune` 标为当前用户可执行的安全查询。
 4. 已有扩展缓存可能仍显示 632 条。刷新前请备份本地修改，再以实际使用 PIG 的账号运行 `pig ext reload`。
+
+## SHA-256 校验和 {#checksums}
+
+```checksums
+c1efcc9b96e052d797321430835feafaf7fca421be49a26780ace3d126dfd70e  pig-1.14.0-1.aarch64.rpm
+c3d728f67eec2c9f5a0abe513eefe1110659e469d1874c4d9e344ac4df2721ae  pig-1.14.0-1.x86_64.rpm
+bbb898dc7572518ddeebac05fa8bd04370733b0503d24cbf30d6d46192eea232  pig-v1.14.0.darwin-amd64.tar.gz
+281f64f66faaf10b59483b72bfb712285d6b1331815a91f33e1a32539b7fbc16  pig-v1.14.0.darwin-arm64.tar.gz
+c3ea2b3a1451c8218e08690b56c6b50a499196bdaf1becb7ffa7ab44ca251db5  pig-v1.14.0.linux-amd64.tar.gz
+0f3f785963028ec0000eb440960c8fa60bbe179ab1bef7d708a0e104d4826b80  pig-v1.14.0.linux-arm64.tar.gz
+8cd65634354f389d1858be5d997cf60bc083e2a3d1d23f797367bf7f20a672c2  pig_1.14.0-1_amd64.deb
+839debf768424d3074fec0e6f02a1874f717bac4ced3c5015a17934bfa38ce16  pig_1.14.0-1_arm64.deb
+```
+
+[下载 SHA-256 校验清单](https://github.com/pgsty/pig/releases/download/v1.14.0/checksums.txt)
 
 {{< release-card >}}

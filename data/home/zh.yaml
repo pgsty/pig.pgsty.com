@@ -18,7 +18,7 @@ hero:
   title_size: 4.1rem
   # prettier-ignore
   lead: 按扩展名解析包名，调用 apt 或 dnf 安装<br>一个命令行管理实例、Patroni 与备份恢复
-  note: PIG v1.13.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
+  note: PIG v1.14.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
   image:
     light: img/pig-hero-zh-light.svg
     dark: img/pig-hero-zh-dark.svg
@@ -43,8 +43,8 @@ hero:
       icon: fa-solid fa-book-open
       style: ghost
   detail:
-    label: 查看 PIG v1.13.0 发布注记
-    url: release/pig-1.13.0/
+    label: 查看 PIG v1.14.0 发布注记
+    url: release/pig-1.14.0/
     icon: fa-solid fa-tag
 
 metrics:

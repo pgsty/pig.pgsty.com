@@ -18,7 +18,7 @@ hero:
   title_size: 4.1rem
   # prettier-ignore
   lead: Install PostgreSQL and extensions by name.<br>Manage instances, Patroni, backups, and PITR.
-  note: PIG v1.13.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
+  note: PIG v1.14.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
   image:
     light: img/pig-hero-light.svg
     dark: img/pig-hero-dark.svg
@@ -44,8 +44,8 @@ hero:
       icon: fa-solid fa-book-open
       style: ghost
   detail:
-    label: What's new in PIG v1.13.0
-    url: release/pig-1.13.0/
+    label: What's new in PIG v1.14.0
+    url: release/pig-1.14.0/
     icon: fa-solid fa-tag
 
 metrics:
