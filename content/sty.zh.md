@@ -324,11 +324,15 @@ pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml
 
 切换大版本只会更新目标范围内的标准版本化包别名，例如 `pg18-main`。适用字段为 `repo_packages`、`repo_extra_packages`、`node_packages`、`node_default_packages`、`pg_packages` 和 `pg_extensions`。`fat` 只更新后两项。自定义包名、主机名、数据库名、路径和注释保持原样。
 
-生成 PG 19 配置时，conf 保留 Citus 的包、预加载库和数据库扩展，并从该大版本的声明中移除可选的 TimescaleDB。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
+用 `--pg 19` 生成清单时，`sty conf` 会保留模板里 TimescaleDB 和 Citus 的软件包、预加载库和数据库扩展。旧版 `pg19.yml` 中的 `beta` 仓库也会移除。
 
-`ha/citus` 和 `build/oss` 接受 15–19。`fat`、`rich`、`vibe`、`docker`、`supabase`、`app/supa`、`fork/pgsql`、`demo/demo` 和 `demo/saas` 接受 15–18。`app/jumpserver` 接受 16–19。`pg19` 固定使用 19。`demo/kernel` 使用各集群自己的版本，请省略 `-v`。不支持的组合在预检前以退出码 2 结束。OpenHalo 默认使用 19。当前 Pigsty 配置目录如包含 `fork/mimus`，该模板固定使用 19，安装 `mimus` 和 `mimus-extra` 两个包组。Babelfish 默认使用 18，也可选 17。
+`fat`、`rich`、`docker`、`supabase`、`app/supa`、`fork/pgsql`、`demo/demo`、`demo/saas` 和 `ha/citus` 接受 15–19。源码中的 `build/oss` 也接受 15–19。
 
-默认大版本为 19 的 IvorySQL 和 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的 PGTDE 旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。`fat` 模板支持 15–18，切换实例版本会保留离线包清单中的四个大版本。例如，`fat -v 17` 会把实例包别名 `pg18-gis` 改为 `pg17-gis`，并保留 `vendor-pg18-addon` 这样的自定义包名。
+`vibe` 需要 Apache AGE，只支持 15–18。`app/jumpserver` 接受 16–19。`pg19` 固定使用 19。`demo/kernel` 使用各集群自己的版本，请省略 `-v`。不支持的组合在预检前以退出码 2 结束。OpenHalo 默认使用 19。当前 Pigsty 配置目录如包含 `fork/mimus`，该模板固定使用 19，安装 `mimus` 和 `mimus-extra` 两个包组。Babelfish 默认使用 18，也可选 17。
+
+默认大版本为 19 的 IvorySQL 和 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的 PGTDE 旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。
+
+使用 `fat` 时，实例版本的选择不影响离线仓库缓存的大版本。例如，`fat -v 17` 会把实例包别名 `pg18-gis` 改为 `pg17-gis`，并保留 `vendor-pg18-addon` 这样的自定义包名。
 
 Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署节点须有对应的 DocumentDB 包（EL 9/10、Debian 12/13 或 Ubuntu 22.04/24.04/26.04）。EL 8 选 18 或更早版本。控制节点可以给不同操作系统的目标节点生成配置。
 

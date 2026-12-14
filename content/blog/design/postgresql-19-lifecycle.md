@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-12-11
+lastmod: 2026-12-14
 description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
 tags: [ext, repo, build, sty]
 weight: 98
@@ -142,7 +142,7 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
     in help output), rewrites generic templates to PostgreSQL 19 without injecting `beta`, injects
     `beta` and emits a Beta warning for PostgreSQL 20, and emits a non-fatal warning when configuring
     PG 19 or 20 on a Linux `el8` host.
-  - PG 19 inventories retain Citus and omit optional TimescaleDB. `pgsql-time` and `pgsql-olap` select the corresponding major's package groups. [Citus configuration](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679)
+  - The first PG 19 configuration kept Citus and filtered out optional TimescaleDB entries. A [later revision](https://github.com/pgsty/pig/commit/faa8d09393025028043b86f5a2d917791647548a) preserves both extensions when declared by the template. `pgsql-time` and `pgsql-olap` select the corresponding major's package groups. [Citus configuration](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679)
   - IvorySQL 19 includes contrib and ships on EL 8. PG 18 has a separate contrib package. The default IvorySQL build selects 19. pgEdge and Babelfish accept explicit PG 19 build targets. [Kernel packages](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) · [Build recipes](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca)
 
 - **Parameter tuning (`cli/postgres`):**
@@ -184,7 +184,7 @@ PIG commit `e85d512d97dc244f846a18266bc4cd62c07233f0`.
 EL 9 and Debian 12 container checks unpacked the local recipe bundles with `pig build spec`.
 They verified the PG19 Make target with `make -n` and checked that the retired goals fail.
 
-Generate a PG 19 inventory with `pig sty conf ha/citus -v 19 -s`. For `demo/kernel`, omit `-v` and check the PG 19 cluster's Citus declarations.
+Run `pig sty conf rich --pg 19 -s` and `pig sty conf ha/citus --pg 19 -s` in separate disposable projects. Check the TimescaleDB and Citus declarations in the resulting inventories. For `demo/kernel`, omit `-v` and check the PG 19 cluster's Citus declarations.
 
 Running `-v 19` on all 54 templates at
 Pigsty `d71d9de` produced 46 inventories accepted by Ansible. The eight unsupported kernel

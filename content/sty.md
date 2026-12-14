@@ -352,11 +352,15 @@ the controller's SSH/sudo checks.
 
 A major change updates complete versioned package aliases such as `pg18-main` in the target scope. This applies to `repo_packages`, `repo_extra_packages`, `node_packages`, `node_default_packages`, `pg_packages` and `pg_extensions`. The `fat` template updates only the last two. Custom package names, hostnames, database names, paths and comments stay intact.
 
-On PG 19, conf retains the Citus packages, preload libraries, and database extensions. It removes optional TimescaleDB entries from declarations targeting that major. Older `pg19.yml` templates also drop the `beta` repository.
+With `--pg 19`, `sty conf` keeps the packages, preload libraries and database extensions declared for TimescaleDB and Citus in the template. Older `pg19.yml` templates also drop the `beta` repository.
 
-`ha/citus` and `build/oss` accept 15–19. `fat`, `rich`, `vibe`, `docker`, `supabase`, `app/supa`, `fork/pgsql`, `demo/demo`, and `demo/saas` accept 15–18. `app/jumpserver` accepts 16–19. `pg19` selects 19. Omit `-v` for `demo/kernel`, which sets each cluster's major independently. Unsupported combinations exit with code 2 before preflight. OpenHalo defaults to 19. If your Pigsty checkout includes `fork/mimus`, it requires 19 and installs the `mimus` and `mimus-extra` package groups. Babelfish defaults to 18 and also accepts 17.
+`fat`, `rich`, `docker`, `supabase`, `app/supa`, `fork/pgsql`, `demo/demo`, `demo/saas` and `ha/citus` accept 15–19. The `build/oss` template in a source checkout also accepts 15–19.
 
-IvorySQL and PGTDE templates that default to 19 also accept 18. The older PGTDE template shipped with Pigsty v4.6.0 selects 18. For a fork pinned in Inventory, a child group or host inherits `pg_mode` and can supply its own `pg_version`. The `fat` template accepts 15–18 and keeps all four majors in its offline package lists. For example, `fat -v 17` changes the instance alias `pg18-gis` to `pg17-gis` and preserves a literal package name such as `vendor-pg18-addon`.
+`vibe` requires Apache AGE and accepts 15–18. `app/jumpserver` accepts 16–19. `pg19` selects 19. Omit `-v` for `demo/kernel`, which sets each cluster's major independently. Unsupported combinations exit with code 2 before preflight. OpenHalo defaults to 19. If your Pigsty checkout includes `fork/mimus`, it requires 19 and installs the `mimus` and `mimus-extra` package groups. Babelfish defaults to 18 and also accepts 17.
+
+IvorySQL and PGTDE templates that default to 19 also accept 18. The older PGTDE template shipped with Pigsty v4.6.0 selects 18. For a fork pinned in Inventory, a child group or host inherits `pg_mode` and can supply its own `pg_version`.
+
+On `fat`, selecting a major for the instance preserves the list of majors in the offline package cache. For example, `fat -v 17` changes the instance alias `pg18-gis` to `pg17-gis` and preserves a literal package name such as `vendor-pg18-addon`.
 
 Mongo uses 16–18 with the v4.6.0 package set. To select 19 with the current template, the deployment hosts need PG 19 DocumentDB packages (EL 9/10, Debian 12/13, or Ubuntu 22.04/24.04/26.04). On EL 8 use 18 or earlier. The controller may generate an Inventory for hosts running another OS.
 
