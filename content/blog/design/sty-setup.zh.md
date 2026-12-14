@@ -2,7 +2,7 @@
 title: "用一条命令准备 Pigsty 控制节点"
 linkTitle: "sty setup"
 date: 2026-12-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "把安装、引导和配置合并为标准流程，固定目标清单，保护已有项目，并把部署交给操作者。"
 tags: [sty, inventory, install]
 weight: 12
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-12<br>
-> **状态：** 已在 [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1) 实现（Implemented）。发布情况见[发布历史](/zh/release/)。<br>
-> **主机与剧本范围：** 已在 [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
-> **发行包中的空证书目录：** [`f31be2f`](https://github.com/pgsty/pig/commit/f31be2f28ea64f62d86d64ce1d60531860826211) 已实现，尚未发布。<br>
+> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。已在 [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1) 实现。<br>
+> **主机与剧本范围：** 已在 [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004) 实现。<br>
+> **发行包中的空证书目录：** [`f31be2f`](https://github.com/pgsty/pig/commit/f31be2f28ea64f62d86d64ce1d60531860826211) 已实现。<br>
 > **当前参考：** [pig sty setup](/zh/sty/#sty-setup) 和 [Inventory 来源](/zh/inventory/#source-selection)<br>
 > **范围：** 在一台控制节点准备一个标准 Pigsty 项目，至本地验收结束。
 

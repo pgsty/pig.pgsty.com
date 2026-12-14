@@ -2,7 +2,7 @@
 title: "用 Ansible 事件展示 Pigsty 部署进度"
 linkTitle: "部署进度"
 date: 2026-12-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "pig sty deploy 如何跟踪一次 Ansible 执行，展示任务进度并保留原始输出以便排查故障。"
 tags: [sty, cli]
 weight: 104
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-12<br>
-> **状态：** 事件采集已在 [`e3a8ceb`](https://github.com/pgsty/pig/commit/e3a8cebe66f6ca59f382f316580c56a30522f1b0) 实现，尚未发布。<br>
-> **静态预览与空汇总：** 已在 [`f897da3`](https://github.com/pgsty/pig/commit/f897da3a1f8a1c1326c3ae46b579f44c54d3bc19) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
-> **任务显示修订：** 2026-12-13，[`5ce4a1d`](https://github.com/pgsty/pig/commit/5ce4a1d0d704ba56fdc55937b4a174f4cc145621) 增加主机表和仓库大小采样，[`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) 调整输出级别和部署后检查，尚未发布。<br>
+> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。事件采集已在 [`e3a8ceb`](https://github.com/pgsty/pig/commit/e3a8cebe66f6ca59f382f316580c56a30522f1b0) 实现。<br>
+> **静态预览与空汇总：** 已在 [`f897da3`](https://github.com/pgsty/pig/commit/f897da3a1f8a1c1326c3ae46b579f44c54d3bc19) 实现。<br>
+> **任务显示修订：** 2026-12-13，[`5ce4a1d`](https://github.com/pgsty/pig/commit/5ce4a1d0d704ba56fdc55937b4a174f4cc145621) 增加主机表和仓库大小采样，[`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) 调整输出级别和部署后检查。<br>
 > **当前参考：** [`pig sty deploy`](/zh/sty/#sty-deploy)<br>
 > **范围：** 控制节点上单次部署的进度展示、终端输出和执行汇总。
 
@@ -165,4 +165,4 @@ Oracle Linux 7.9（Ansible 2.9.27）、Debian 11（2.10.17）和 Ubuntu 22.04（
 
 ## 当前状态 {#status}
 
-已实现并通过本地验证。实际交付版本见[发布历史](/zh/release/)。
+任务进度表与部署后检查已随 [PIG v1.14.0](/zh/release/pig-1.14.0/) 发布。

@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-13<br>
-> **状态：** 已实现（Implemented）。可用版本见[发布历史](/zh/release/)。<br>
+> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。<br>
 > **当前参考：** [模块运维命令](/zh/ops/)<br>
 > **范围：** 控制端的 PostgreSQL、机器节点、基础设施、etcd 和 Redis 运维。
 
@@ -102,4 +102,4 @@ Redis 开始监听时，其他成员可能还未被发现。启动或重配后�
 
 ## 状态 {#status}
 
-[控制端实现](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536)已通过本地测试和部分集成测试。正式可用版本见[发布历史](/zh/release/)。
+[控制端实现](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536)已通过本地测试和部分集成测试。五个模块均已随 [PIG v1.14.0](/zh/release/pig-1.14.0/) 发布。

@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-13<br>
-> **Status:** Implemented. Availability is tracked in [release history](/release/).<br>
+> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
 > **Current reference:** [Module operations](/ops/)<br>
 > **Scope:** Controller operations for PostgreSQL, machines, infrastructure, etcd and Redis.
 
@@ -118,4 +118,4 @@ Check source files before and after the run. A successful task listing alone can
 
 ## Status {#status}
 
-The [controller implementation](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536) has passed local and selected integration tests. See [release history](/release/) for published versions.
+The [controller implementation](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536) has passed local and selected integration tests. The five modules shipped in [PIG v1.14.0](/release/pig-1.14.0/).

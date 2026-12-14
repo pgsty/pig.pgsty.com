@@ -2,7 +2,7 @@
 title: "Make Pigsty deployment scope and verification explicit"
 linkTitle: "Deployment scope"
 date: 2026-12-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "Distinguish template address slots, declared hosts, playbook targets and observable services after deployment."
 tags: [sty, inventory, cli]
 weight: 13
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-12<br>
-> **Status:** Initial workflow implemented in [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64). See the [release history](/release/) for availability.<br>
-> **Service status revision:** On 2026-12-13, [`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) added per-host status and [`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) added independent checks after deployment. Release pending.<br>
-> **Readiness command** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598), pending release. Use [`sty check`](/sty/#sty-check) before deployment and [`sty status`](/sty/#sty-status) afterwards.<br>
+> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Initial workflow implemented in [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64).<br>
+> **Service status revision:** On 2026-12-13, [`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) added per-host status and [`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) added independent checks after deployment.<br>
+> **Readiness command** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598). Use [`sty check`](/sty/#sty-check) before deployment and [`sty status`](/sty/#sty-status) afterwards.<br>
 > **Current reference:** [Pigsty installation](/sty/), [Declared instances](/inventory/#inv-desc) and [confirmation rules](/cmd/#plan-and-confirm)<br>
 > **Scope:** One controller workflow from template selection through post-deployment checks. No saved command history is required.
 

@@ -2,7 +2,7 @@
 title: "Selecting server tools for a PostgreSQL data directory"
 linkTitle: "Instance server tools"
 date: 2026-12-12
-lastmod: 2026-12-12
+lastmod: 2026-12-14
 description: "How PIG identifies the installation that owns a data directory and keeps that choice across a restore or a physical fork."
 tags: [postgres, pitr]
 weight: 85
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-12<br>
-> **Status:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807). The decision extends the same-major selection in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
+> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807). The decision extends the same-major selection in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
 > **Current reference:** [PostgreSQL](/pg/) and [point-in-time recovery](/pitr/)<br>
 > **Scope:** Local server tools, instance-bound SQL, physical forks and managed recovery.
 
@@ -46,4 +46,4 @@ Exercise same-port standby and primary instances with conflicting libpq defaults
 
 ## Current status {#status}
 
-Implemented on 2026-12-12. The [v1.13.0 source](https://github.com/pgsty/pig/tree/bc3ebbdb2bd60e7e7cde4b9cfea8421a890a3908) is the baseline. Release of these refinements is pending.
+Implemented on 2026-12-12. The [v1.13.0 source](https://github.com/pgsty/pig/tree/bc3ebbdb2bd60e7e7cde4b9cfea8421a890a3908) is the baseline. These refinements shipped in [PIG v1.14.0](/release/pig-1.14.0/).

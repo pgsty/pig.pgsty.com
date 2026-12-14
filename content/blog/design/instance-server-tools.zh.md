@@ -2,7 +2,7 @@
 title: "如何为 PostgreSQL 数据目录选择服务端工具"
 linkTitle: "实例的服务端工具"
 date: 2026-12-12
-lastmod: 2026-12-12
+lastmod: 2026-12-14
 description: "PIG 如何核实数据目录所属的安装，并在原地恢复和制作物理副本时保留这一选择。"
 tags: [postgres, pitr]
 weight: 85
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-12<br>
-> **状态：** 已在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），扩展 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 的同大版本选择规则。<br>
+> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。已在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现，扩展 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 的同大版本选择规则。<br>
 > **当前参考：** [PostgreSQL](/zh/pg/) 与[时间点恢复](/zh/pitr/)<br>
 > **范围：** 本机服务端工具、绑定实例的 SQL、物理副本和原地恢复。
 
@@ -46,4 +46,4 @@ draft: false
 
 ## 当前状态 {#status}
 
-2026-12-12 完成实现。以 [v1.13.0 源码](https://github.com/pgsty/pig/tree/bc3ebbdb2bd60e7e7cde4b9cfea8421a890a3908) 为基线，本次修订尚未发布。
+2026-12-12 完成实现。以 [v1.13.0 源码](https://github.com/pgsty/pig/tree/bc3ebbdb2bd60e7e7cde4b9cfea8421a890a3908) 为基线，本次修订已随 [PIG v1.14.0](/zh/release/pig-1.14.0/) 发布。

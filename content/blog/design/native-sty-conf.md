@@ -2,7 +2,7 @@
 title: "Compile, Validate, Then Commit: The Native sty conf Pipeline"
 linkTitle: "Native sty conf"
 date: 2026-02-18
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "Why pig sty conf treats Inventory generation as a bounded compiler pipeline with path safety, structural mutations, secret discipline, and atomic output."
 tags: [sty, inventory]
 weight: 15
@@ -12,8 +12,9 @@ draft: false
 
 > **Decision date:** 2026-02-18; the production contract was finalized on 2026-08-14.<br>
 > **Status:** Native pipeline released in [pig v1.8.0](/release/pig-1.8.0/); ordered template lookup is implemented in [`ba771a5`](https://github.com/pgsty/pig/commit/ba771a587ec11a55dd43350cce4e9ce36586b308) and the 2026-11-11 region refinement is implemented in [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20); both refinements shipped in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The locale and inherited-major rules below shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
-> **Scoped package substitutions:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12. Release pending.<br>
-> **Replacement consent and candidate files:** Implemented in [`c9f6564`](https://github.com/pgsty/pig/commit/c9f65643711dd72e836f6eb6ba57e707c46a21ef). See [release history](/release/) for availability.<br>
+> **Scoped package substitutions:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12.<br>
+> **Replacement consent and candidate files:** Implemented in [`c9f6564`](https://github.com/pgsty/pig/commit/c9f65643711dd72e836f6eb6ba57e707c46a21ef).<br>
+> **Package substitutions, replacement consent and candidate files:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
 > **Current reference:** [`pig sty conf`](/sty/#sty-conf)<br>
 > **Scope:** Generating one validated static Inventory from a trusted Pigsty template; not arbitrary YAML transformation.
 

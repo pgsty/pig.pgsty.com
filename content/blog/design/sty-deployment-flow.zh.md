@@ -2,7 +2,7 @@
 title: "把 Pigsty 的部署范围和验收结果说清楚"
 linkTitle: "部署范围与验收"
 date: 2026-12-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "区分模板能填的地址、清单声明的主机、剧本实际处理的目标和部署后可观察的服务。"
 tags: [sty, inventory, cli]
 weight: 13
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-12<br>
-> **状态：** 初版流程已在 [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64) 实现（Implemented）。发布情况见[发布历史](/zh/release/)。<br>
-> **服务状态修订：** 2026-12-13，[`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) 增加按主机分列的状态表，[`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) 增加部署后的独立检查，尚未发布。<br>
-> **就绪检查入口** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现（Implemented），尚未发布。部署前用 [`sty check`](/zh/sty/#sty-check)，部署后用 [`sty status`](/zh/sty/#sty-status)。<br>
+> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。初版流程已在 [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64) 实现。<br>
+> **服务状态修订：** 2026-12-13，[`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) 增加按主机分列的状态表，[`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) 增加部署后的独立检查。<br>
+> **就绪检查入口** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现。部署前用 [`sty check`](/zh/sty/#sty-check)，部署后用 [`sty status`](/zh/sty/#sty-status)。<br>
 > **当前参考：** [Pigsty 安装](/zh/sty/)、[清单中的实例](/zh/inventory/#inv-desc)、[确认规则](/zh/cmd/#plan-and-confirm)<br>
 > **范围：** 控制节点上从选模板到部署后验证的一次操作。无需保存上次命令的状态。
 

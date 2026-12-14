@@ -2,7 +2,7 @@
 title: "Edit the Declaration, Preserve the Document: Lossless Pigsty Inventory"
 linkTitle: "Lossless Inventory"
 date: 2026-07-18
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "Why pig inventory separates YAML semantics from source bytes so scoped edits can preserve comments, ordering, anchors, and formatting."
 tags: [inventory, sty]
 weight: 50
@@ -13,12 +13,13 @@ draft: false
 > **Decision date:** 2026-07-18<br>
 > **Status:** Implemented and released in [pig v1.6.0](/release/pig-1.6.0/); the 2026-10-16 to 2026-10-17 refinements shipped in [pig v1.10.0](/release/pig-1.10.0/). PostgreSQL host identity inheritance and named database schemas shipped in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
 > **Earlier refinements:** The 2026-11-12 CMDB scalar fixes from [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) are Released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Multiline editing and export checks shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
-> **Cluster identity and primary counts:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12. Release pending.<br>
-> **Declaration summary and draft classification:** Implemented in [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713). See [release history](/release/) for availability.<br>
-> **Node table and module details** were implemented in [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) on 2026-12-13. Release pending.<br>
-> **Multiple selections and named clusters across modules** were implemented in [`a756bc4`](https://github.com/pgsty/pig/commit/a756bc43d2306061a2ea82aed0e4ba9a4cf4aee4) on 2026-12-13. Release pending.<br>
-> **PostgreSQL parameter and object validation** is implemented in [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) and pending release.<br>
-> **Command names** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598), pending release. [`inv info`](/inventory/#inv-status-list-show) identifies the source, [`inv desc`](/inventory/#inv-desc) describes declared instances and [`sty check`](/sty/#sty-check) checks deployment readiness.<br>
+> **Cluster identity and primary counts:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12.<br>
+> **Declaration summary and draft classification:** Implemented in [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713).<br>
+> **Node table and module details** were implemented in [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) on 2026-12-13.<br>
+> **Multiple selections and named clusters across modules** were implemented in [`a756bc4`](https://github.com/pgsty/pig/commit/a756bc43d2306061a2ea82aed0e4ba9a4cf4aee4) on 2026-12-13.<br>
+> **PostgreSQL parameter and object validation** is implemented in [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238).<br>
+> **Command names** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598). [`inv info`](/inventory/#inv-status-list-show) identifies the source, [`inv desc`](/inventory/#inv-desc) describes declared instances and [`sty check`](/sty/#sty-check) checks deployment readiness.<br>
+> **Inventory validation, summaries and command names:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
 > **Current reference:** [`pig inventory`](/inventory/)<br>
 > **Scope:** Static Pigsty Inventory inspection, scoped editing, validation, comparison, and safe writes.
 

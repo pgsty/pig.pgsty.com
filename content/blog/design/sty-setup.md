@@ -2,7 +2,7 @@
 title: "Prepare a Pigsty controller with one command"
 linkTitle: "sty setup"
 date: 2026-12-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "Compose installation, bootstrap and configuration around one Inventory, preserve existing projects and leave deployment to the operator."
 tags: [sty, inventory, install]
 weight: 12
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-12<br>
-> **Status:** Implemented in [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1). See the [release history](/release/) for availability.<br>
-> **Host and playbook scope:** Implemented in [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004). See [release history](/release/) for availability.<br>
-> **Empty PKI directories in release archives:** [`f31be2f`](https://github.com/pgsty/pig/commit/f31be2f28ea64f62d86d64ce1d60531860826211) implements this check. Release pending.<br>
+> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Implemented in [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1).<br>
+> **Host and playbook scope:** Implemented in [`6d764c3`](https://github.com/pgsty/pig/commit/6d764c339bebe28905cafcff83640780d14ea004).<br>
+> **Empty PKI directories in release archives:** [`f31be2f`](https://github.com/pgsty/pig/commit/f31be2f28ea64f62d86d64ce1d60531860826211) implements this check.<br>
 > **Current reference:** [pig sty setup](/sty/#sty-setup) and [Inventory sources](/inventory/#source-selection)<br>
 > **Scope:** Prepare one standard Pigsty project on a controller through local verification.
 

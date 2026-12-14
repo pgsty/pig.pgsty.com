@@ -2,7 +2,7 @@
 title: "From Human-Friendly to Agent-Native: PIG's CLI Contract"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "How PIG separates terminal text, structured results, execution plans, and environment context."
 tags: [cli]
 weight: 10
@@ -12,7 +12,7 @@ draft: false
 
 > **Decision date:** 2026-02-12<br>
 > **Status:** Released in [pig v1.1.0](/release/pig-1.1.0/) and refined in [pig v1.10.0](/release/pig-1.10.0/). The 2026-11-11 output refinements from [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) shipped in [pig v1.11.0](/release/pig-1.11.0/). The collection, output, and input validation refinements through 2026-12-05 shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
-> **2026-12-12 and 2026-12-13:** Implemented locally. See [verification](#verification) for the revisions.<br>
+> **2026-12-12 and 2026-12-13:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). See [verification](#verification) for the revisions.<br>
 > **Current reference:** [`pig` command overview](/cmd/)<br>
 > **Scope:** PIG-owned commands and their machine-consumption contract; opaque passthrough commands keep their native interface.
 

@@ -2,7 +2,7 @@
 title: "编辑声明，保留文档：无损 Pigsty Inventory"
 linkTitle: "无损 Inventory"
 date: 2026-07-18
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "为什么 pig inventory 将 YAML 语义与源字节分离，让局部编辑能够保留注释、顺序、锚点与格式。"
 tags: [inventory, sty]
 weight: 50
@@ -13,12 +13,13 @@ draft: false
 > **决策日期：** 2026-07-18<br>
 > **状态：** 已实现并随 [pig v1.6.0](/zh/release/pig-1.6.0/) 发布；2026-10-16 至 2026-10-17 的验收修订已随 [pig v1.10.0](/zh/release/pig-1.10.0/) 发布。 PostgreSQL 成员标识继承和数据库 schema 映射已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
 > **此前修订：** 2026-11-12 的 CMDB 标量修复在 [`f569d0d`](https://github.com/pgsty/pig/commit/f569d0d4f75e39942baf393a224f21a617b29699) 中实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）。多行编辑和导出校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
-> **集群标识和主库计数：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现（Implemented），尚未发布。<br>
-> **声明摘要与草稿判断：** 已在 [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
-> **节点总览与模块详情** 已于 2026-12-13 在 [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) 中实现（Implemented），尚未发布。<br>
-> **多参数查询与跨模块按名称查看集群** 已于 2026-12-13 在 [`a756bc4`](https://github.com/pgsty/pig/commit/a756bc43d2306061a2ea82aed0e4ba9a4cf4aee4) 中实现（Implemented），尚未发布。<br>
-> **PostgreSQL 参数与对象校验** 已在 [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) 实现（Implemented），尚未发布。<br>
-> **命令命名** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现（Implemented），尚未发布。[`inv info`](/zh/inventory/#inv-status-list-show) 确认来源，[`inv desc`](/zh/inventory/#inv-desc) 查看实例与参数，[`sty check`](/zh/sty/#sty-check) 检查部署条件。<br>
+> **集群标识和主库计数：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现。<br>
+> **声明摘要与草稿判断：** 已在 [`a30cb3d`](https://github.com/pgsty/pig/commit/a30cb3d2a4ceee4d336d79919e52d06ffb6de713) 实现。<br>
+> **节点总览与模块详情** 已于 2026-12-13 在 [`497487a`](https://github.com/pgsty/pig/commit/497487a7de963ddaa37b4f96ffea5a8e7cdd6f09) 中实现。<br>
+> **多参数查询与跨模块按名称查看集群** 已于 2026-12-13 在 [`a756bc4`](https://github.com/pgsty/pig/commit/a756bc43d2306061a2ea82aed0e4ba9a4cf4aee4) 中实现。<br>
+> **PostgreSQL 参数与对象校验** 已在 [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) 实现。<br>
+> **命令命名** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现。[`inv info`](/zh/inventory/#inv-status-list-show) 确认来源，[`inv desc`](/zh/inventory/#inv-desc) 查看实例与参数，[`sty check`](/zh/sty/#sty-check) 检查部署条件。<br>
+> **清单校验、摘要与命令命名：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
 

@@ -2,7 +2,7 @@
 title: "把 Pigsty 控制节点引导设计成可恢复事务"
 linkTitle: "原生 sty boot"
 date: 2026-08-14
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "为什么 pig sty boot 在提权前解析来源、分离硬失败与收尾告警，并在软件源准备失败时恢复仓库定义。"
 tags: [sty, repo, install]
 weight: 90
@@ -13,8 +13,9 @@ draft: false
 > **决策日期：** 2026-08-14<br>
 > **状态：** 已实现并随 [pig v1.8.0](/zh/release/pig-1.8.0/) 发布。2026-11-11 的离线来源修订在 [`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20) 实现，已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。<br>
 > 2026-12-11 的 SSH 修订已在 [`7f38447`](https://github.com/pgsty/pig/commit/7f3844738160cb5805bd74812c643fe01c742319) 实现，新建密钥默认使用 P-384，已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
-> 2026-12-12 的在线仓库签名约束已在 [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1) 实现，发布情况见[发布历史](/zh/release/)。<br>
-> **项目选择：** 已在 [`20fb724`](https://github.com/pgsty/pig/commit/20fb7241046fe91d14d0f00972b18904c681a588) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
+> 2026-12-12 的在线仓库签名约束已在 [`4f9a25c`](https://github.com/pgsty/pig/commit/4f9a25c62986cd537635cfaf789b210ecd6fb6d1) 实现。<br>
+> **项目选择：** 已在 [`20fb724`](https://github.com/pgsty/pig/commit/20fb7241046fe91d14d0f00972b18904c681a588) 实现。<br>
+> **在线仓库签名与项目选择：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布。<br>
 > **当前参考：** [`pig sty boot`](/zh/sty/#sty-boot)<br>
 > **范围：** 准备 Pigsty 控制节点及其软件来源，不包括部署数据库集群。
 

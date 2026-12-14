@@ -2,7 +2,7 @@
 title: "从面向人类到 Agent-Native：PIG 的 CLI 契约"
 linkTitle: "Agent-Native CLI"
 date: 2026-02-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "PIG 如何分别提供终端文本、结构化结果、执行计划与环境上下文。"
 tags: [cli]
 weight: 10
@@ -12,7 +12,7 @@ draft: false
 
 > **决策日期：** 2026-02-12<br>
 > **状态：** 随 [pig v1.1.0](/zh/release/pig-1.1.0/) 发布，并在 [pig v1.10.0](/zh/release/pig-1.10.0/) 中完成验收修订。2026-11-11 的输出修订（[`a95f37f`](https://github.com/pgsty/pig/commit/a95f37f7af430c447953537dd70bdd5b77030a20)）已随 [pig v1.11.0](/zh/release/pig-1.11.0/) 发布。截至 2026-12-05 的采集、输出和输入校验修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
-> **2026-12-12 和 2026-12-13 修订：** 已在本地实现（Implemented），提交见[验证章节](#verification)。<br>
+> **2026-12-12 和 2026-12-13 修订：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布，提交见[验证章节](#verification)。<br>
 > **当前参考：** [`pig` 命令总览](/zh/cmd/)<br>
 > **范围：** PIG 命令的自动化接口，以及外部工具的原生透传接口。
 

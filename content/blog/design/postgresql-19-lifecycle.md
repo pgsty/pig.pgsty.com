@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-11-21<br>
 > **Status:** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). Mimus package aliases and same-major instance control shipped in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
+> **Preserving TimescaleDB in PG 19 templates:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
 > **Current reference:** [`pig ext`](/ext/), [`pig repo`](/repo/), [`pig build`](/build/), [`pig sty`](/sty/), [`pig pg tune`](/pg/#pg-tune)<br>
 > **Scope:** Active PostgreSQL major window, default major selection, legacy explicit version operations, repository modules, build toolsets, Pigsty template mutations, and version-gated tuning parameters.
 

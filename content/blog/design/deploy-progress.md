@@ -2,7 +2,7 @@
 title: "Showing Pigsty deployment progress from Ansible events"
 linkTitle: "Deployment progress"
 date: 2026-12-12
-lastmod: 2026-12-13
+lastmod: 2026-12-14
 description: "How pig sty deploy tracks a single Ansible run, displays progress and saves the original output for diagnosis."
 tags: [sty, cli]
 weight: 104
@@ -11,9 +11,9 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-12<br>
-> **Status:** Event collection implemented in [`e3a8ceb`](https://github.com/pgsty/pig/commit/e3a8cebe66f6ca59f382f316580c56a30522f1b0). Release pending.<br>
-> **Static preview and empty recaps:** Implemented in [`f897da3`](https://github.com/pgsty/pig/commit/f897da3a1f8a1c1326c3ae46b579f44c54d3bc19). See [release history](/release/) for availability.<br>
-> **Task display revision:** On 2026-12-13, [`5ce4a1d`](https://github.com/pgsty/pig/commit/5ce4a1d0d704ba56fdc55937b4a174f4cc145621) added the host table and repository sampling. [`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) updated verbosity and post-deployment checks. Release pending.<br>
+> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Event collection implemented in [`e3a8ceb`](https://github.com/pgsty/pig/commit/e3a8cebe66f6ca59f382f316580c56a30522f1b0).<br>
+> **Static preview and empty recaps:** Implemented in [`f897da3`](https://github.com/pgsty/pig/commit/f897da3a1f8a1c1326c3ae46b579f44c54d3bc19).<br>
+> **Task display revision:** On 2026-12-13, [`5ce4a1d`](https://github.com/pgsty/pig/commit/5ce4a1d0d704ba56fdc55937b4a174f4cc145621) added the host table and repository sampling. [`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) updated verbosity and post-deployment checks.<br>
 > **Current reference:** [`pig sty deploy`](/sty/#sty-deploy)<br>
 > **Scope:** Progress, terminal output and the recap of one deployment on the controller.
 
@@ -209,5 +209,4 @@ to check path handling, signal forwarding and the final recap independently of a
 
 ## Status {#status}
 
-Implemented and verified locally. The [release history](/release/) records which versions ship
-this behavior.
+The task display and post-deployment checks shipped in [PIG v1.14.0](/release/pig-1.14.0/).
