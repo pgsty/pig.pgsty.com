@@ -2,7 +2,7 @@
 title: "危险操作只有一套语法：PIG 运维 CLI 安全契约"
 linkTitle: "运维 CLI 安全"
 date: 2026-07-02
-lastmod: 2026-12-14
+lastmod: 2026-12-15
 description: "PIG 如何分离底层原语与编排器、显式表达破坏性意图，并防止别名或结构化输出改变操作含义。"
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -15,6 +15,7 @@ draft: false
 > **此前发布：** 2026-11-12 的目标隔离与校验修复已随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布（Released）；2026-11-27 至 2026-12-05 的修订已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布，实现提交见[验证章节](#verification)。<br>
 > **2026-12-12 和 2026-12-13 修订：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布，提交见[验证章节](#verification)。<br>
 > **删除预览与确认：** 已在 [`c05d802`](https://github.com/pgsty/pig/commit/c05d80289109256125f8b78e8bb8523809db0273) 实现。<br>
+> **2026-12-15** XID 校验已在 [`139d40c`](https://github.com/pgsty/pig/commit/139d40c8c45c65b8fddf3d8aa94296c28bfabb4e) 实现（Implemented），发布情况见[发布历史](/zh/release/)。<br>
 > **当前参考：** [`pig pg`](/zh/pg/)、[`pig pb`](/zh/pb/)、[`pig pitr`](/zh/pitr/)、[`pig do`](/zh/do/)、[`pig build`](/zh/build/)、[`pig repo`](/zh/repo/) 与 [`pig ext`](/zh/ext/)<br>
 > **范围：** PIG 实现的运维命令；透明上游命令继续采用上游的确认与退出行为。
 
@@ -44,6 +45,14 @@ PostgreSQL 停止、恢复、重新启动与恢复后指引。任何别名都不
   只拒绝 libpq 连接串语法，并在生成命令时保留位置参数边界。
 
 ## 契约 {#contract}
+
+[`pb restore`](/zh/pb/#pb-restore) 和 [`pitr`](/zh/pitr/#recovery-target) 在生成计划或执行恢复前共用同一处 `--xid` 校验。
+事务 ID 必须是 1 到 4294967295 之间的十进制整数，不能有前导零。
+[PIG v1.14.0](https://github.com/pgsty/pig/blob/d68b46dbc6cce53b301dbea95132b759a488578e/cli/pgbackrest/restore.go#L116-L120)
+按十进制校验事务 ID，却将[原始字符串](https://github.com/pgsty/pig/blob/d68b46dbc6cce53b301dbea95132b759a488578e/cli/pgbackrest/restore.go#L410-L411)传给了 pgBackRest。
+[PostgreSQL 18](https://github.com/postgres/postgres/blob/REL_18_0/src/backend/access/transam/xlogrecovery.c#L4713-L4723)
+会自动判断 `recovery_target_xid` 的进制，把 `02000` 按八进制读成 1024。
+自动去掉前导零又会直接选中 2000。PIG 拒绝这种写法，让操作者明确指定目标事务。
 
 恢复或清理备份时必须确定唯一的 stanza。配置含多个 stanza 时，`pb restore`、`pb expire`、`pb delete` 和 `pitr` 均要求显式指定 `--stanza`。未能从多个 stanza 中确定目标时，计划不提供执行命令。过期预览只输出识别出的备份、WAL 和历史记录标识，遇到未知删除记录或警告时标为部分摘要。强制初始化会在删除 PGDATA 前检查用户传入的服务端参数和外部 WAL 目录。删除后初始化失败时，文本和结构化结果都会提示从备份恢复旧集群。 [恢复目标选择和备份过期预览](https://github.com/pgsty/pig/commit/c05bcc32491e97ac8e03aa063b32b81af93a47cc) · [初始化预检](https://github.com/pgsty/pig/commit/d3a774bd80a9595cfc151af5381b5c19da2a40a2)
 
@@ -238,6 +247,11 @@ Linux PostgreSQL 18.6 验收还检查私有 PGDATA、进程身份、跨用户写
 
 文本备份只调用一次备份命令。结构化备份成功但回读为空时，记录到一次备份和一次查询，结果码为 `140802`，退出码为 1，后续建议只包含只读检查。
 本轮测试未连接真实备份仓库。
+
+2026-12-15 用 PIG v1.14.0、pgBackRest 2.60.1 和 PostgreSQL 18.7 做旁路恢复，两条命令均复现了这个问题。
+计划和结果都显示 `02000`，回放日志和恢复出的数据却表明回放在事务 1024 提交后暂停。
+修复后，`go test ./cli/pgbackrest ./cmd -run XID -count=1` 验证了 `--plan` 和 `--yes` 均拒绝带前导零的值，退出码为 2。
+用同一份备份和 WAL 指定 `--xid 2000`，两条命令都恢复到了事务 2000。
 
 ## 当前状态 {#status}
 

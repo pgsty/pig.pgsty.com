@@ -76,8 +76,11 @@ PostgreSQL 到达目标后会关机。[恢复后操作](#post-recovery-actions) 
 | `--time` | `-t` | 指定时间，见[时间格式](#time-format) |
 | `--name` | | 用 `pg_create_restore_point()` 创建的还原点 |
 | `--lsn` | | WAL 位置，例如 `0/7C82CB8` |
-| `--xid` | | 事务 ID |
+| `--xid` | | 十进制事务 ID，范围为 `1` 到 `4294967295`，不能有前导零 |
 {.full-width}
+
+要恢复到事务 2000，请写 `--xid 2000`。如果所用的 PIG 版本接受 `02000`，PostgreSQL 可能按八进制解析，停在事务 1024。
+如果以前用过带前导零的事务 ID，请核对 PostgreSQL 恢复日志和恢复出的数据，确认回放实际停在哪里。
 
 ### 备份集与目标参数 {#backup-and-target-options}
 

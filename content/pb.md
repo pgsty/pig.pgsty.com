@@ -252,7 +252,7 @@ For this pause target, wait for `pg_get_wal_replay_pause_state()` to return `pau
 | `--time` | `-t` | Recover to a timestamp |
 | `--name` | | Recover to a named restore point |
 | `--lsn` | | Recover to an LSN |
-| `--xid` | | Recover to a transaction ID |
+| `--xid` | | Recover to a decimal transaction ID from `1` to `4294967295` without leading zeros |
 | `--set` | `-b` | Backup set to start from; combine with a target |
 | `--data` | `-D` | Target data directory. Defaults to the [directory resolved from the main config](#paths-and-privileges). |
 | `--exclusive` | `-X` | Stop just before the target instead of after it |

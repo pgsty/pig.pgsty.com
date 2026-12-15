@@ -79,8 +79,11 @@ Choose exactly one. Without a target, text mode prints help. JSON and YAML modes
 | `--time` | `-t` | A timestamp; see [time format](#time-format) |
 | `--name` | | A restore point created with `pg_create_restore_point()` |
 | `--lsn` | | A WAL position, such as `0/7C82CB8` |
-| `--xid` | | A transaction ID |
+| `--xid` | | A decimal transaction ID from `1` to `4294967295` without leading zeros |
 {.full-width}
+
+Use `--xid 2000` for transaction 2000. If your PIG version accepts `02000`, PostgreSQL can read it as octal and stop at transaction 1024.
+If you used a padded XID in a past restore, check the PostgreSQL recovery log and the restored rows to confirm where replay stopped.
 
 ### Backup and target options {#backup-and-target-options}
 

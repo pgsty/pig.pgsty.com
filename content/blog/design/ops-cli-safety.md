@@ -2,7 +2,7 @@
 title: "One Grammar for Dangerous Work: PIG's Operations CLI Safety Contract"
 linkTitle: "Operations CLI Safety"
 date: 2026-07-02
-lastmod: 2026-12-14
+lastmod: 2026-12-15
 description: "How PIG separates primitives from orchestrators, makes destructive intent explicit, and prevents aliases or structured output from changing operational meaning."
 tags: [cli, postgres, pgbackrest, pitr]
 weight: 40
@@ -15,6 +15,7 @@ draft: false
 > **Previous releases:** The 2026-11-12 target-isolation and validation fixes are Released in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0); the refinements from 2026-11-27 through 2026-12-05 shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). Implementation commits are listed under [verification](#verification).<br>
 > **2026-12-12 and 2026-12-13:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). See [verification](#verification) for the revisions.<br>
 > **Removal preview and confirmation:** Implemented in [`c05d802`](https://github.com/pgsty/pig/commit/c05d80289109256125f8b78e8bb8523809db0273).<br>
+> **2026-12-15** XID validation is implemented in [`139d40c`](https://github.com/pgsty/pig/commit/139d40c8c45c65b8fddf3d8aa94296c28bfabb4e). See the [release history](/release/) for availability.<br>
 > **Current reference:** [`pig pg`](/pg/), [`pig pb`](/pb/), [`pig pitr`](/pitr/), [`pig do`](/do/), [`pig build`](/build/), [`pig repo`](/repo/), and [`pig ext`](/ext/)<br>
 > **Scope:** PIG-owned operational commands; transparent upstream commands retain upstream confirmation and exit behavior.
 
@@ -53,6 +54,14 @@ rendering used different definitions of success.
   the positional boundary when generating commands.
 
 ## Contract {#contract}
+
+[`pb restore`](/pb/#pb-restore) and [`pitr`](/pitr/#recovery-target) share one check for `--xid` before planning or execution.
+The value must be a decimal integer from 1 through 4294967295 without leading zeros.
+[PIG v1.14.0](https://github.com/pgsty/pig/blob/d68b46dbc6cce53b301dbea95132b759a488578e/cli/pgbackrest/restore.go#L116-L120)
+checked the number in base ten but [passed the original text](https://github.com/pgsty/pig/blob/d68b46dbc6cce53b301dbea95132b759a488578e/cli/pgbackrest/restore.go#L410-L411) to pgBackRest.
+[PostgreSQL 18](https://github.com/postgres/postgres/blob/REL_18_0/src/backend/access/transam/xlogrecovery.c#L4713-L4723)
+infers the base of `recovery_target_xid`. It reads `02000` as octal, selecting transaction 1024.
+Stripping zeros would silently choose 2000. Rejecting the input lets the operator specify the intended transaction.
 
 Recovery and backup deletion require an unambiguous stanza. With several stanzas, `pb restore`, `pb expire`, `pb delete` and `pitr` require `--stanza` before execution. A plan with ambiguous stanza selection omits execution commands. Expiration previews mark unrecognized removals or warnings as partial and report only recognized backup, WAL and history identifiers. Forced PostgreSQL initialization checks user-supplied server settings and the external WAL directory before removing PGDATA. If initialization later fails after removal, both text and structured results tell the operator to restore the previous cluster from backup. [Stanza selection and expiration](https://github.com/pgsty/pig/commit/c05bcc32491e97ac8e03aa063b32b81af93a47cc) · [Initialization preflight](https://github.com/pgsty/pig/commit/d3a774bd80a9595cfc151af5381b5c19da2a40a2)
 
@@ -292,6 +301,11 @@ and the structured command stopped before invoking it. Invalid shutdown modes ex
 A text backup ran once with no follow-up query. In machine formats, a successful backup followed by an empty result
 produced one backup call, one query, code `140802`, exit status 1 and a read-only next action.
 These checks did not exercise a live backup repository.
+
+On 2026-12-15, side restores with both commands reproduced the mismatch on PIG v1.14.0, pgBackRest 2.60.1 and PostgreSQL 18.7.
+The plan and result showed `02000`. The replay log and restored rows showed that recovery paused after transaction 1024.
+After the fix, `go test ./cli/pgbackrest ./cmd -run XID -count=1` verified that both `--plan` and `--yes` reject the padded value with exit 2.
+Both commands restored through transaction 2000 with `--xid 2000` using the same backup and WAL.
 
 ## Current status {#status}
 
