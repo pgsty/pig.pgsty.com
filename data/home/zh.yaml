@@ -18,7 +18,7 @@ hero:
   title_size: 4.1rem
   # prettier-ignore
   lead: 按扩展名解析包名，调用 apt 或 dnf 安装<br>一个命令行管理实例、Patroni 与备份恢复
-  note: PIG v1.14.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
+  note: PIG v1.14.1 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
   image:
     light: img/pig-hero-zh-light.svg
     dark: img/pig-hero-zh-dark.svg
@@ -43,8 +43,8 @@ hero:
       icon: fa-solid fa-book-open
       style: ghost
   detail:
-    label: 查看 PIG v1.14.0 发布注记
-    url: release/pig-1.14.0/
+    label: 查看 PIG v1.14.1 发布注记
+    url: release/pig-1.14.1/
     icon: fa-solid fa-tag
 
 metrics:
@@ -54,7 +54,7 @@ metrics:
   desc: 内置扩展元数据目录，统一映射 PGDG 与 Pigsty 原生软件包。
   columns: 4
   items:
-    - value: "636"
+    - value: "637"
       icon: fa-solid fa-cubes
       label: 扩展目录条目
       desc: 扩展与 SQL 工具
@@ -182,7 +182,7 @@ extensions:
   class: pig-home-extensions
   eyebrow: 扩展目录
   title: 主流 PostgreSQL 扩展，开箱即装
-  desc: 在 [Pigsty 扩展目录](https://pigsty.cc/ext/list/)中按发行版与架构查看全部 636 个条目的可用性。
+  desc: 在 [Pigsty 扩展目录](https://pigsty.cc/ext/list/)中按发行版与架构查看全部 637 个条目的可用性。
   layout: marquee
   rows: 2
   speed: slow

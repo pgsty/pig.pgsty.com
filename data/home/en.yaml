@@ -18,7 +18,7 @@ hero:
   title_size: 4.1rem
   # prettier-ignore
   lead: Install PostgreSQL and extensions by name.<br>Manage instances, Patroni, backups, and PITR.
-  note: PIG v1.14.0 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
+  note: PIG v1.14.1 · PostgreSQL 15–19 · EL / Debian / Ubuntu · Apache-2.0
   image:
     light: img/pig-hero-light.svg
     dark: img/pig-hero-dark.svg
@@ -44,8 +44,8 @@ hero:
       icon: fa-solid fa-book-open
       style: ghost
   detail:
-    label: What's new in PIG v1.14.0
-    url: release/pig-1.14.0/
+    label: What's new in PIG v1.14.1
+    url: release/pig-1.14.1/
     icon: fa-solid fa-tag
 
 metrics:
@@ -55,7 +55,7 @@ metrics:
   desc: One embedded catalog mapping extension names across PGDG and Pigsty native repositories.
   columns: 4
   items:
-    - value: "636"
+    - value: "637"
       icon: fa-solid fa-cubes
       label: Catalog Entries
       desc: Extensions & SQL utilities
@@ -183,7 +183,7 @@ extensions:
   class: pig-home-extensions
   eyebrow: Extension Catalog
   title: Popular extensions, ready to install
-  desc: Browse all 636 entries with per-distro availability in the [Pigsty Extension Catalog](https://pigsty.io/ext/list/).
+  desc: Browse all 637 entries with per-distro availability in the [Pigsty Extension Catalog](https://pigsty.io/ext/list/).
   layout: marquee
   rows: 2
   speed: slow
