@@ -106,6 +106,9 @@ pig ext list --pkg               # 只列目录中标为软件包主条目的记
 
 #### 目录计数 {#catalog-count}
 
+PIG 按需读取扩展目录。`pig inv desc`、`pig sty template` 等命令启动时无需解析内嵌 CSV。
+扩展命令仍会在读取配置后加载选定的目录，本地缓存缺失或无效时回退到内嵌版本。
+
 当前扩展目录共 {{< param pgext_count >}} 条记录，包括扩展本身、`pg_relation_sql` 这类打包发布的 SQL 工具，
 以及已移除扩展的保留记录。所以并非每个条目都能 `CREATE EXTENSION`，也并非每个条目在所有平台上都有包。
 

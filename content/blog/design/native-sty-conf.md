@@ -2,7 +2,7 @@
 title: "Compile, Validate, Then Commit: The Native sty conf Pipeline"
 linkTitle: "Native sty conf"
 date: 2026-02-18
-lastmod: 2026-12-14
+lastmod: 2026-12-16
 description: "Why pig sty conf treats Inventory generation as a bounded compiler pipeline with path safety, structural mutations, secret discipline, and atomic output."
 tags: [sty, inventory]
 weight: 15
@@ -15,6 +15,7 @@ draft: false
 > **Scoped package substitutions:** Implemented in [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) on 2026-12-12.<br>
 > **Replacement consent and candidate files:** Implemented in [`c9f6564`](https://github.com/pgsty/pig/commit/c9f65643711dd72e836f6eb6ba57e707c46a21ef).<br>
 > **Package substitutions, replacement consent and candidate files:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
+> **2026-12-15 revision** Complete validation before publication and explicit probe scope. Released in [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1).<br>
 > **Current reference:** [`pig sty conf`](/sty/#sty-conf)<br>
 > **Scope:** Generating one validated static Inventory from a trusted Pigsty template; not arbitrary YAML transformation.
 
@@ -103,6 +104,10 @@ A detected concurrent edit returns 9. Candidate comparisons retain the active se
 `--pg` and `-v` or `--version` select the same major and cannot be combined. `conf` maps by final octet even across gaps. `setup` accepts consecutive host keys. Report substitutions, declared hosts and actual bindings separately.
 See [deployment scope](/design/sty-deployment-flow/) for the distinction.
 
+Require complete Inventory validation after the final template mutation. A fragment can temporarily lack a primary, but publishing that state as ready would contradict [validation](/inventory/#inv-validate). Use the same rule for a locally available setup candidate. Preserve the existing file on validation failure and recheck its revision under the [writer lock](/design/lossless-inventory/#contract) before replacement.
+
+Skip both localhost and admin-address SSH and sudo probes for `conf -s` or `build/*`. Controller preparation during `setup` has its own scope.
+
 ## Consequences {#impact}
 
 Use `sty conf` to generate a new Inventory from a known template. Use the lossless
@@ -116,6 +121,8 @@ documented order; an explicit path is the stable choice when the template tree c
 The resolver does not invent a compatibility alias from `fork/mysql` to `fork/halo`.
 
 ## Verification and evolution {#verification}
+
+Test a replica-only template with both absent and existing output files. Verify zero local and admin SSH or sudo probes in skip mode and ensure ordinary templates still follow the configured preflight.
 
 The native configure direction was first recorded on 2026-02-18. The production refinement landed with
 [`74e084e`](https://github.com/pgsty/pig/commit/74e084e), and the final contract synchronization

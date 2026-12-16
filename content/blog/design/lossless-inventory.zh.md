@@ -2,7 +2,7 @@
 title: "编辑声明，保留文档：无损 Pigsty Inventory"
 linkTitle: "无损 Inventory"
 date: 2026-07-18
-lastmod: 2026-12-14
+lastmod: 2026-12-16
 description: "为什么 pig inventory 将 YAML 语义与源字节分离，让局部编辑能够保留注释、顺序、锚点与格式。"
 tags: [inventory, sty]
 weight: 50
@@ -20,6 +20,7 @@ draft: false
 > **PostgreSQL 参数与对象校验** 已在 [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238) 实现。<br>
 > **命令命名** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现。[`inv info`](/zh/inventory/#inv-status-list-show) 确认来源，[`inv desc`](/zh/inventory/#inv-desc) 查看实例与参数，[`sty check`](/zh/sty/#sty-check) 检查部署条件。<br>
 > **清单校验、摘要与命令命名：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布。<br>
+> **2026-12-15 修订** 静态组覆盖、带类型的比较与并发写入。已随 [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1) 发布。<br>
 > **当前参考：** [`pig inventory`](/zh/inventory/)<br>
 > **范围：** 静态 Pigsty Inventory 的查看、局部编辑、校验、比较与安全写入。
 
@@ -157,6 +158,13 @@ etcd 和 Vault 根据清单里的投票成员数推算 Raft 法定人数。未�
 只在主机键和管理地址查找这些位置。在标量中检查已知样例密码，跳过注释。草稿仍可编辑。
 `sty check` 在草稿上跳过远端探测，若没有其他错误则返回 `200708`，退出 8。
 
+完整静态清单的投影应覆盖与 `all` 同级的组。遍历时把它们视为 `all` 的隐含成员，编辑时保留原始路径。同一台主机跨组只计一次。
+映射键按解析后的标量身份比较，序列中的映射也适用。数字键与加引号的字符串键可以拼写相同。解析为相同布尔值的不同写法应视为等价。
+
+省略选择器可以表示整份文件。显式空白必须在查找来源前拒绝。补全只提供模块名、能唯一确定的字面集群名和能明确定位的键，不能为补全执行动态来源。
+
+仅靠原子替换，两个编辑者都可能基于同一旧版本提交。[编辑](/zh/inventory/#inv-edit)时，在提交阶段锁定原文件，再核对文件身份和内容，持锁直到替换结束。遇到冲突时保留片段，供用户手工合并。编辑器打开期间不持锁。忽略协作锁的其他写入者仍可能干扰保存。
+
 ## 影响 {#impact}
 
 编辑器比普通 YAML marshal 更复杂；当无法证明源文件保真时，一些语法有效的片段也会被有意拒绝。
@@ -166,6 +174,8 @@ Inventory 可以包含自定义凭据字段，无法仅凭字段名可靠脱敏�
 用 `show` 查看所选声明的原始文本。结构化查询和校验结果省略任意变量的取值。
 
 ## 验证与演进 {#verification}
+
+验收覆盖同级组、嵌套组、列表中的数字键和两个独立进程的同时编辑。修改不同键时，每一项已确认成功的写入都须保留。即使内容相同，替换文件身份也应让正在编辑的旧副本失效。
 
 用 `go test ./cmd -run 'InventoryDesc|InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'`
 核对新旧入口在帮助中的可见性、选项映射、结果类型和退出码。

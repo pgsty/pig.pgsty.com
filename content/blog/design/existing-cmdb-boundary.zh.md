@@ -2,7 +2,7 @@
 title: "复用 Pigsty 已经拥有的 CMDB"
 linkTitle: "既有 CMDB 边界"
 date: 2026-07-18
-lastmod: 2026-12-06
+lastmod: 2026-12-16
 description: "PIG 如何复用 Pigsty 既有 PostgreSQL CMDB，并撤销重复的版本存储设计。"
 tags: [inventory, sty]
 weight: 60
@@ -12,6 +12,7 @@ draft: false
 
 > **决策日期：** 2026-07-18<br>
 > **状态：** 适配器随 [v1.6.0](/zh/release/pig-1.6.0/) 发布，仍为实验功能。事务内的加载核验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。早期版本存储设计已被取代。<br>
+> **2026-12-15 修订** 显式数据库选择与文件写入。已随 [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1) 发布。<br>
 > **当前参考：** [`pig inventory cmdb`](/zh/inventory/)<br>
 > **范围：** 与 Pigsty 既有 CMDB 交换声明，而不是再设计一个配置数据库。
 
@@ -50,6 +51,10 @@ schema、装载脚本、动态 Inventory 投影和数据源切换行为。
 - 无法识别的可执行 Inventory source 一律拒绝，不擅自重写；
 - 整个命令族继续明确标记为实验功能。
 
+显式传入空白数据库选项时，在读取环境变量前拒绝。计划中的后续命令应保留项目目录。使用显式数据库参数时，只提示沿用原目标，不打印连接信息。
+
+CMDB 健康和文件声明一致是两个独立的判断。[`check FILE`](/zh/inventory/#inv-cmdb) 保留既有退出码，在消息和 `equivalent` 中说明差异。`dump` 可以创建或替换文件，因此应标为写操作。替换时与其他清单写入者互斥。如果导出期间目标从无到有，应拒绝覆盖。
+
 ## 影响 {#impact}
 
 修订移除了重复的版本存储实现，也减少了维护工作。
@@ -58,6 +63,8 @@ schema、装载脚本、动态 Inventory 投影和数据源切换行为。
 它同时继承既有系统的限制：`init` 需要运维人员自行备份，装载声明属于替换操作，而不是协同版本控制。
 
 ## 验证与演进 {#verification}
+
+用独立数据库验证显式空目标不会改变声明。分别测试文件不一致、重复导出无变化和另一个写入者持锁时的强制导出。
 
 纠正后的边界记录在 [`ba6e678`](https://github.com/pgsty/pig/commit/ba6e678)。
 废弃实现由 [`e0f73ed`](https://github.com/pgsty/pig/commit/e0f73ed) 删除，

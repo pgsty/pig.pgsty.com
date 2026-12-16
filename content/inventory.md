@@ -55,6 +55,9 @@ Every PIG command that reads the Inventory, including [`pig sty deploy`](/sty/#s
 
 Select the Pigsty directory with `-H, --home`, `PIGSTY_HOME`, or the `home` configuration key, in that order. Each accepts `~/` and resolves relative paths from the caller's working directory. PIG searches `~/pigsty` only when all three are unset. An explicit `-i` can select a file outside that directory.
 
+Omit an option to use its default. Explicitly empty or whitespace-only `-H`, `-i`, `-d` on CMDB commands, and positional selectors fail with exit code 2.
+Use local paths for the project and Inventory. PIG checks the source type before opening it, so a named pipe needs no writer to finish discovery.
+
 `pig inv info` identifies dynamic sources. Content inspection and editing require a static YAML file.
 [`pig do`](/do/) can also pass a directory or script to Ansible. [`pig sty deploy`](/sty/#sty-deploy) requires a regular file.
 
@@ -63,6 +66,10 @@ Select the Pigsty directory with `-H, --home`, `PIGSTY_HOME`, or the `home` conf
 ## inv desc {#inv-desc}
 
 Use `pig inv desc`, `pig inv d` or `pig inv de` to read one static Inventory. With no arguments, each shows the instances on every node.
+The node table counts a host once across `all.hosts`, nested groups and top-level groups alongside `all`.
+A draft shows its review reasons above the table. Shell completion offers modules and unambiguous cluster names from a local static file.
+A unique close spelling can appear in a text error. PIG never applies the suggestion automatically.
+
 Pass a module or cluster name to inspect its declared members and settings. Use [`pig inv df FILE`](#inv-diff) to compare two files.
 
 ```bash
@@ -195,6 +202,9 @@ pig inv e pg-meta.vars.pg_databases  # a nested key
 pig inv e 'pg-meta.hosts["10.10.10.10"]' # a key that contains dots, such as an IP
 ```
 
+With shell completion enabled, try Tab after `pig inv edit vars.`. The suggestions for `list`, `show` and `edit` use unambiguous keys from local static YAML. Completion skips dynamic sources and omits scalar values.
+Omit the selector to edit the entire file. An explicit `''` is an error.
+
 ## inv edit {#inv-edit}
 
 Open the selected fragment in `$EDITOR`, then write it back into the file. The rest of the file,
@@ -217,8 +227,11 @@ kept and so is your temporary copy, so you can fix it and try again. If another 
 the file while you were editing, PIG refuses to overwrite it. Strings that YAML would otherwise
 reinterpret, such as `"1:30"`, `"010"`, or dates, keep their quotes.
 
-The file is replaced atomically, owned by the user who ran the command, and readable only by that
-user (mode `0600`). Run `edit` as the account that runs Ansible, usually the Pigsty admin user, not
+At save time PIG takes a short lock and rechecks the file identity and contents before replacing it.
+On conflict, reopen the latest file and merge your changes from the retained fragment at the reported path.
+Treat that fragment as sensitive. Other editors may ignore the lock.
+
+The atomic replacement belongs to the user who ran the command. Its mode is `0600` or the original owner's stricter permissions. Run `edit` as the account that runs Ansible, usually the Pigsty admin user, not
 through `sudo`; otherwise the file ends up owned by root.
 
 ## inv validate {#inv-validate}
@@ -287,6 +300,10 @@ pig inv diff other.yml
 pig inv df -i current.yml other.yml -o json
 ```
 
+Text output counts additions, removals and replacements. `0 changes` means the declarations compare equal.
+Mapping keys retain their YAML types, including inside lists. Changing the integer key `6379` to the string key `"6379"` is visible.
+Unquoted `no` and `false` resolve to the same boolean.
+
 ## inv cmdb (experimental) {#inv-cmdb}
 
 Pigsty can keep its Inventory in PostgreSQL instead of `pigsty.yml`, using the `pigsty` and `pglog`
@@ -318,6 +335,11 @@ pig inv cmdb disable             # switch back to pigsty.yml
 > replaces every declaration row in the CMDB. Back up anything you need first. Both preview with
 > `--plan`, ask for confirmation before replacing data, and require `--yes` in scripts; see [plans
 > and confirmation](/cmd/#plan-and-confirm).
+
+`check FILE` can exit 0 with differing declarations when the CMDB health checks pass. For equality, require both success and `data.equivalent == true` in JSON or YAML.
+Plan commands preserve the selected project with `-H`. If you supplied `-d`, rerun your original command with the same target. PIG omits the connection from suggestions.
+
+Command metadata classifies `dump` as an action because `dump FILE` writes a local file. A conflicting writer can prevent replacement even with `--force`.
 
 `dump` keeps long plain strings on one YAML line. It parses the generated file and checks that the declaration matches the CMDB before writing it.
 

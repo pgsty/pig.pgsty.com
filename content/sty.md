@@ -63,6 +63,9 @@ PIG reads the project's `conf/` using the [conf lookup order](#template-and-outp
 Without a local template directory, it shows a short list of built-in examples. Check the project's own files after installation.
 This command performs no downloads and runs no Ansible processes.
 
+Use Tab to complete a template name after `sty template`, `sty conf` or `sty setup`. Completion uses the selected project's catalog and the `--pg` filter.
+For a project template, the detail view warns about example hosts left after filling every slot. If it detects custom credentials, choose `--generate` or `--generate=false` explicitly for `setup`.
+
 `HOSTS` counts distinct declared hosts. `IP SLOTS` counts the addresses `setup` can fill in sequence.
 For example, `ha/citus` can declare 13 hosts with just one consecutive address slot. Edit the other addresses in the Inventory.
 `--pg` filters for selectable PostgreSQL majors. The target OS must also have suitable packages.
@@ -280,7 +283,7 @@ The command fills in host addresses, region, PostgreSQL version and passwords as
 pig sty conf -g                 # default template (meta), random passwords
 pig sty conf rich -g            # another template
 pig sty conf ha/trio -g --ip 10.0.0.10,10.0.0.11,10.0.0.12
-pig sty conf rich --pg 17       # PostgreSQL 17 instead of the template default
+pig sty conf rich --pg 19       # PostgreSQL 19 with TimescaleDB
 pig sty conf -m                 # China-region mirrors
 pig sty conf -s                 # keep placeholder IPs, skip SSH/sudo checks
 pig sty conf full -g -O ha.yml  # write to another file
@@ -368,10 +371,12 @@ PIG writes generated passwords only to the selected file. Command output lists t
 
 ### Preflight and validation {#preflight-and-validation}
 
-Before writing, conf checks the operating system, package manager, controller resources, SSH to
-the admin IP, sudo, and Ansible. These problems are reported as warnings. Argument, template, and
-validation errors stop the command. The result must pass [inventory
-validation](/inventory/#inv-validate), and also `ansible-inventory` parsing when Ansible is installed.
+`conf` checks the operating system, package manager, controller resources and Ansible. By default it also checks SSH and sudo locally and at the admin address.
+`conf -s` and `build/*` templates skip both sets of SSH and sudo probes. `setup -s` still prepares the controller.
+
+Before publication, the candidate must pass [complete Inventory validation](/inventory/#inv-validate) and, when installed, `ansible-inventory` parsing.
+For example, if a statically identified PostgreSQL cluster has only replicas, PIG reports the invalid primary count and leaves the destination untouched.
+A concurrent edit can stop replacement even with `--force`. Review the current file before retrying.
 
 ### Structured output {#conf-structured-output}
 
@@ -413,6 +418,9 @@ A [draft](/inventory/#inv-desc) returns nonzero and `ready=false` even if valida
 Local checks and the requested Ansible parse still run. Network, SSH and sudo probes are skipped.
 Use [`pig sty status`](#sty-status) for service checks after deployment.
 
+When the remaining issue is a draft, follow the three suggested commands to inspect the nodes, edit the file and repeat the local check.
+These `next_actions` retain the selected project and file, including paths with spaces. The retry keeps an explicitly requested Ansible parse and omits network, SSH and sudo probes.
+
 In JSON and YAML, read `data.ready` together with `data.profiles`. A passing `local` check alone gives no evidence of remote access.
 The result type remains `pig.inventory.check/v1`.
 
@@ -437,9 +445,10 @@ The only explicit choices are `deploy.yml`, `slim.yml` and `infra.yml`. Template
 
 A preview uses the same project, [Inventory source](/inventory/#source-selection) and arguments as execution.
 It reads local files without running an Inventory script, invoking Ansible, contacting hosts or creating a deployment log.
-`inventory hosts` counts declared IPv4 hosts. `direct play targets` estimates direct members of simple plays, with `localhost` shown separately.
+The text plan leads with project, file, playbook and scope.
+`inventory hosts` counts distinct declared IPv4 hosts, including groups alongside `all`. `direct play targets` estimates direct members of simple plays, with `localhost` shown separately.
 The preview abbreviates long host lists. Use [`pig inv desc -o json`](/inventory/#inv-desc) for all members.
-Dynamic sources or complex selectors appear as `deferred`. Ansible resolves membership, conditions and delegation at execution.
+When dynamic sources, unresolved declarations, nested membership or complex selectors prevent a reliable count, the preview shows `deferred`. Ansible resolves membership, conditions and delegation at execution.
 The plan flags draft settings and static validation problems.
 
 > [!WARNING]
@@ -626,6 +635,9 @@ pig sty list 4    # from the latest stable 4.x release onward
 
 A version prefix matches whole components: `1.1` does not match `1.10`.
 
+For JSON or YAML, use `data.result.source` and `data.result.releases`. Releases follow the table order and contain `version`, `download_url` and, when available, `checksum`.
+Both `list` and `get` retain `data.captured_output` for existing clients. Omit the version to use the default. An explicitly blank version fails with exit code 2.
+
 ## sty get {#sty-get}
 
 Download a Pigsty release tarball without extracting it, for example to copy it to an offline host.
@@ -638,6 +650,9 @@ pig sty get -m     # prefer the pigsty.cc mirror
 
 Each download queries the release list. If both repositories return usable lists, the international list takes precedence.
 With `-m`, the archive URL points to the China mirror and retains any checksum from the selected list.
+
+On success, `data.result.releases` contains the selected release and `data.result.path` identifies the local archive, including a verified cache hit.
+With `-m`, consult the release's `download_url` for the archive location. `source` identifies the version list.
 
 ## sty grafana {#sty-grafana}
 

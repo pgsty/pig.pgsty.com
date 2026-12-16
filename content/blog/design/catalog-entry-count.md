@@ -2,7 +2,7 @@
 title: "One Catalog Entry Count for the Website and CLI"
 linkTitle: "Catalog Entry Count"
 date: 2026-10-16
-lastmod: 2026-12-06
+lastmod: 2026-12-16
 description: "Count every catalog record consistently across the website, extension lists, availability summaries, and catalog refresh results."
 tags: [catalog, ext, cli]
 weight: 96
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-10-16<br>
 > **Status:** Released in [pig v1.10.0](/release/pig-1.10.0/).<br>
+> **2026-12-15 revision** On-demand loading of the initial catalog. Released in [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1).<br>
 > **Current reference:** [`pig ext` catalog count](/ext/#catalog-count)<br>
 > **Scope:** Catalog totals and default listing membership; package installation and SQL activation rules remain defined by each entry.
 
@@ -45,6 +46,10 @@ even though an explicit name search still finds it.
 - Website totals follow the bundled catalog. A newer downloaded catalog may have a different total.
 - Counting a record does not change its DDL requirements, lifecycle state, or platform availability.
 
+The [earlier initializer](https://github.com/pgsty/pig/blob/139d40c8c45c65b8fddf3d8aa94296c28bfabb4e/cli/ext/catalog.go#L21-L40) parsed the bundled CSV when the package loaded. Even a local Inventory lookup paid that cost. An extension command could parse a second catalog after configuration.
+
+Defer the initial embedded catalog until a reader needs it. Concurrent first readers share one complete result. An explicit reload uses the configured path and existing fallback rules independently of the initial selection. Preserve an explicit unavailable state so a failed selection never silently reactivates old data. Catalog records, aliases and the counting rule stay unchanged.
+
 ## Impact {#impact}
 
 SQL utilities appear in the default list as well as explicit searches. Output field names and
@@ -52,6 +57,8 @@ types remain stable. Consumers should interpret the extension total as catalog c
 not a count of extensions enabled in a database or installable on a particular host.
 
 ## Verification {#verification}
+
+In a fresh process, verify that a configured catalog can be selected before the embedded data is parsed. Exercise concurrent first reads, a later reload and an unavailable catalog. Compare the output of list, install-plan and Inventory commands across the change.
 
 Fixed source commits and regression tests for the committed v1.10.0 refinements cover:
 [catalog entry count and availability](https://github.com/pgsty/pig/commit/863a271a924a1634630247643d9d96200a98572d). This refinement shipped in [v1.10.0](https://github.com/pgsty/pig/releases/tag/v1.10.0).

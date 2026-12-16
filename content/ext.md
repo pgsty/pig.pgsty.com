@@ -117,6 +117,9 @@ other databases), and `etl` (replication and ETL).
 
 #### Catalog count {#catalog-count}
 
+PIG reads the catalog on demand. Commands such as `pig inv desc` and `pig sty template` can start without parsing the bundled CSV.
+Extension commands still load the selected catalog after reading configuration and use the embedded copy when the local cache is missing or invalid.
+
 The current catalog has {{< param pgext_count >}} entries, including extensions, packaged SQL utilities such as
 `pg_relation_sql`, and retained records for removed extensions. Not every entry supports
 `CREATE EXTENSION`, and not every entry has a package on every platform.

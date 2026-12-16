@@ -2,7 +2,7 @@
 title: "Edit the Declaration, Preserve the Document: Lossless Pigsty Inventory"
 linkTitle: "Lossless Inventory"
 date: 2026-07-18
-lastmod: 2026-12-14
+lastmod: 2026-12-16
 description: "Why pig inventory separates YAML semantics from source bytes so scoped edits can preserve comments, ordering, anchors, and formatting."
 tags: [inventory, sty]
 weight: 50
@@ -20,6 +20,7 @@ draft: false
 > **PostgreSQL parameter and object validation** is implemented in [`a8b0e17`](https://github.com/pgsty/pig/commit/a8b0e17c7b09bed89910c32e5451256244961238).<br>
 > **Command names** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598). [`inv info`](/inventory/#inv-status-list-show) identifies the source, [`inv desc`](/inventory/#inv-desc) describes declared instances and [`sty check`](/sty/#sty-check) checks deployment readiness.<br>
 > **Inventory validation, summaries and command names:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
+> **2026-12-15 revision** Static group coverage, typed comparison and coordinated writes. Released in [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1).<br>
 > **Current reference:** [`pig inventory`](/inventory/)<br>
 > **Scope:** Static Pigsty Inventory inspection, scoped editing, validation, comparison, and safe writes.
 
@@ -183,6 +184,13 @@ The sample address heuristic checks host keys and administrative addresses in `1
 9–19, 21–29, 31–33, 41–43, 51–52, 61–62 or 71–72. Sample credential checks examine scalar values and ignore comments.
 Drafts remain editable. On a draft, `sty check` suppresses remote probes and returns `200708` with exit 8 when no other error takes precedence.
 
+Include groups alongside `all` when projecting a complete static Inventory. Traverse them as implicit members of `all` while keeping their original paths for edits.
+Count a host once across declarations. Compare mapping keys by resolved scalar identity, including inside sequences. Numeric and quoted string keys can have the same spelling. Equivalent boolean spellings compare equal.
+
+An omitted selector can mean the entire file. Reject explicit blanks before looking up the source. Restrict completion to module names, unambiguous literal cluster labels and addressable keys. Never execute a dynamic source for completion.
+
+An atomic rename alone lets two editors publish changes derived from the same old bytes. For [edits](/inventory/#inv-edit), lock the original file at commit time, recheck its identity and contents and keep the lock through replacement. On contention, preserve the fragment for manual reconciliation. The editor itself runs outside the lock. Writers that ignore advisory locks can still interfere.
+
 ## Consequences {#impact}
 
 The editor is more complex than ordinary YAML marshaling, and some syntactically valid fragments
@@ -194,6 +202,8 @@ Inventory can contain custom credential fields, so field names alone cannot reli
 Use `show` for the selected declaration as raw text. Structured inspection and validation results omit arbitrary declaration values.
 
 ## Verification and evolution {#verification}
+
+Exercise sibling and nested declarations, numeric keys inside lists, and simultaneous edits in separate processes. For distinct keys, every acknowledged change must survive. Replacing a file with another inode containing identical bytes must also invalidate an outstanding edit.
 
 Run `go test ./cmd -run 'InventoryDesc|InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'` to verify
 command visibility, option mapping, result types and exit codes for both spellings.

@@ -2,7 +2,7 @@
 title: "先编译和校验，再提交：原生 sty conf 流水线"
 linkTitle: "原生 sty conf"
 date: 2026-02-18
-lastmod: 2026-12-14
+lastmod: 2026-12-16
 description: "pig sty conf 如何校验模板、修改配置、保护凭据，并原子写入 Inventory。"
 tags: [sty, inventory]
 weight: 15
@@ -15,6 +15,7 @@ draft: false
 > **按作用域替换包别名：** 2026-12-12 在 [`40c1da1`](https://github.com/pgsty/pig/commit/40c1da1899bd4f6ec9af7364eaded52799c19807) 中实现。<br>
 > **写入确认与候选文件：** 已在 [`c9f6564`](https://github.com/pgsty/pig/commit/c9f65643711dd72e836f6eb6ba57e707c46a21ef) 实现。<br>
 > **包别名替换、写入确认与候选文件：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布。<br>
+> **2026-12-15 修订** 写入前完整校验与预检范围。已随 [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1) 发布。<br>
 > **当前参考：** [`pig sty conf`](/zh/sty/#sty-conf)<br>
 > **范围：** 从受信 Pigsty 模板生成一份经过校验的静态 Inventory，不是任意 YAML 转换器。
 
@@ -86,6 +87,10 @@ Pigsty 将模板分组放入子目录，同时接受 `full` 这样的简写。�
 `--pg` 与 `-v`、`--version` 共享同一个大版本选择，重复指定两种选项会报错。
 `conf` 按地址末段替换，允许主机键不连续。`setup` 按连续的主机键接收输入。替换记录、声明主机数和实际绑定数分别报告。两种计数的用途见[部署范围与验收](/zh/design/sty-deployment-flow/)。
 
+模板最后一次变换完成后必须执行完整清单校验。中间片段可以暂时没有主库，发布这样的完整文件会与[配置清单校验](/zh/inventory/#inv-validate)冲突。`setup` 能在本地生成候选文件时也遵守同一规则。校验失败时保留原文件，覆盖之前在[写入锁](/zh/design/lossless-inventory/#contract)内复查文件版本。
+
+`conf -s` 和 `build/*` 模板都跳过本机与管理地址的 SSH 和 sudo 探测。`setup` 准备控制节点有独立的操作范围。
+
 ## 影响 {#impact}
 
 使用 `sty conf` 从已知模板生成新 Inventory。编辑已有 Inventory 时，使用无损的
@@ -98,6 +103,8 @@ Pigsty 将模板分组放入子目录，同时接受 `full` 这样的简写。�
 解析器不会额外建立从 `fork/mysql` 到 `fork/halo` 的兼容别名。
 
 ## 验证与演进 {#verification}
+
+用只有从库的模板分别测试目标文件存在和不存在的情况。跳过模式下本机和管理地址的 SSH 与 sudo 探测次数均应为零，常规模板仍按设置执行预检。
 
 原生 configure 方案最早记录于 2026-02-18，生产实现收敛于
 [`74e084e`](https://github.com/pgsty/pig/commit/74e084e)，

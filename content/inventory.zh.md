@@ -55,6 +55,9 @@ pig sty check -p ssh --sudo              # 控制节点能否登录各主机并�
 
 Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME` 和配置项 `home`。三者都支持 `~/`，相对路径从当前工作目录解析。只有都未指定时才查找 `~/pigsty`。要使用部署目录以外的清单，可以用 `-i` 指定文件。
 
+需要使用默认值时，省略对应参数。`-H`、`-i`、CMDB 命令的 `-d` 或位置选择器如果显式传入空串或纯空白，命令以状态码 2 退出。
+项目和清单都使用本地路径。PIG 会先判断来源类型，遇到命名管道时无需等待写入端。
+
 `pig inv info` 能识别动态来源，查看和编辑内容需要静态 YAML 文件。
 [`pig do`](/zh/do/) 也能把目录或脚本交给 Ansible。[`pig sty deploy`](/zh/sty/#sty-deploy) 要求来源是普通文件。
 
@@ -63,6 +66,9 @@ Pigsty 目录依次取全局参数 `-H, --home`、环境变量 `PIGSTY_HOME` 和
 ## inv desc {#inv-desc}
 
 `pig inv desc`、`pig inv d` 和 `pig inv de` 用法相同。无参数时按节点展示清单中声明的实例。
+节点表汇总 `all.hosts`、嵌套组和与 `all` 同级的顶层组。同一台主机只计一次。草稿会在表格上方列出需要复核的原因。
+Shell 可补全模块名和本地静态清单里能唯一确定的集群名。拼写有误且只有一个近似匹配时，文本错误会给出建议，仍需自行确认后重试。
+
 指定模块或集群名后，显示对应的成员和配置。要比较两份文件，用 [`pig inv df FILE`](#inv-diff)。
 
 ```bash
@@ -180,6 +186,9 @@ pig inv e pg-meta.vars.pg_databases      # 一个嵌套键
 pig inv e 'pg-meta.hosts["10.10.10.10"]' # 含点号的键（如 IP 地址）用带引号的方括号
 ```
 
+启用 Shell 补全后，可在 `pig inv edit vars.` 后按 Tab。`list`、`show` 与 `edit` 只补全本地静态 YAML 中能明确定位的键，不执行动态来源，也不显示标量值。
+编辑整个文件时请省略选择器，显式传入 `''` 会报错。
+
 ## inv edit {#inv-edit}
 
 在 `$EDITOR` 中打开选中的片段，保存后写回文件。文件其余部分，包括注释、键的顺序和格式，都保持原样。
@@ -200,7 +209,10 @@ cat vars.yml | pig inv e vars --from -   # 同上，从标准输入读取
 编辑期间如果有其他进程改动了原文件，PIG 拒绝覆盖。`"1:30"`、`"010"`、日期这类一旦去掉引号就会被 YAML
 另作解释的字符串，会保留引号。
 
-文件以原子方式替换，属主是执行命令的用户，权限只对属主开放（`0600`）。所以请用运行 Ansible 的账号
+保存时，PIG 短暂锁定文件，再核对文件身份与内容。遇到冲突，请重新打开最新文件，从提示路径保留的片段中合并修改。
+片段可能包含敏感信息，请妥善保管。其他编辑器可能忽略这把锁。
+
+文件以原子方式替换，属主是执行命令的用户，权限为 `0600` 或原有的更严格属主权限。所以请用运行 Ansible 的账号
 （通常是 Pigsty 的管理用户）执行 `edit`，不要加 `sudo`，否则文件会变成 root 所有。
 
 ## inv validate {#inv-validate}
@@ -266,6 +278,10 @@ pig inv diff other.yml
 pig inv df -i current.yml other.yml -o json
 ```
 
+文本输出分别统计新增、删除和修改，声明相同时显示 `0 changes`。
+映射键按 YAML 类型比较，列表中的映射也遵循这条规则。把整数键 `6379` 改为字符串键 `"6379"` 会显示差异。
+不带引号的 `no` 和 `false` 都解析为布尔假，二者等价。
+
 ## inv cmdb（实验性） {#inv-cmdb}
 
 Pigsty 可以把配置清单存进 PostgreSQL 而不是 `pigsty.yml`：使用 `files/cmdb.sql` 定义的 `pigsty` 与
@@ -296,6 +312,11 @@ pig inv cmdb disable                     # 切回 pigsty.yml
 > `init` 会替换已有的 `pigsty` 与 `pglog` 模式，且不做备份；`load` 会替换 CMDB 中的全部声明行。
 > 需要保留的数据请先备份。两者都可以用 `--plan` 预览，替换数据前会要求确认，脚本中需加 `--yes`，
 > 见[计划与确认](/zh/cmd/#plan-and-confirm)。
+
+`check FILE` 在 CMDB 健康检查通过时退出码为 0，文件声明仍可能与库中不同。脚本要判断两者一致，应同时检查执行成功和 JSON 或 YAML 中的 `data.equivalent == true`。
+计划给出的命令用 `-H` 保留选定项目。显式传入 `-d` 时，请在原命令上沿用相同目标重试，提示中会省略连接信息。
+
+`dump FILE` 会写本地文件，因此命令元数据把 `dump` 标为 `action`。即使使用 `--force`，遇到并发写入冲突也会停止替换。
 
 `dump` 会把长的普通字符串完整写在一行，解析生成的 YAML，确认声明与 CMDB 等价后再写入文件。
 

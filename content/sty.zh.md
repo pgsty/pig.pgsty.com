@@ -60,6 +60,9 @@ pig sty template --pg 17                 # 筛选可选 PG 17 的模板
 有项目时读取该项目的 `conf/`，查找顺序与 [conf](#template-and-output-paths) 一致。
 没有本地模板目录时只列出内置示例，安装后以项目中的文件为准。命令不下载文件，也不执行 Ansible。
 
+`sty template`、`sty conf` 和 `sty setup` 都可用 Tab 补全模板名，候选项遵循所选项目和 `--pg` 筛选。
+项目模板的详情会提示填满所有地址位后还剩几台样例主机。检测到自定义密码时，执行 `setup` 需要明确选择 `--generate` 或 `--generate=false`。
+
 `HOSTS` 是去重后的声明主机数。`IP SLOTS` 是 `setup` 能按顺序填入的地址数。
 例如 `ha/citus` 可能有 13 台主机，但只接受 1 个连续地址，其余地址需要编辑清单。
 `--pg` 只筛选能选用指定大版本的模板，目标系统还要有对应的软件包。
@@ -257,7 +260,7 @@ SSH 与 `~/pigsty` 状态以及警告，详见[脚本与 Agent](/zh/cmd/#automat
 pig sty conf -g                        # 默认模板（meta），随机密码
 pig sty conf rich -g                   # 换一个模板
 pig sty conf ha/trio -g --ip 10.0.0.10,10.0.0.11,10.0.0.12
-pig sty conf rich --pg 17              # 用 PostgreSQL 17 替换模板默认版本
+pig sty conf rich --pg 19              # 使用 PostgreSQL 19 和 TimescaleDB
 pig sty conf -m                        # 使用中国区镜像
 pig sty conf -s                        # 保留占位 IP，跳过 SSH/sudo 检查
 pig sty conf full -g -O ha.yml         # 写到另一个文件
@@ -340,9 +343,12 @@ Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署�
 
 ### 预检与校验 {#preflight-and-validation}
 
-写入之前，conf 会检查操作系统、包管理器、控制节点资源、到管理 IP 的 SSH、sudo 和 Ansible，
-这些问题都以警告形式报告。参数、模板和校验错误才会中止命令。生成结果必须通过
-[配置清单校验](/zh/inventory/#inv-validate)；装有 Ansible 时，还要能被 `ansible-inventory` 解析。
+`conf` 会检查操作系统、包管理器、控制节点资源和 Ansible。默认还会检查本机和管理地址的 SSH 及 sudo。
+`conf -s` 或使用 `build/*` 模板时，两处 SSH 和 sudo 探测都会跳过。`setup -s` 仍会准备控制节点。
+
+写入前，候选文件必须通过[完整清单校验](/zh/inventory/#inv-validate)。如果安装了 Ansible，还要通过 `ansible-inventory` 解析。
+例如，静态可识别的 PostgreSQL 集群只有从库时，PIG 会报告主库数量错误，目标文件保持原状。
+即使使用 `--force`，并发编辑也可能阻止替换，请先核对当前文件再重试。
 
 ### 结构化输出 {#conf-structured-output}
 
@@ -380,6 +386,9 @@ SSH 探测在每台主机上只执行 `true`（加 `--sudo` 时再执行 `sudo -
 [草稿](/zh/inventory/#inv-desc) 会让 `check` 返回非零状态和 `ready=false`，即使静态校验已通过。
 本地工具和所选的 Ansible 解析仍会检查，网络、SSH 和 sudo 探测跳过。部署后检查服务用 [`pig sty status`](#sty-status)。
 
+只剩草稿问题时，可以按提示依次查看节点、编辑清单并重新检查。`next_actions` 中的三条命令会保留选定的项目和文件，路径中有空格也可以复制执行。
+复查命令会保留已选的 Ansible 解析，不带网络、SSH 或 sudo 探测。
+
 读取 JSON 或 YAML 时，同时看 `data.ready` 和 `data.profiles`。只有 `local` 时，通过检查仅说明本地条件已满足。
 结果类型沿用 `pig.inventory.check/v1`。
 
@@ -403,9 +412,10 @@ pig sty deploy --plan --playbook infra.yml -H /srv/pigsty -i /srv/pigsty/candida
 | 只安装监控基础设施 | `pig sty deploy --playbook infra.yml` |
 
 预览使用与执行相同的项目、[清单来源](/zh/inventory/#source-selection)和参数。它只读本地文件，不执行清单脚本、Ansible 或目标探测，也不创建部署日志。
-`inventory hosts` 是清单里声明的 IPv4 主机，`direct play targets` 估算简单剧本的直接目标，控制端的 `localhost` 单列。
+文本计划先列项目、清单文件、剧本和范围。
+`inventory hosts` 对声明的 IPv4 主机去重，也包含与 `all` 同级的组。`direct play targets` 估算简单剧本的直接目标，控制端的 `localhost` 单列。
 预览仅列出部分地址，完整成员见 [`pig inv desc -o json`](/zh/inventory/#inv-desc)。
-动态清单或复杂匹配显示 `deferred`。实际成员、条件和委派由 Ansible 决定。草稿和静态校验问题会在计划里提示。
+动态清单、无法解析的主机声明、嵌套组或复杂匹配导致目标数无法确定时，显示 `deferred`。实际成员、条件和委派由 Ansible 决定。草稿和静态校验问题会在计划里提示。
 
 > [!WARNING]
 > 去掉 `--plan` 立即开始部署，可能修改目标主机和控制节点。命令没有确认提示，也不接受 `--yes`。
@@ -573,6 +583,9 @@ pig sty list 4                   # 从 4.x 最新稳定版开始列出
 
 版本前缀按完整的版本段匹配：`1.1` 不会匹配 `1.10`。
 
+使用 JSON 或 YAML 时，读取 `data.result.source` 和 `data.result.releases`。版本列表与表格顺序相同，每项包含 `version`、`download_url` 和可用时的 `checksum`。
+`list` 和 `get` 都为现有调用方保留 `data.captured_output`。使用默认版本时请省略版本参数，显式传入空白版本会以状态码 2 退出。
+
 ## sty get {#sty-get}
 
 只下载 Pigsty 发行版压缩包、不解压，例如拷到离线主机上使用。
@@ -585,6 +598,9 @@ pig sty get -m     # 优先使用 pigsty.cc 镜像
 
 每次下载都单独查询版本列表。国际仓库和中国仓库都返回有效列表时，优先使用国际仓库的列表。
 `-m` 将压缩包地址切换到中国镜像，并保留选中列表中已有的校验和。
+
+成功后，`data.result.releases` 只包含选中的版本。`data.result.path` 指向本地压缩包，复用校验通过的缓存时也会返回。
+使用 `-m` 时，`source` 表示版本列表来源，压缩包地址以该版本的 `download_url` 为准。
 
 ## sty grafana {#sty-grafana}
 

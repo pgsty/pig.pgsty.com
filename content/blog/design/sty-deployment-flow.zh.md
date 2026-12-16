@@ -2,7 +2,7 @@
 title: "把 Pigsty 的部署范围和验收结果说清楚"
 linkTitle: "部署范围与验收"
 date: 2026-12-12
-lastmod: 2026-12-14
+lastmod: 2026-12-16
 description: "区分模板能填的地址、清单声明的主机、剧本实际处理的目标和部署后可观察的服务。"
 tags: [sty, inventory, cli]
 weight: 13
@@ -14,6 +14,7 @@ draft: false
 > **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。初版流程已在 [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64) 实现。<br>
 > **服务状态修订：** 2026-12-13，[`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) 增加按主机分列的状态表，[`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) 增加部署后的独立检查。<br>
 > **就绪检查入口** 已于 2026-12-13 在 [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598) 中实现。部署前用 [`sty check`](/zh/sty/#sty-check)，部署后用 [`sty status`](/zh/sty/#sty-status)。<br>
+> **2026-12-15 修订** 预览范围、草稿引导与发行包元数据。已随 [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1) 发布。<br>
 > **当前参考：** [Pigsty 安装](/zh/sty/)、[清单中的实例](/zh/inventory/#inv-desc)、[确认规则](/zh/cmd/#plan-and-confirm)<br>
 > **范围：** 控制节点上从选模板到部署后验证的一次操作。无需保存上次命令的状态。
 
@@ -50,6 +51,12 @@ draft: false
 - `pig.sty.deploy/v1` 分别报告剧本结果、`data.services.status` 和逐项检查。服务异常不会触发重新部署。
 - 结构化输出分别使用 `pig.sty.template/v1`、`pig.inventory.summary/v1`、现有计划格式和 `pig.sty.verify/v1`。部署预览会缩短过长的主机列表，结构化结果保留成员和逐项检查，省略原始变量和响应正文。
 
+文本预览应优先列出项目、清单、剧本和估算目标。根据部分成员给出精确数量会低估操作范围。需要交给 Ansible 展开嵌套组或解析未知主机键时，推迟目标数判断。可复制命令必须保留完整参数。
+
+模板详情应在准备项目之前说明剩余样例地址和必须明确选择的密码策略。草稿应引导用户查看、编辑并在本地复查同一份文件。复查保留用户已选的 Ansible 解析，远程探测需要另行指定。
+
+[版本列表](/zh/sty/#sty-list)和[下载](/zh/sty/#sty-get)保留既有文本记录，只在成功时增加 `data.result`。版本筛选与文本表格共用同一套规则。版本列表和压缩包可能来自不同镜像，分别标明列表来源和每个包的地址。
+
 ## 影响 {#impact}
 
 [原有的 `inv check`](https://github.com/pgsty/pig/commit/3b8d35b3ba964aba791a08bbe7df6f0df8f62464) 和 `inv ck` 保留为隐藏兼容入口。
@@ -60,6 +67,8 @@ draft: false
 只凭协议握手不能确认应用可登录，只凭 etcd 端口可达不能确认仲裁。备份和恢复仍有各自的验收流程。
 
 ## 验证 {#verification}
+
+在可信夹具上将静态目标与 Ansible 列出的主机对照。另测带空格的项目路径、80 列终端与下载失败。传输失败时不能返回已完成的文件结果。
 
 用 `go test ./cmd -run 'InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'`
 核对新旧入口在帮助中的可见性、选项映射、结果类型和退出码。

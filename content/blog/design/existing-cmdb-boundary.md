@@ -2,7 +2,7 @@
 title: "Use the CMDB Pigsty Already Has"
 linkTitle: "Existing CMDB Boundary"
 date: 2026-07-18
-lastmod: 2026-12-06
+lastmod: 2026-12-16
 description: "Why PIG retired a new revision-store design and became a thin, guarded adapter to Pigsty's existing PostgreSQL CMDB."
 tags: [inventory, sty]
 weight: 60
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-07-18<br>
 > **Status:** Released in [v1.6.0](/release/pig-1.6.0/) as an experimental adapter. Transactional load verification shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). The earlier revision-store design is superseded.<br>
+> **2026-12-15 revision** Explicit database selection and file publication. Released in [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1).<br>
 > **Current reference:** [`pig inventory cmdb`](/inventory/)<br>
 > **Scope:** Exchanging declarations with Pigsty's existing CMDB, not designing another configuration database.
 
@@ -61,6 +62,10 @@ PIG responsible for a data model owned by another project.
 - unfamiliar executable Inventory sources are refused rather than rewritten;
 - the entire command family remains labeled experimental.
 
+Reject an explicitly blank database option before consulting the environment. Carry the project directory into suggested plan commands. With an explicit database argument, ask the operator to reuse the original target without printing it.
+
+A healthy CMDB and a matching file are separate facts. Keep the existing exit status for [`check FILE`](/inventory/#inv-cmdb) and report differences in both the message and `equivalent`. Advertise `dump` as an action because it can create or replace a file. Coordinate replacements with other Inventory writers. Refuse to overwrite a newly created destination that appeared during export.
+
 ## Consequences {#impact}
 
 The correction removed the parallel revision-store implementation and its maintenance burden.
@@ -70,6 +75,8 @@ It also inherits the limits of that system: `init` needs an operator-managed bac
 declaration set is a replacement operation rather than collaborative version control.
 
 ## Verification and evolution {#verification}
+
+Use a private database to check that a blank override leaves declarations unchanged. Verify a differing file, a no-op export and a forced export while another writer holds the destination lock.
 
 The corrected boundary was recorded in
 [`ba6e678`](https://github.com/pgsty/pig/commit/ba6e678). The abandoned implementation was removed

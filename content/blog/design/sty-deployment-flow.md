@@ -2,7 +2,7 @@
 title: "Make Pigsty deployment scope and verification explicit"
 linkTitle: "Deployment scope"
 date: 2026-12-12
-lastmod: 2026-12-14
+lastmod: 2026-12-16
 description: "Distinguish template address slots, declared hosts, playbook targets and observable services after deployment."
 tags: [sty, inventory, cli]
 weight: 13
@@ -14,6 +14,7 @@ draft: false
 > **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Initial workflow implemented in [`203f5ee`](https://github.com/pgsty/pig/commit/203f5eeaa72e7bb435dda45f8ecc0a45f88d3b64).<br>
 > **Service status revision:** On 2026-12-13, [`3368962`](https://github.com/pgsty/pig/commit/3368962722e64fe05f02c8343bab841774fcb9fe) added per-host status and [`d2769c6`](https://github.com/pgsty/pig/commit/d2769c6f2fa7c92e5004bc96a3c405b925a81c5c) added independent checks after deployment.<br>
 > **Readiness command** implemented on 2026-12-13 in [`3c49786`](https://github.com/pgsty/pig/commit/3c49786d707eaad6bcc4125284f636f6e48e7598). Use [`sty check`](/sty/#sty-check) before deployment and [`sty status`](/sty/#sty-status) afterwards.<br>
+> **2026-12-15 revision** Scope previews, draft guidance and release metadata. Released in [v1.14.1](https://github.com/pgsty/pig/releases/tag/v1.14.1).<br>
 > **Current reference:** [Pigsty installation](/sty/), [Declared instances](/inventory/#inv-desc) and [confirmation rules](/cmd/#plan-and-confirm)<br>
 > **Scope:** One controller workflow from template selection through post-deployment checks. No saved command history is required.
 
@@ -54,6 +55,12 @@ Ansible can exit successfully when no hosts match. Even a real playbook run yiel
 - `pig.sty.deploy/v1` separates playbook success from `data.services.status` and individual checks. A service failure never schedules another deployment.
 - Structured results use `pig.sty.template/v1`, `pig.inventory.summary/v1`, the existing plan format and `pig.sty.verify/v1`. Deployment previews abbreviate long host lists. Structured results retain members and individual checks while omitting raw variables and response bodies.
 
+Put the project, Inventory, playbook and estimated targets near the start of a text preview. A precise count from partial membership would understate the scope. Defer a target estimate when expanding nested groups or resolving unknown host keys would require Ansible. Preserve complete arguments in copyable commands.
+
+Template detail should surface remaining example addresses and any explicit password choice before setup begins. A draft should lead to inspection, editing and a local recheck of the same file. Carry an explicitly requested Ansible parse through the retry. Request remote probes separately.
+
+For [release listing](/sty/#sty-list) and [downloads](/sty/#sty-get), retain the legacy transcript and add `data.result` only on success. Use the same release filter as the human-readable table. Keep the list source separate from each archive URL because the chosen mirror can differ.
+
 ## Impact {#impact}
 
 The [former `inv check` command](https://github.com/pgsty/pig/commit/3b8d35b3ba964aba791a08bbe7df6f0df8f62464)
@@ -66,6 +73,8 @@ A protocol handshake gives no evidence of application access. An open etcd port 
 Backup and recovery retain their own acceptance procedures.
 
 ## Verification {#verification}
+
+Compare static targets with Ansible host listing on a trusted fixture. Check a project path containing spaces, an 80-column terminal and a failed download. A failed transfer must never publish a completed archive result.
 
 Run `go test ./cmd -run 'InventoryInfoAndStyCheckCLI|InventoryCompatibilityCommandsHidden|StyCheck'` to verify
 command visibility, option mapping, result types and exit codes for both spellings.
