@@ -118,10 +118,13 @@ Linux 上用 `sha256sum`、macOS 上用 `shasum -a 256` 比对。
 
 ## 升级 {#update}
 
+在 Linux 上，`pig update` 从镜像下载独立的 RPM 或 DEB。APT 和 YUM 索引中的版本可能稍晚更新。升级前请查看 [v{{< param version >}} 发布说明](/zh/release/pig-{{< param version >}}/)。
+
 ```bash
 sudo pig update            # 下载并安装最新正式版软件包
 sudo pig update -v {{< param version >}}  # 指定版本
 sudo pig update -m         # 从国内镜像下载
+pig version
 ```
 
 用压缩包安装的，或在 macOS 上，下载新版压缩包替换可执行文件即可。

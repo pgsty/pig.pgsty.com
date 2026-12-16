@@ -2,7 +2,7 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-12-14
+lastmod: 2026-12-16
 description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
 tags: [ext, repo, build, sty]
 weight: 98
@@ -111,7 +111,7 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
   - `pig build repo --beta`、`pig build tool --beta` 与 `pig build pgrx --beta` 在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26）
     指向 PostgreSQL 20 测试/Beta 目标，并在 `el8` 与 `d11` 上安全跳过。
   - `pig sty conf` 的 `-v` 接受 `15–19` 及显式 `20` beta（帮助文本显示 `19|18|17|16|15 (beta: 20)`），显式选择 `19` 时直接改写通用模板而不再注入 `beta` 模块，选择 `20` 时自动注入 `beta` 模块并发出 Beta 提示，并在 Linux `el8` 主机上选择 PG 19 或 20 时给出非致命告警。
-  - 早期版本只保留 Citus。[后续修订](https://github.com/pgsty/pig/commit/faa8d09393025028043b86f5a2d917791647548a)取消了对 TimescaleDB 的特殊过滤，PG 19 清单保留模板中的两种扩展。`pgsql-time` 与 `pgsql-olap` 使用对应大版本的包组。[Citus 配置](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679)
+  - [早期的 Citus 调整](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679) 保留了对 TimescaleDB 的临时处理。Pigsty 的 [RPM](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/el9.x86_64.yml) 和 [DEB](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/d12.x86_64.yml) 包映射现已包含两者的 PG 19 包。选择 19 时，[PIG 会保留](https://github.com/pgsty/pig/commit/faa8d09393025028043b86f5a2d917791647548a)模板中的软件包声明、预加载库和数据库扩展。`pgsql-time` 和 `pgsql-olap` 等通用别名保持原样，`pg18-time` 等带版本号的别名按常规规则改写。模板默认版本保持不变，`vibe` 对 Apache AGE 的依赖等[模板约束](/zh/sty/#structural-mutations) 仍然生效。
   - IvorySQL 19 自带 contrib，并提供 EL 8 构建。18 使用独立的 contrib 包。构建时 IvorySQL 默认选择 19，pgEdge 和 Babelfish 可显式选择 19。[内核包解析](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) · [构建配方](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca)
 
 - **参数调优（`cli/postgres`）：**
@@ -148,7 +148,7 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 通过了 `go test ./cli/build ./cli/ext -run 'OpenHalo|RemovalSafety'`。
 在 EL 9 和 Debian 12 容器内用 `pig build spec` 展开本地配方包，以 `make -n` 验证了 PG19 目标可用，同时确认旧版目标会被拒绝。
 
-在独立项目中分别用 `pig sty conf rich --pg 19 -s` 和 `pig sty conf ha/citus --pg 19 -s` 生成候选清单，核对 TimescaleDB 和 Citus 的声明。使用 `demo/kernel` 时省略 `-v`，生成结果保留 PG 19 集群的 Citus 声明。
+分别运行 `pig sty conf rich -s -O rich-default.yml` 和 `pig sty conf rich --pg 19 -s -O rich-19.yml`，核对两份清单的大版本分别为 18 和 19，且都声明了 TimescaleDB 的安装包、预加载库和数据库扩展。用 `ha/citus` 同样核对 Citus。使用 `demo/kernel` 时省略 `--pg`，检查 PG 19 集群的 Citus 声明。
 
 对 Pigsty 提交 `d71d9de` 的全部 54 个模板指定 `-v 19`，46 份生成的 Inventory 通过了 Ansible 校验，8 个不支持 PG 19 的内核模板以退出码 2 结束。PIG 的实现与测试见本地修订 `7e83badf515b`。 [验收用的 Pigsty 模板](https://github.com/pgsty/pigsty/tree/d71d9de86bf63aa4aa2886baeb542af66dbdfba6/conf)
 

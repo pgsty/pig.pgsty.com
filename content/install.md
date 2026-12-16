@@ -123,10 +123,13 @@ do not install Linux packages. PostgreSQL packages are installed on a
 
 ## Update {#update}
 
+On Linux, `pig update` downloads a standalone RPM or DEB from the mirror. APT and YUM indexes can lag behind. Read the [v{{< param version >}} release notes](/release/pig-{{< param version >}}/) before upgrading.
+
 ```bash
 sudo pig update            # download and install latest release package
 sudo pig update -v {{< param version >}}  # a specific release
 sudo pig update -m         # download from the China mirror
+pig version
 ```
 
 If you installed from an archive, or on macOS, download the new archive and replace the binary.
