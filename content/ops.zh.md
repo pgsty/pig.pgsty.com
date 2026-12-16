@@ -287,7 +287,7 @@ pig redis del-ins 10.10.10.12:6380 --keep-data -i lab.yml --plan
 ## 项目兼容性 {#compatibility}
 
 建议使用当前 [Pigsty v4.7.0 源码包](https://repo.pigsty.cc/src/pigsty-v4.7.0.tgz)或与之匹配的检出。
-本次验证的源码包 SHA-256 为 `a8440f3a1eef19d167fcd92d9717ecb7a234808d96dd121dbc365705391150ac`。
+[v4.7.0 正式发布清单](https://github.com/pgsty/pigsty/releases/download/v4.7.0/SHA256SUMS) 中的源码包 SHA-256 为 `afee6726fc67b4e6bebce0af56e1f017b9868ca060468653ec1ce2b27fe00943`。
 可用 `shasum -a 256 pigsty-v4.7.0.tgz` 核对本地副本。
 
 较早的同名包缺少禁用 PgBouncer 时的判断和受保护的 Grafana 仪表盘任务。
