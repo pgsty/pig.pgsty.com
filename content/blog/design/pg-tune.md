@@ -2,7 +2,7 @@
 title: "The 70% Tuner: Defining the Boundary of pig pg tune"
 linkTitle: "The 70% Tuner"
 date: 2026-03-21
-lastmod: 2026-11-21
+lastmod: 2026-12-19
 description: "How pig pg tune calculates initial PostgreSQL parameters from hardware and workload inputs."
 tags: [postgres]
 weight: 20
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-03-21<br>
-> **Status:** Released in [pig v1.3.2](/release/pig-1.3.2/), following implementation on 2026-03-23.<br>
+> **Status:** Parameter generation shipped in [pig v1.3.2](/release/pig-1.3.2/) after implementation on 2026-03-23. The 2026-12-19 hardware detection revision is implemented and awaiting release.<br>
 > **Current reference:** [`pig pg tune`](/pg/#pg-tune)<br>
 > **Scope:** Generate a starting configuration from hardware, PostgreSQL version, and workload profile.
 
@@ -42,6 +42,12 @@ Hardware-based formulas provide a repeatable baseline that the operator can insp
 ## Contract {#contract}
 
 - Use the detected hardware or the operator's explicit CPU, memory, and disk values.
+- Read total memory from `MemTotal` on Linux and `hw.memsize` on macOS. Keep any positive reading.
+  If detection fails, warn on stderr and estimate 2 GiB per CPU using the resolved CPU count.
+- Read the total filesystem capacity with `statfs`. On Linux, count blocks in `f_frsize` units
+  when available and fall back to `f_bsize`. On macOS, use `f_bsize`. Walk up to the nearest
+  existing parent only when the data directory is missing. Warn and round a positive capacity below 1 GiB up to 1 GiB.
+  If detection fails or reports zero capacity, warn and use 40 GiB.
 - Select formulas through `oltp`, `olap`, `tiny`, or `crit`.
 - Produce the same parameters for the same resolved inputs and PostgreSQL version.
 - Include the resolved profile, hardware, and PostgreSQL version in structured results.
@@ -68,7 +74,23 @@ cover workload formulas, resource limits, overrides, and version-dependent param
 During the [PostgreSQL 19 lifecycle update](/design/postgresql-19-lifecycle/), `io_workers` gating
 was narrowed from `>= 18` to `== 18` and the undetected-version fallback was aligned to `18`.
 
+The [earlier memory probe](https://github.com/pgsty/pig/blob/118ae1b109c20f303a40cf3972a2d5db00d1c172/cli/postgres/tune.go#L230-L278)
+only read Linux procfs. On macOS every host fell back to 1 GiB, regardless of CPU count.
+The [disk probe](https://github.com/pgsty/pig/blob/118ae1b109c20f303a40cf3972a2d5db00d1c172/cli/postgres/filesystem.go#L33-L97)
+mistook the extra inode columns in macOS `df -k` output for a layout with a filesystem type.
+It sized WAL from used space, so the recommendation changed as the disk filled.
+
+Local checks on 2026-12-19 verified the hardware detection changes in
+[`2fef077`](https://github.com/pgsty/pig/commit/2fef077f6132f9f2c6dab1c8251b82e76eae7872).
+On an 18-CPU Mac with 128 GiB, `pig pg tune -o json` reported `131072` in `data.hardware.mem_mb`.
+On Linux, the same command matched `MemTotal` and followed the data directory across mount points.
+With `/proc/meminfo` unavailable, `pig pg tune -c 18 -o json` reported `36864` and warned on stderr.
+On a Linux FUSE test volume with 4 KiB fragments and a 1 MiB preferred I/O size,
+`pig pg tune -D /virtual -v 19 -o json` reported the correct 20 GiB. Using the I/O size
+would have inflated the capacity to 5120 GiB and raised `max_wal_size` from 4 to 400 GiB.
+
 ## Current status {#status}
 
-Parameter generation is released.
+Parameter generation shipped in [pig v1.3.2](/release/pig-1.3.2/).
+The 2026-12-19 changes to memory and disk detection passed local tests on macOS and Linux and await release.
 See the [`pig pg` reference](/pg/#pg-tune) for inputs and output examples.

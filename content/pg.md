@@ -518,6 +518,12 @@ pig pg tune -o json               # parameters under data.parameters
 | `--shmem-ratio` | `-R` | 0.25 | Share of memory for `shared_buffers`, from 0.1 to 0.4 |
 {.full-width}
 
+On Linux and macOS, PIG uses total host memory and the capacity of the filesystem containing the
+data directory. If memory detection fails, PIG warns and estimates 2 GiB per CPU, using `--cpu`
+when supplied. On shared hosts or in containers, set `--cpu`, `--mem`, and `--disk` to the resources
+available to PostgreSQL. Detected CPU and memory values can exceed container limits.
+Check the WAL sizes if PIG warns about disk capacity.
+
 | Profile | For | Character |
 |:---|:---|:---|
 | `oltp` | Transactional workloads | Balanced connections, cache, and parallelism |
