@@ -289,7 +289,9 @@ pig redis del-ins 10.10.10.12:6380 --keep-data -i lab.yml --plan
 
 ## 项目兼容性 {#compatibility}
 
-建议使用当前 [Pigsty v4.7.0 源码包](https://repo.pigsty.cc/src/pigsty-v4.7.0.tgz)或与之匹配的检出。
+新建项目时，用 [`pig sty init -v {{< param pigsty_version >}}`](/zh/sty/#sty-init) 选择与 PIG 配套的 Pigsty 版本。
+
+如果仍使用 [Pigsty v4.7.0](https://repo.pigsty.cc/src/pigsty-v4.7.0.tgz)，请在执行模块命令前核对源码包。
 [v4.7.0 正式发布清单](https://github.com/pgsty/pigsty/releases/download/v4.7.0/SHA256SUMS) 中的源码包 SHA-256 为 `afee6726fc67b4e6bebce0af56e1f017b9868ca060468653ec1ce2b27fe00943`。
 可用 `shasum -a 256 pigsty-v4.7.0.tgz` 核对本地副本。
 

@@ -342,7 +342,7 @@ pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml
 | `--ip A,B,...` | Replaces the placeholders `10.10.10.10`, `10.10.10.11`, ... `10.10.10.19` in order |
 | no `--ip` | Uses the controller's IPv4 address for `10.10.10.10`; asks when there are several, and fails under `-n` or structured output |
 | `-g` | Sets random values for `grafana_admin_password`, `pg_admin_password`, `pg_monitor_password`, `pg_replication_password`, `patroni_password`, `haproxy_admin_password`, `minio_secret_key`, `etcd_root_password`, `mysql_root_password`, `mysql_monitor_password`, `mysql_cluster_password`, and the documented `DBUser.*`, `S3User.*`, `Vibe.Coding` and `CHANGE_ME_GRAFANA_VIEW` placeholder passwords |
-| `--pg N` | Sets the PostgreSQL major version. Explicit locale settings take precedence over generated defaults. Templates that omit the global major inherit PG 18 for package alias rewrites. For PG 20, conf adds `beta` to global repository module lists containing `pgsql`. |
+| `--pg N` | Sets the PostgreSQL major version. Explicit locale settings take precedence over generated defaults. If the template omits the global major, conf rewrites standard PG 18 and PG 19 package aliases. For PG 20, conf adds `beta` to global repository module lists containing `pgsql`. |
 | `-r` / `-m` | Writes `all.vars.region`; `china` also turns on the template's Docker and pip mirrors |
 | `--domain NAME` | Replaces the exact `i.pigsty` token, not names that merely contain it |
 | `-x` | Writes `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY` into `all.vars.proxy_env` |
@@ -355,7 +355,7 @@ the controller's SSH/sudo checks.
 
 A major change updates complete versioned package aliases such as `pg18-main` in the target scope. This applies to `repo_packages`, `repo_extra_packages`, `node_packages`, `node_default_packages`, `pg_packages` and `pg_extensions`. The `fat` template updates only the last two. Custom package names, hostnames, database names, paths and comments stay intact.
 
-Omit `--pg` to use the template's default. The standard `meta`, `rich` and `ha/citus` templates default to PG 18.
+Omit `--pg` to use the local template's default. In Pigsty v{{< param pigsty_version >}}, `meta`, `rich` and `ha/citus` default to PG 19.
 With `--pg 19`, conf preserves the template's TimescaleDB and Citus packages, preload libraries and database extensions.
 Use `pg19-time` and `pg19-olap` for the package groups built for PG 19. Older `pg19.yml` templates drop the `beta` repository.
 
@@ -366,7 +366,7 @@ OpenHalo defaults to 19. If your Pigsty checkout includes `fork/mimus`, it requi
 
 IvorySQL and PGTDE templates that default to 19 also accept 18. The older PGTDE template shipped with Pigsty v4.6.0 selects 18. For a fork pinned in Inventory, a child group or host inherits `pg_mode` and can supply its own `pg_version`.
 
-`fat --pg 19` changes instance aliases such as `pg18-gis` to `pg19-gis` and preserves the template's multi-version cache list. Literal package names such as `vendor-pg18-addon` stay unchanged. If you use an older `fat.yml` offline, check that its package list includes PG 19.
+`fat --pg 18` changes instance aliases such as `pg19-gis` to `pg18-gis` and preserves the template's multi-version cache list. Literal package names such as `vendor-pg19-addon` stay unchanged. If you use an older `fat.yml` offline, check that its package list includes the requested major.
 
 Mongo uses 16–18 with the v4.6.0 package set. To select 19 with the current template, the deployment hosts need PG 19 DocumentDB packages (EL 9/10, Debian 12/13, or Ubuntu 22.04/24.04/26.04). On EL 8 use 18 or earlier. The controller may generate an Inventory for hosts running another OS.
 

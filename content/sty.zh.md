@@ -316,7 +316,7 @@ pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml
 | `--ip A,B,...` | 依次替换占位 IP `10.10.10.10`、`10.10.10.11` …… `10.10.10.19` |
 | 不带 `--ip` | 用控制节点的 IPv4 地址替换 `10.10.10.10`；有多个地址时询问，在 `-n` 或结构化输出下报错 |
 | `-g` | 为 `grafana_admin_password`、`pg_admin_password`、`pg_monitor_password`、`pg_replication_password`、`patroni_password`、`haproxy_admin_password`、`minio_secret_key`、`etcd_root_password`、`mysql_root_password`、`mysql_monitor_password`、`mysql_cluster_password`，以及文档中列出的 `DBUser.*`、`S3User.*`、`Vibe.Coding` 和 `CHANGE_ME_GRAFANA_VIEW` 占位密码生成随机值 |
-| `--pg N` | 设置 PostgreSQL 大版本，保留模板显式指定的 locale。模板省略全局大版本时，按默认 PG 18 改写相应的包别名。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
+| `--pg N` | 设置 PostgreSQL 大版本，保留模板显式指定的 locale。模板省略全局大版本时，改写 PG 18 和 PG 19 的标准包别名。使用 PG 20 时，conf 会在含 `pgsql` 的全局仓库模块列表中加入 `beta`。 |
 | `-r` / `-m` | 写入 `all.vars.region`；`china` 还会启用模板里预置的 Docker 与 pip 镜像 |
 | `--domain NAME` | 只替换完整的 `i.pigsty`，不碰仅包含这个字符串的其他域名 |
 | `-x` | 把 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 写入 `all.vars.proxy_env` |
@@ -327,7 +327,7 @@ pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml
 
 切换大版本只会更新目标范围内的标准版本化包别名，例如 `pg18-main`。适用字段为 `repo_packages`、`repo_extra_packages`、`node_packages`、`node_default_packages`、`pg_packages` 和 `pg_extensions`。`fat` 只更新后两项。自定义包名、主机名、数据库名、路径和注释保持原样。
 
-不指定 `--pg` 时沿用模板默认版本。`meta`、`rich` 和 `ha/citus` 标准模板默认使用 PG 18。
+不指定 `--pg` 时沿用本地模板的默认版本。Pigsty v{{< param pigsty_version >}} 的 `meta`、`rich` 和 `ha/citus` 模板默认使用 PG 19。
 指定 `--pg 19` 时，conf 保留模板中声明的 TimescaleDB 和 Citus 软件包、预加载库和数据库扩展。
 要选用为 PG 19 构建的包组，请使用 `pg19-time` 和 `pg19-olap`。旧版 `pg19.yml` 中的 `beta` 仓库会被移除。
 
@@ -338,7 +338,7 @@ OpenHalo 默认使用 19。当前 Pigsty 配置目录如包含 `fork/mimus`，�
 
 默认大版本为 19 的 IvorySQL 和 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的 PGTDE 旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。
 
-`fat --pg 19` 会把实例包别名从 `pg18-gis` 改为 `pg19-gis`，并保留模板的多版本离线包清单。`vendor-pg18-addon` 这类自定义包名保持不变。用旧版 `fat.yml` 离线部署时，请先确认清单包含 PG 19 的包。
+`fat --pg 18` 会把实例包别名从 `pg19-gis` 改为 `pg18-gis`，并保留模板的多版本离线包清单。`vendor-pg19-addon` 这类自定义包名保持不变。用旧版 `fat.yml` 离线部署时，请先确认清单包含目标大版本的包。
 
 Mongo 在 v4.6.0 配套仓库上使用 16–18。当前模板可选 19，部署节点须有对应的 DocumentDB 包（EL 9/10、Debian 12/13 或 Ubuntu 22.04/24.04/26.04）。EL 8 选 18 或更早版本。控制节点可以给不同操作系统的目标节点生成配置。
 

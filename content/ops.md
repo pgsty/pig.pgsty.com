@@ -307,7 +307,9 @@ Retirement may leave per-instance configuration in `/etc/redis/`. Inspect it bef
 
 ## Project compatibility {#compatibility}
 
-Use the current [Pigsty v4.7.0 archive](https://repo.pigsty.io/src/pigsty-v4.7.0.tgz) or a matching checkout.
+For a new project, use [`pig sty init -v {{< param pigsty_version >}}`](/sty/#sty-init) to select the Pigsty version paired with PIG.
+
+If you use [Pigsty v4.7.0](https://repo.pigsty.io/src/pigsty-v4.7.0.tgz), verify the archive before running module commands.
 The [v4.7.0 release manifest](https://github.com/pgsty/pigsty/releases/download/v4.7.0/SHA256SUMS) lists the source archive SHA-256 as `afee6726fc67b4e6bebce0af56e1f017b9868ca060468653ec1ce2b27fe00943`.
 To check a local copy, run `shasum -a 256 pigsty-v4.7.0.tgz`.
 
