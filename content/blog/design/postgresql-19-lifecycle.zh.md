@@ -2,8 +2,8 @@
 title: "PostgreSQL 19 生命周期窗口与默认大版本解耦"
 linkTitle: "PostgreSQL 19 生命周期"
 date: 2026-11-21
-lastmod: 2026-12-16
-description: "在 PostgreSQL 19 正式发布后将活跃支持窗口推进至 15-19，同时保持 18 为默认主版本并保留历史大版本的显式操作能力。"
+lastmod: 2026-12-26
+description: "PostgreSQL 19 如何先进入活跃支持窗口、再成为默认大版本，以及如何显式选择历史版本。"
 tags: [ext, repo, build, sty]
 weight: 98
 authors: [Vonng]
@@ -13,6 +13,7 @@ draft: false
 > **决策日期：** 2026-11-21<br>
 > **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。 Mimus 包别名与同大版本实例控制已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
 > **保留 PG 19 模板中的 TimescaleDB：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布。<br>
+> **PG 19 默认值与独立的 IvorySQL contrib 配方：** 2026-12-26 已实现（Implemented）。<br>
 > **当前参考：** [`pig ext`](/zh/ext/)、[`pig repo`](/zh/repo/)、[`pig build`](/zh/build/)、[`pig sty`](/zh/sty/)、[`pig pg tune`](/zh/pg/#pg-tune)<br>
 > **范围：** PostgreSQL 活跃大版本窗口、默认主版本选择、历史退役版本的显式操作、软件源模块、构建工具集、Pigsty 配置模板改写，以及按版本裁剪的调优参数。
 
@@ -22,9 +23,8 @@ draft: false
 PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置软件源模块、默认构建依赖与 Pigsty
 配置模板候选。
 
-将“推荐默认主版本”（`PostgresDefaultMajorVersion = 18`）与“最新活跃主版本”
-（`PostgresLatestMajorVersion() = 19`）解耦。在未探测到本地 PostgreSQL 安装且未显式传入 `-v`
-时，这些命令通常选择 PostgreSQL 18。PGTDE 使用当前平台的内核默认版本。
+推荐默认大版本与最新活跃大版本独立选择。19 进入活跃窗口时，[最初的实现](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f)仍以 18 为默认值。
+当前默认值随 [Pigsty 的变更](https://github.com/pgsty/pigsty/commit/fa669f2d6f2023b57bf404e8776375ed0d57ddfb)调整为 19。PGTDE 继续使用当前平台的内核默认版本。
 
 保留已退役大版本（`10–14`）的显式软件包安装、扩展管理、本地实例探测与核心包误删保护。退役大版本的动态分类别名需要定制或历史目录仍保留对应声明。内嵌 EL 软件源目录已移除 `pgdg14`。
 
@@ -67,13 +67,13 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
 
 - **版本分层与平台边界（`internal/pgver`，于 `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1` 自 `cli/ext` 收拢）：**
   - `ActiveMajors` 为 `[19, 18, 17, 16, 15]`。
-  - `DefaultMajor` 为 `18`；`BetaMajor` 推进至 `20`（PG 20 testing/devel）。
+  - `DefaultMajor` 为 `19`。`BetaMajor` 为 `20`（PG 20 testing/devel）。
   - `LegacyMajors` 为 `[14, 13, 12, 11, 10]`。
   - 通过 `SupportsOS(osCode, ver)` 统一封装 OS × PostgreSQL 兼容边界（`el8` 与 `d11` 上限为 PG 18，
     `el7` 上限为 PG 15），在 `cli/ext`、`cli/build` 与 `cli/sty` 间共享。
 - **隐式默认值与显式目标：**
   - 未探测到活跃 `pg_config` 且未传入 `-v` 时，`pig install`、`pig ext add/rm/update/import`、
-    不带版本号的 `pgsql-<category>` 别名及 `pig pg tune` 通常回退到 `18`。请求包含 `pgtde` 或 `pg_tde` 时，会为整批未固定版本的包选择 PGTDE 的默认大版本。EL 8 选 18，其余有包的平台选 19。显式选择和活动安装始终优先。
+    不带版本号的 `pgsql-<category>` 别名及 `pig pg tune` 通常回退到 `19`。请求包含 `pgtde` 或 `pg_tde` 时，会为整批未固定版本的包选择 PGTDE 的默认大版本。EL 8 选 18，其余有包的平台选 19。显式选择和活动安装始终优先。
   - 本地 `DetectPostgres()` 实例发现仍按最高已安装版本兜底（例如多版本并存且均不在 `PATH` 中时优先识别已安装的
     PostgreSQL 19），同时继续扫描 `10–14` 安装路径。
   - 带版本号的静态别名（`pg10*`–`pg20*`）、动态分类别名（`pg10-<cate>`–`pg20-<cate>`）与受保护包卸载检查覆盖全部已知大版本（`10–20`），其中 Beta 目标 `pg20-<cate>` 借用 PG 19 的 PGDG 来源矩阵。
@@ -112,7 +112,7 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
     指向 PostgreSQL 20 测试/Beta 目标，并在 `el8` 与 `d11` 上安全跳过。
   - `pig sty conf` 的 `-v` 接受 `15–19` 及显式 `20` beta（帮助文本显示 `19|18|17|16|15 (beta: 20)`），显式选择 `19` 时直接改写通用模板而不再注入 `beta` 模块，选择 `20` 时自动注入 `beta` 模块并发出 Beta 提示，并在 Linux `el8` 主机上选择 PG 19 或 20 时给出非致命告警。
   - [早期的 Citus 调整](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679) 保留了对 TimescaleDB 的临时处理。Pigsty 的 [RPM](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/el9.x86_64.yml) 和 [DEB](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/d12.x86_64.yml) 包映射现已包含两者的 PG 19 包。选择 19 时，[PIG 会保留](https://github.com/pgsty/pig/commit/faa8d09393025028043b86f5a2d917791647548a)模板中的软件包声明、预加载库和数据库扩展。`pgsql-time` 和 `pgsql-olap` 等通用别名保持原样，`pg18-time` 等带版本号的别名按常规规则改写。模板默认版本保持不变，`vibe` 对 Apache AGE 的依赖等[模板约束](/zh/sty/#structural-mutations) 仍然生效。
-  - IvorySQL 19 自带 contrib，并提供 EL 8 构建。18 使用独立的 contrib 包。构建时 IvorySQL 默认选择 19，pgEdge 和 Babelfish 可显式选择 19。[内核包解析](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) · [构建配方](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca)
+  - [早期映射](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15)为 IvorySQL 19 只选择内核包。当前 [RPM](https://github.com/pgsty/rpm/blob/0441a381d9f139c607150d25ec3d3d15807efa66/rpmbuild/SPECS/ivorysql-contrib.spec) 与 [DEB](https://github.com/pgsty/deb/blob/99f3b7105a76ab1caa7bdcf202c8ebcd9889b664/debbuild/ivorysql-contrib/versions.mk) 配方分别为 18、19 提供独立的 contrib 包。包名、源码包前缀和 Make 目标统一使用 `ivorysql-<大版本>-contrib`，确保三者选中同一大版本。[构建](/zh/build/#versioned-kernels)默认选择 19。[pgEdge 和 Babelfish](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca) 可显式选择 19。
 
 - **参数调优（`cli/postgres`）：**
   - `pig pg tune` 仅在 `pgVersion == 18` 时输出 `io_workers`，PostgreSQL 19+ 不再输出该参数。
@@ -120,8 +120,8 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
 ## 影响 {#impact}
 
 EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标志即可直接使用 PostgreSQL 19
-的软件源、扩展包、构建工具链与 Pigsty 配置生成。标准安装和 Pigsty 默认模板使用 PostgreSQL 18。PGTDE 的模板和包操作分别按模板和平台选择可用的内核版本。EL 8 主机继续正常构建与安装 PostgreSQL 15–18，不会因请求不存在的 `postgresql19-*` RPM
-而失败。存量 PostgreSQL 14 主机在保留自身软件源时仍可通过显式命令与别名运维，而新初始化主机不再拉取已 EOL
+的软件源、扩展包、构建工具链与 Pigsty 配置生成。已有 Pigsty 项目可固定其他大版本。EL 8 为次级支持平台，安装 PGDG 包时请显式指定受支持的大版本，例如 `-v 18`。
+存量 PostgreSQL 14 主机在保留自身软件源时仍可通过显式命令与别名运维，而新初始化主机不再拉取已 EOL
 的 PostgreSQL 14 仓库定义。
 
 由于用户本地缓存的 `~/.pig/extension.csv` 与 `~/.pig/repo.yml` 优先级高于二进制内嵌资产，正式发版时需同步更新远程目录文件，确保执行 `pig repo reload` 或 `pig ext reload` 的存量用户获取最新目录。对于仍指向旧 Percona 系统包或仅含 PG 18 的 2.2.x 源码包的 Pigsty 历史目录，PIG 从内嵌条目读取 `pg_tde` 的包名、可用性矩阵和源码清单。磁盘上的缓存保留原始内容。
@@ -162,6 +162,8 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 在断网的 Debian 12 arm64 容器里，用本地修订 `91aafbff3888` 逐一读取 PIG v0.7.0、v1.0.0、v1.4.0、v1.6.0、v1.11.0 原版目录。每份目录下，`pig ext add pg_tde --plan` 都能选中指定的 18 或 19 内核，`pig install pgtde --plan` 会加上对应的 contrib，`pig ext rm pg_tde --plan` 会报告受保护的内核。`pig build get pgtde-18` 与 `pig build get pgtde-19` 分别选中了各自的缓存清单与源码文件。
 
 2026-12-11 核对了两个 PGSTY 公共镜像的 PGSQL 索引。在支持的 14 种操作系统与架构组合上，两个镜像均列出了内核、contrib 和全部 17 个 Mimus 扩展。Debian 13 arm64 已从公共仓库实际安装全部 19 个运行包。[PIG 实现](https://github.com/pgsty/pig/commit/ce71a981f6e7e20be65543e6d15fa4dbb3ade166) · [RPM 配方](https://github.com/pgsty/rpm/blob/a0ffc0054b7edf87783b699dba71f5b443c59041/rpmbuild/SPECS/mimus/README.md) · [DEB 配方](https://github.com/pgsty/deb/tree/21bb02e3c654bc0022038226894c2ef93dd6cfef/debbuild/mimus/components)
+
+2026-12-26 核对软件包元数据，14 个系统与架构组合提供 `ivorysql-19-contrib`，全部 16 个组合都提供 `ivorysql-18-contrib`。EL 8 的 PG 19 只提供内核。Debian 13 和 EL 9（arm64）测试使用缓存源码，记录了两个大版本的依赖安装命令和 Make 目标。
 
 ## 当前状态 {#status}
 

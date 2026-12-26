@@ -197,15 +197,18 @@ and `libpgfeutils`. For example, `pgedge` downloads both the PostgreSQL and Spoc
 
 To build both, run `pig build pkg pgtde-18 pgtde-19`. To fetch only the PG 19 sources, use `pig build get pgtde-19`. Each versioned kernel goal takes one major. IvorySQL supports 15–19 and defaults to 19 (6.0), including on EL 8. pgEdge (15–19) and OrioleDB (16–18) default to 18. Babelfish (17–19, with an alpha build for 19) defaults to 17. Source downloads, build dependencies and Make all use that same major. For other standalone Make goals, omit `--pg` and use the recipe's own target name.
 
+IvorySQL 18 and 19 have separate contrib recipes. `pig build get ivorysql-contrib` and `pig build get ivorysql-19-contrib` both select `ivorysql-19-contrib-6.0-sources.tar.gz`.
+For PG 18, `pig build pkg ivorysql-contrib --pg 18` selects `ivorysql-18-contrib-5.7-sources.tar.gz`, resolves the `ivorysql-18` build dependency and runs `make ivorysql-18-contrib`. To fetch just the sources, use `pig build get ivorysql-18-contrib`. The matching kernel source is `ivorysql-5.7-aa3bf9e36825.tar.gz`.
+
 ### OpenHalo kernel {#openhalo}
 
-`openhalo-19` builds the OpenHalo kernel together with its bundled `aux_mysql` extension. The names
-`openhalo`, `openhalodb`, `openhalo19`, `openhalodb-19`, and `aux_mysql` select the same recipe.
-OpenHalo builds only for PostgreSQL 19: omit `--pg` or pass `--pg 19`.
+`openhalo` builds the OpenHalo kernel together with its bundled `aux_mysql` extension.
+`openhalodb`, `openhalodb-19` and `aux_mysql` select the same recipe.
+OpenHalo builds only for PostgreSQL 19. Omit `--pg` or pass `--pg 19`.
 
 ```bash
-pig build pkg openhalo-19  # build from source
-pig install openhalo-19    # or install the published package
+pig build pkg openhalo  # build from source
+pig install openhalo    # or install the published package
 ```
 
 ## build dep {#build-dep}

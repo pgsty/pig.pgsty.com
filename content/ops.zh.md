@@ -157,6 +157,9 @@ pig pgsql set-user alice -l pg-test -H . -i lab.yml
 两条拓扑删除命令均支持 `--keep-data`、`--keep-backup` 和 `--uninstall`。
 默认保留软件包，按清单策略处理数据和备份。`pg_reload=false` 时，分发完成后需自行加载。
 
+`del-cls` 或 `del-ins` 删除本地备份时，PIG 会检查 `<pg_fs_backup>/<pg_cluster>-<pg_version>` 是否已移除。
+优先使用清单中的 `pg_version`，省略时取所选项目 `pg_remove` 角色的默认值。若预检无法确定数字大版本，请在清单中指定 `pg_version` 后重试。`--keep-backup` 会保留备份并跳过这项检查。
+
 ### 业务声明 {#objects}
 
 只有 `add-user`、`add-db`、`del-user`、`del-db` 支持 `--no-apply`。

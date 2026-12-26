@@ -2,7 +2,7 @@
 title: "用同一份清单解析 Pigsty 模块运维操作"
 linkTitle: "模块运维"
 date: 2026-12-13
-lastmod: 2026-12-14
+lastmod: 2026-12-26
 description: "五个 Pigsty 模块如何保持目标选择、声明编辑、确认和后置核验一致。"
 tags: [cli, inventory, sty, postgres]
 weight: 105
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-13<br>
-> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。<br>
+> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。按项目版本核验备份的改动已实现（Implemented）。<br>
 > **当前参考：** [模块运维命令](/zh/ops/)<br>
 > **范围：** 控制端的 PostgreSQL、机器节点、基础设施、etcd 和 Redis 运维。
 
@@ -43,6 +43,7 @@ draft: false
 
 - 离线列出声明，单独观测实时健康，保留状态未知的结果。
 - 所有变更要求显式范围。在变更前再次核对有效清单、主机范围、角色和保护策略。
+- [删除 PostgreSQL 本地备份](/zh/ops/#pgsql)时，先取清单指定的大版本。清单省略时，固定所选项目 `pg_remove` 角色的默认配置供剧本执行，并将同一大版本交给独立核验。版本无法解析或在预检期间变化时，停止删除。套用 CLI 的默认安装版本可能查错备份目录。
 - [机器帮助](/zh/ops/#scope)区分位置范围、必填对象名和可变包名列表。帮助、计划和执行共用固定确认规则。
   计划中的声明和实时预检可以增加确认要求，不能降低固定要求。
 - 新增时唯一追加业务声明，重读后应用。设置时读取已有声明。删除时先标记 absent 再清理运行对象。
@@ -75,6 +76,8 @@ Redis 开始监听时，其他成员可能还未被发现。启动或重配后�
 
 ## 验证 {#verification}
 
+2026-12-26，`del-cls` 和 `del-ins` 分别在默认使用 [18](https://github.com/pgsty/pigsty/blob/aa5d4ca0907b5b9a3a083459e3e0f953901506f2/roles/pg_remove/defaults/main.yml) 和 [19](https://github.com/pgsty/pigsty/blob/030a2cb192bc03ab4e606029468ebdb57b5465b1/roles/pg_remove/defaults/main.yml) 的项目上通过 Ansible 预检。测试用临时目录覆盖备份残留、显式指定大版本和保留策略。预检只列出主机和任务。
+
 2026-12-13 的本地测试覆盖了[进度显示](https://github.com/pgsty/pig/commit/1c64e2382deca14f00e629d4ce68be11f70e9912)、[操作执行与核验](https://github.com/pgsty/pig/commit/8c1beb26fbc58c23e65fa1c6b4066c01ce54c3a1)和[五个模块的命令入口](https://github.com/pgsty/pig/commit/8f738bdc09b1bbb74dfbbae71b09a4c6261b2ac8)。
 对照命令接入时的版本与[统一输出后的版本](https://github.com/pgsty/pig/commit/810ea57e1b489a2bd897a10d318cd2c02f7f3d8f)，49 个变更动作在四种格式下的计划一致。
 覆盖确认、接管和不同阶段失败的 1,176 组模拟执行中，步骤、清单结果、标准输出、退出码与结果码一致。
@@ -101,5 +104,7 @@ Redis 开始监听时，其他成员可能还未被发现。启动或重配后�
 执行前后比对源文件。仅列出任务无法验证动态包含的分支。
 
 ## 状态 {#status}
+
+2026-12-26 的备份核验改动已实现并通过本地测试。
 
 [控制端实现](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536)已通过本地测试和部分集成测试。五个模块均已随 [PIG v1.14.0](/zh/release/pig-1.14.0/) 发布。

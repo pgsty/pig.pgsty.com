@@ -2,8 +2,8 @@
 title: "PostgreSQL 19 Lifecycle Window and Default Major Decoupling"
 linkTitle: "PostgreSQL 19 Lifecycle"
 date: 2026-11-21
-lastmod: 2026-12-16
-description: "Advance the active PostgreSQL support window to 15-19 on GA while keeping 18 as the default major and preserving explicit legacy operations."
+lastmod: 2026-12-26
+description: "How PostgreSQL 19 entered the active window and later became the default while older majors remained explicitly selectable."
 tags: [ext, repo, build, sty]
 weight: 98
 authors: [Vonng]
@@ -13,6 +13,7 @@ draft: false
 > **Decision date:** 2026-11-21<br>
 > **Status:** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). Mimus package aliases and same-major instance control shipped in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
 > **Preserving TimescaleDB in PG 19 templates:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
+> **PG 19 default and separate IvorySQL contrib recipes:** Implemented on 2026-12-26.<br>
 > **Current reference:** [`pig ext`](/ext/), [`pig repo`](/repo/), [`pig build`](/build/), [`pig sty`](/sty/), [`pig pg tune`](/pg/#pg-tune)<br>
 > **Scope:** Active PostgreSQL major window, default major selection, legacy explicit version operations, repository modules, build toolsets, Pigsty template mutations, and version-gated tuning parameters.
 
@@ -22,10 +23,8 @@ Promote PostgreSQL 19 from Beta to the active support window (`19, 18, 17, 16, 1
 end-of-life PostgreSQL 14 from active lifecycle defaults, availability matrices, repository
 bundles, build toolsets, and Pigsty template configuration.
 
-Decouple the recommended default major (`PostgresDefaultMajorVersion = 18`) from the newest active
-major (`PostgresLatestMajorVersion() = 19`). Commands that previously fell back to the newest
-active major when no local PostgreSQL installation or explicit `-v` flag was present normally resolve to
-PostgreSQL 18. PGTDE selects its platform-specific kernel default.
+Select the recommended default independently of the newest active major. The [initial release](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) kept 18 as the default when 19 entered the window.
+The current default is 19, following [Pigsty's change](https://github.com/pgsty/pigsty/commit/fa669f2d6f2023b57bf404e8776375ed0d57ddfb). PGTDE keeps its platform-specific kernel default.
 
 Retain retired majors (`10–14`) as explicitly addressable legacy versions for package installation,
 extension management, local installation discovery and protected kernel removal. Dynamic category
@@ -76,14 +75,14 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
 
 - **Version tiers & platform bounds (`internal/pgver`, consolidated from `cli/ext` in `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1`):**
   - `ActiveMajors` is `[19, 18, 17, 16, 15]`.
-  - `DefaultMajor` is `18`; `BetaMajor` advances to `20` (PG 20 testing/devel).
+  - `DefaultMajor` is `19`. `BetaMajor` is `20` (PG 20 testing/devel).
   - `LegacyMajors` is `[14, 13, 12, 11, 10]`.
   - `SupportsOS(osCode, ver)` centralizes the OS × PostgreSQL compatibility boundary (`el8` and
     `d11` stop at PG 18; `el7` stops at PG 15) across `cli/ext`, `cli/build`, and `cli/sty`.
 - **Implicit defaults vs. explicit targets:**
   - When no active `pg_config` is detected and `-v` is omitted, `pig install`,
     `pig ext add/rm/update/import`, unversioned `pgsql-<category>` aliases, and `pig pg tune`
-    normally fall back to `18`. A package request containing `pgtde` or `pg_tde` uses the PGTDE default for every unversioned operand, 18 on EL 8 and 19 on other platforms with published packages. An explicit selector or active installation takes precedence.
+    normally fall back to `19`. A package request containing `pgtde` or `pg_tde` uses the PGTDE default for every unversioned operand, 18 on EL 8 and 19 on other platforms with published packages. An explicit selector or active installation takes precedence.
   - Local `DetectPostgres()` installation discovery prefers the highest installed major (for example,
     an installed PostgreSQL 19 instance takes precedence when multiple versions exist and none is on
     `PATH`) while still discovering `10–14` installations.
@@ -144,7 +143,7 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
     `beta` and emits a Beta warning for PostgreSQL 20, and emits a non-fatal warning when configuring
     PG 19 or 20 on a Linux `el8` host.
   - The [earlier Citus change](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679) kept a temporary exception for TimescaleDB. Pigsty's [RPM](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/el9.x86_64.yml) and [DEB](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/d12.x86_64.yml) package maps now include both extensions for PG 19. When selecting 19, [PIG keeps](https://github.com/pgsty/pig/commit/faa8d09393025028043b86f5a2d917791647548a) the package declarations, preload lists and database extensions from the template. Leave generic aliases such as `pgsql-time` and `pgsql-olap` intact. Apply the usual version rewrite to explicit aliases such as `pg18-time`. The [template constraints](/sty/#structural-mutations) still apply, including the Apache AGE dependency in `vibe`. Template defaults stay unchanged.
-  - IvorySQL 19 includes contrib and ships on EL 8. PG 18 has a separate contrib package. The default IvorySQL build selects 19. pgEdge and Babelfish accept explicit PG 19 build targets. [Kernel packages](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) · [Build recipes](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca)
+  - The [earlier mapping](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) selected just the kernel for IvorySQL 19. The [RPM](https://github.com/pgsty/rpm/blob/0441a381d9f139c607150d25ec3d3d15807efa66/rpmbuild/SPECS/ivorysql-contrib.spec) and [DEB](https://github.com/pgsty/deb/blob/99f3b7105a76ab1caa7bdcf202c8ebcd9889b664/debbuild/ivorysql-contrib/versions.mk) recipes now package contrib separately for 18 and 19. Use `ivorysql-<major>-contrib` for the package, source bundle prefix and Make target so all three select the same major. The [build](/build/#versioned-kernels) defaults to 19. [pgEdge and Babelfish](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca) accept explicit PG 19 targets.
 
 - **Parameter tuning (`cli/postgres`):**
   - `pig pg tune` emits `io_workers` only when `pgVersion == 18`, omitting it on PostgreSQL 19+.
@@ -152,8 +151,7 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
 ## Consequences {#impact}
 
 PostgreSQL 19 packages, extensions, build environments, and Pigsty configurations work out of the
-box on EL 9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 without Beta flags. The standard installation and default Pigsty template use PostgreSQL 18. The PGTDE template and package defaults follow the kernel versions available for that template and platform. EL 8 hosts continue to build and
-install PostgreSQL 15–18 cleanly without requesting nonexistent `postgresql19-*` RPMs. Existing
+box on EL 9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 without Beta flags. Existing Pigsty projects can pin a different major. EL 8 is a secondary platform. Select a supported PGDG major explicitly there, for example `-v 18` for installation. Existing
 PostgreSQL 14 environments retain explicit CLI operability when their repositories remain configured
 on the host, while new hosts no longer pull EOL PostgreSQL 14 repository definitions.
 
@@ -162,6 +160,8 @@ assets when present, publishing updated remote catalog files alongside the binar
 required for existing installations running `pig repo reload` or `pig ext reload`. When a released Pigsty catalog still points `pg_tde` to the old Percona system packages or the PG 18-only 2.2.x source bundle, PIG loads the embedded provider, matrix, and sources together. The cache on disk keeps its original contents.
 
 ## Verification and evolution {#verification}
+
+On 2026-12-26, package headers confirmed `ivorysql-19-contrib` on 14 OS and architecture combinations and `ivorysql-18-contrib` on all 16. EL 8 supplied only the PG 19 kernel for that major. On Debian 13 and EL 9 (arm64), tests used cached sources and recorded the dependency and Make commands for both majors.
 
 The lifecycle and catalog changes through 2026-11-24 were implemented in PIG commits
 [`b36d683`](https://github.com/pgsty/pig/commit/b36d683585c3),

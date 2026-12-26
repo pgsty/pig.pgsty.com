@@ -171,6 +171,9 @@ pig pgsql set-user alice -l pg-test -H . -i lab.yml
 Both topology removals accept `--keep-data`, `--keep-backup` and `--uninstall`.
 Packages stay by default. Inventory policies govern data and backup removal. With `pg_reload=false`, distribution leaves loading to the operator.
 
+When `del-cls` or `del-ins` removes local backups, PIG checks that `<pg_fs_backup>/<pg_cluster>-<pg_version>` is gone.
+It uses the inventory's `pg_version` or, if omitted, the selected project's `pg_remove` role default. If preflight cannot resolve a numeric major, set `pg_version` in the inventory before retrying. `--keep-backup` skips backup removal and this check.
+
 ### Business declarations {#objects}
 
 Only `add-user`, `add-db`, `del-user` and `del-db` accept `--no-apply`.

@@ -185,15 +185,17 @@ pig build get citus -m           # 优先尝试 pigsty.cc 镜像
 
 两版一起构建用 `pig build pkg pgtde-18 pgtde-19`，只取 19 版源码用 `pig build get pgtde-19`。每个内核目标对应一个大版本。IvorySQL 支持 15–19，默认构建 19（6.0），EL 8 也支持该配方。pgEdge（15–19）和 OrioleDB（16–18）默认构建 18，Babelfish（17–19，19 为 alpha 版）默认构建 17。下载源码、安装构建依赖和执行 Make 都使用同一大版本。其他独立 Make 配方使用自身的目标名，省略 `--pg`。
 
+IvorySQL 18 和 19 各有独立的 contrib 配方。`pig build get ivorysql-contrib` 和 `pig build get ivorysql-19-contrib` 都选用 `ivorysql-19-contrib-6.0-sources.tar.gz`。
+构建 PG 18 版时，`pig build pkg ivorysql-contrib --pg 18` 选用 `ivorysql-18-contrib-5.7-sources.tar.gz`，解析构建依赖 `ivorysql-18`，再执行 `make ivorysql-18-contrib`。只取源码用 `pig build get ivorysql-18-contrib`。配套的内核源码为 `ivorysql-5.7-aa3bf9e36825.tar.gz`。
+
 ### OpenHalo 内核 {#openhalo}
 
-`openhalo-19` 构建 OpenHalo 内核及其自带的 `aux_mysql` 扩展。`openhalo`、`openhalodb`、`openhalo19`、
-`openhalodb-19` 和 `aux_mysql` 选中的都是同一个配方。OpenHalo 只能为 PostgreSQL 19 构建：
-不写 `--pg`，或写 `--pg 19`。
+`openhalo` 构建 OpenHalo 内核及其自带的 `aux_mysql` 扩展。`openhalodb`、`openhalodb-19` 和 `aux_mysql` 选中同一配方。
+OpenHalo 只支持 PostgreSQL 19。可以省略 `--pg`，也可以写 `--pg 19`。
 
 ```bash
-pig build pkg openhalo-19        # 从源码构建
-pig install openhalo-19          # 或者直接安装已发布的包
+pig build pkg openhalo           # 从源码构建
+pig install openhalo             # 或者直接安装已发布的包
 ```
 
 ## build dep {#build-dep}

@@ -2,7 +2,7 @@
 title: "Resolving Pigsty module operations against a single inventory"
 linkTitle: "Module operations"
 date: 2026-12-13
-lastmod: 2026-12-14
+lastmod: 2026-12-26
 description: "Keep host selection, declaration edits, confirmation and postconditions consistent across five Pigsty modules."
 tags: [cli, inventory, sty, postgres]
 weight: 105
@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-13<br>
-> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
+> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Project-specific backup verification is Implemented.<br>
 > **Current reference:** [Module operations](/ops/)<br>
 > **Scope:** Controller operations for PostgreSQL, machines, infrastructure, etcd and Redis.
 
@@ -45,6 +45,7 @@ A per-step copy of the affected tasks keeps the source tree intact and preserves
 
 - List declarations offline. Observe live health separately and retain unknown results.
 - Require an explicit scope for every change. Check the effective inventory, limits, roles and safety policies again before mutation.
+- For [local PostgreSQL backup removal](/ops/#pgsql), use the inventory major first. If it is absent, pin the selected project's `pg_remove` defaults for execution and pass that major to the independent check. Stop before removal if the major cannot be resolved or changes during preflight. A CLI installation default can point the check at a different backup directory.
 - [Machine help](/ops/#scope) distinguishes positional scopes, required object names and optional package lists.
   Help, plans and execution share the unconditional confirmation policy. Declarations and live checks may strengthen it.
 - Add a unique business declaration, reread it and apply it. Set consumes an existing declaration.
@@ -87,6 +88,8 @@ A listening Redis socket can precede peer discovery. Bound readiness checks afte
 
 ## Verification {#verification}
 
+On 2026-12-26, `del-cls` and `del-ins` passed Ansible preflight with projects defaulting to [18](https://github.com/pgsty/pigsty/blob/aa5d4ca0907b5b9a3a083459e3e0f953901506f2/roles/pg_remove/defaults/main.yml) and [19](https://github.com/pgsty/pigsty/blob/030a2cb192bc03ab4e606029468ebdb57b5465b1/roles/pg_remove/defaults/main.yml). Tests used temporary directories to check leftover backups, explicit overrides and retention policies. The preflight runs only listed hosts and tasks.
+
 Local tests on 2026-12-13 covered the [progress display](https://github.com/pgsty/pig/commit/1c64e2382deca14f00e629d4ce68be11f70e9912), [operation engine](https://github.com/pgsty/pig/commit/8c1beb26fbc58c23e65fa1c6b4066c01ce54c3a1) and [five command families](https://github.com/pgsty/pig/commit/8f738bdc09b1bbb74dfbbae71b09a4c6261b2ac8).
 Compared with the initial command integration, the [unified output revision](https://github.com/pgsty/pig/commit/810ea57e1b489a2bd897a10d318cd2c02f7f3d8f) produced matching plans for 49 changes in four formats.
 Across 1,176 simulated executions covering confirmation, takeover and failures at different stages, the steps, resulting
@@ -117,5 +120,7 @@ creation, authentication through PgBouncer, repeated removal, datasource cleanup
 Check source files before and after the run. A successful task listing alone cannot verify a dynamic include.
 
 ## Status {#status}
+
+The 2026-12-26 backup verification change is implemented and tested locally.
 
 The [controller implementation](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536) has passed local and selected integration tests. The five modules shipped in [PIG v1.14.0](/release/pig-1.14.0/).

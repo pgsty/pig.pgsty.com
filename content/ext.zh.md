@@ -76,7 +76,7 @@ SELECT version, installed FROM pg_available_extension_versions WHERE name = 'vec
 | `-p, --path /usr/pgsql-18/bin/pg_config` | 这个 `pg_config` 所属的那套安装 |
 {.full-width}
 
-两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。软件包操作优先使用当前的 `pg_config`，通常回退到 18。
+两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。软件包操作优先使用当前的 `pg_config`，通常回退到 19。在 EL 8 上安装 PGDG 包时，请显式指定受支持的大版本，例如 `-v 18`。
 刚装好 PG 19 时，如果它的 `pg_config` 还没进 `PATH`，用 `pig ext add vector -v 19` 指定目标。要让后续命令默认使用 PG 19，按 [ext link](#ext-link) 的步骤启用它。
 
 请求包含 `pgtde` 或 `pg_tde` 时，同一批未固定版本的包共用一个大版本。显式 `-v` 或 `-p` 优先，其次是活动安装。两者都没有时，EL 9/10、Debian 12/13 和 Ubuntu 22.04/24.04/26.04 默认用 19，也可以选 18。EL 8 只提供 18。当前目录没有 Debian 11 的 PGTDE 包。脚本可用 `-v` 固定目标。
@@ -146,7 +146,7 @@ pig ext avail                    # 本机操作系统和架构上的全部扩展
 矩阵覆盖 EL 8/9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的 x86_64 与 aarch64，以及 PostgreSQL 15–19。
 单扩展矩阵中，`n/a` 表示不适用的组合，空白表示没有对应的包。EL 8 上，如果目录中有当前架构的 IvorySQL 19 包，总表会显示 PG 19 列。两种 EL 8 架构均有 IvorySQL 6.0 提供的 PG 19 内核，PGDG 在 EL 8 上最高提供 PG 18。
 
-从 v1.11.0 升级时，PG 14 移出内置矩阵，PG 19 进入常规支持范围。未指定版本且未探测到活动安装时，通用默认值仍为 PG 18。PG 20 属于显式选择的测试版本。
+从 v1.11.0 升级时，PG 14 移出内置矩阵，PG 19 进入常规支持范围。PG 20 属于显式选择的测试版本。
 
 `clickhouse` 是原生包名。运行 `pig install clickhouse` 时，系统包管理器在已启用的仓库中查找它。
 
@@ -204,7 +204,8 @@ PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedg
 `percona-core`。`openhalo` 安装 OpenHalo，它只基于 PostgreSQL 19 构建：显式 `-v` 只能是 `19`，
 提供 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的包。装好后用 `-p /usr/halo-19/bin/pg_config` 选中这套内核。
 
-用 `pig install ivorysql18` 安装 PG 18 内核和独立的 contrib 包。用 `pig install ivorysql19` 安装 IvorySQL 6.0，PG 19 内核包已含 contrib，也提供 EL 8 构建。`ivorysql -v 18` 和 `ivorysql -v 19` 分别选择相同的包组。
+`pig install ivorysql -v 19` 安装 `ivorysql-19` 和 `ivorysql-19-contrib`。改用 `-v 18` 可安装 `ivorysql-18` 和 `ivorysql-18-contrib`。选择 PG 15–17 时，该别名只安装内核。
+EL 8 仓库目前只提供 PG 19 的内核包，可用 `pig install ivorysql-19` 单独安装。需要 contrib 时，用 `pig install ivorysql -v 18` 安装配套的内核和 contrib。
 
 `node` 安装 Pigsty 的默认节点包。准备离线仓库时可用 `pig ext import pgsql-utility infra-package infra-addons extra-modules`。节点下载组为 `node-package1`、`node-package2` 和 `node-package3`，EL 7 只有前两组。
 
@@ -267,7 +268,7 @@ pig ext rm pg18-contrib --plan   # 卸载整个 contrib 包（仅 EL）
 
 用 `pig ext rm mimus -v 19 --plan` 预览 Mimus 内核和 contrib 的卸载。直接指定这两个物理包中的任意一个都会触发卸载保护。`pig ext rm mimus-extra --plan` 选中扩展包。
 
-OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入。卸载内核需要使用 `openhalo`、`openhalodb`、`openhalo19` 或 `openhalo-19`。请求中出现 `openhalodb-19` 或 `aux_mysql` 会拦下整批卸载，`--yes` 也一样。
+OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入。卸载内核需要使用 `openhalo` 或 `openhalodb`。请求中出现 `openhalodb-19` 或 `aux_mysql` 会拦下整批卸载，`--yes` 也一样。
 
 卸载计划用 `-v N` 锁定选中的 PostgreSQL 大版本，即使最初是按 `pg_config` 路径选择的。
 包含 OpenHalo 的请求只要在 PG 19 下得到完全相同的有序软件包列表、缺失/无包项以及安全判定，计划就使用 `-v 19`；

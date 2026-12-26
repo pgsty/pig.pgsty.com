@@ -84,7 +84,7 @@ Package operations use the PostgreSQL major to resolve package names. You can se
 | `-p, --path /usr/pgsql-18/bin/pg_config` | The installation that owns this `pg_config` |
 {.full-width}
 
-Use one or the other. `ext status` and `ext scan` need an installed PostgreSQL. `ext avail` can show the catalog matrix across majors. Package operations use the active `pg_config` when available and normally fall back to 18.
+Use one or the other. `ext status` and `ext scan` need an installed PostgreSQL. `ext avail` can show the catalog matrix across majors. Package operations use the active `pg_config` when available and normally fall back to 19. For PGDG packages on EL 8, select a supported major explicitly, for example `-v 18`.
 After installing PG 19, use `pig ext add vector -v 19` until its `pg_config` is on `PATH`. To make PG 19 active for subsequent commands, follow [ext link](#ext-link).
 
 A request containing `pgtde` or `pg_tde` selects one major for all unversioned operands. An explicit `-v` or `-p` takes precedence over the active installation. With neither, PGTDE defaults to 19 on EL 9/10, Debian 12/13 and Ubuntu 22.04/24.04/26.04, and to 18 on EL 8. Both majors are available on the listed PG 19 platforms. Debian 11 has no PGTDE package in this catalog. Pass `-v` in scripts to fix the target.
@@ -163,7 +163,7 @@ pig ext avail                    # all extensions for this OS and arch
 The matrix covers EL 8/9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 on x86_64 and aarch64, for
 PostgreSQL 15–19. In a single-extension matrix, `n/a` marks an unsupported combination and an empty cell means that no package is available. On EL 8 the global table includes a PG 19 column when the catalog lists IvorySQL 19 for the selected architecture. IvorySQL 6.0 provides PG 19 on both EL 8 architectures. PGDG packages on EL 8 stop at PG 18.
 
-When upgrading from v1.11.0, PG 14 leaves the embedded matrix and PG 19 enters the stable window. The general default remains PG 18 when there is no explicit target or active installation. PG 20 is an opt-in testing target.
+When upgrading from v1.11.0, PG 14 leaves the embedded matrix and PG 19 enters the stable window. PG 20 is an opt-in testing target.
 
 `clickhouse` is a native package name. With `pig install clickhouse`, the host package manager looks it up in the enabled repositories.
 
@@ -223,7 +223,8 @@ PostgreSQL forks have their own aliases, such as `orioledb-server`, `pgedge`, `i
 PostgreSQL 19 only: an explicit `-v` must be `19`, and packages exist for EL 9/10, Debian 12/13, and
 Ubuntu 22.04/24.04/26.04. Select the installed kernel with `-p /usr/halo-19/bin/pg_config`.
 
-Use `pig install ivorysql18` for the PG 18 kernel and its separate contrib package. Use `pig install ivorysql19` for IvorySQL 6.0, including on EL 8. The PG 19 kernel package includes contrib. The unnumbered alias `ivorysql` selects the same bundles with `-v 18` or `-v 19`.
+`pig install ivorysql -v 19` installs `ivorysql-19` and `ivorysql-19-contrib`. Use `-v 18` for `ivorysql-18` and `ivorysql-18-contrib`. For PG 15–17 the alias selects only the kernel.
+On EL 8, the repository currently offers the PG 19 kernel alone. Use `pig install ivorysql-19` for that package or `pig install ivorysql -v 18` for the kernel and contrib.
 
 `node` installs Pigsty's default node packages. To populate an offline repository, use groups such as `pig ext import pgsql-utility infra-package infra-addons extra-modules`. The node download groups are `node-package1`, `node-package2`, and `node-package3`. EL 7 uses the first two.
 
@@ -292,7 +293,7 @@ For a legacy `openhalodb-14` installation, preview removal of that exact package
 
 For Mimus, use `pig ext rm mimus -v 19 --plan` to preview removal of the kernel and contrib. Naming either physical package directly triggers removal protection. `pig ext rm mimus-extra --plan` selects the extension packages.
 
-OpenHalo accepts the physical name `openhalodb-19` for installation and import. Removing its kernel requires `openhalo`, `openhalodb`, `openhalo19` or `openhalo-19`. Including `openhalodb-19` or `aux_mysql` blocks the whole removal, even with `--yes`.
+OpenHalo accepts the physical name `openhalodb-19` for installation and import. Removing its kernel requires `openhalo` or `openhalodb`. Including `openhalodb-19` or `aux_mysql` blocks the whole removal, even with `--yes`.
 
 The plan records the selected PostgreSQL major as `-v N`, including when you selected the
 installation by its `pg_config` path. Requests containing OpenHalo record `-v 19` whenever PG 19
