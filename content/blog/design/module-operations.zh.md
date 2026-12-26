@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **决策日期：** 2026-12-13<br>
-> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。按项目版本核验备份的改动已实现（Implemented）。<br>
+> **状态：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布（Released）。按项目版本核验备份的改动随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。<br>
 > **当前参考：** [模块运维命令](/zh/ops/)<br>
 > **范围：** 控制端的 PostgreSQL、机器节点、基础设施、etcd 和 Redis 运维。
 
@@ -105,6 +105,6 @@ Redis 开始监听时，其他成员可能还未被发现。启动或重配后�
 
 ## 状态 {#status}
 
-2026-12-26 的备份核验改动已实现并通过本地测试。
+备份核验改动于 2026-12-26 随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。
 
 [控制端实现](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536)已通过本地测试和部分集成测试。五个模块均已随 [PIG v1.14.0](/zh/release/pig-1.14.0/) 发布。

@@ -70,7 +70,7 @@ pig sty template --pg 17                 # 筛选可选 PG 17 的模板
 例如 `app/insforge` 需要先准备扩展。遇到这类前置步骤，`setup` 和 `conf` 会提示查看对应文件，并先建议预览部署。
 
 JSON 和 YAML 的 `data.kind` 为 `pig.sty.template/v1`，`source` 区分 `project` 和 `examples`。
-`templates` 列出 `name`、`hosts`、`ip_slots`、`playbook` 等字段。`warnings` 给出注意事项，`follow_up` 列出需要单独运行的剧本。
+`templates` 列出 `name`、`hosts`、`ip_slots`、`playbook` 等字段。如有 `pg_version`，其值为实际生效的 PostgreSQL 大版本。`warnings` 包含模板警告，`follow_up` 列出需要单独运行的剧本。
 
 ## sty setup {#sty-setup}
 
@@ -90,7 +90,7 @@ pig sty deploy -H /srv/pigsty                    # 确认就绪后部署
 地址用空格或逗号分隔。即使只给一个地址，也要先写模板名。`setup` 从 `10.10.10.10` 起，
 按连续声明的主机地址依次绑定，最多十个。同一地址出现在多个组里只算一次，注释和变量引用不占名额。
 超出 [`IP SLOTS`](#sty-template) 会报错。只给 `trio` 一个地址时会留下两个样例地址，结果是草稿。
-首次安装须解包后才能确认模板的实际容量。
+首次安装须解包后才能确认模板的实际容量。模板可用后，安装计划和确认提示会显示实际生效的 PostgreSQL 大版本。
 
 省略地址时自动探测。多个候选地址无法确定时，终端提示选择，非交互模式须显式指定。
 `-s` 和构建模板都不接受显式地址。
@@ -325,15 +325,15 @@ pig inv desc -H /srv/pigsty -i /srv/pigsty/candidate.yml
 
 不带 `-r` 或 `-m` 时，conf 根据网络状况判断区域并写入，覆盖模板里原有的值。`conf/build/` 下的构建机模板保留占位 IP，跳过控制节点的 SSH/sudo 检查。
 
-切换大版本只会更新目标范围内的标准版本化包别名，例如 `pg18-main`。适用字段为 `repo_packages`、`repo_extra_packages`、`node_packages`、`node_default_packages`、`pg_packages` 和 `pg_extensions`。`fat` 只更新后两项。自定义包名、主机名、数据库名、路径和注释保持原样。
+在混合版本清单中，`--pg` 会保留集群和主机单独指定的大版本。PIG 只在生效版本与目标版本一致的范围内更新 `pg18-main` 这样的完整别名。适用字段为 `repo_packages`、`repo_extra_packages`、`node_packages`、`node_default_packages`、`pg_packages` 和 `pg_extensions`。`fat` 只更新后两项。自定义包名、主机名、数据库名、路径和注释保持原样。
 
-不指定 `--pg` 时沿用本地模板的默认版本。Pigsty v{{< param pigsty_version >}} 的 `meta`、`rich` 和 `ha/citus` 模板默认使用 PG 19。
+不指定 `--pg` 时沿用本地模板的默认版本。Pigsty v{{< param pigsty_version >}} 的 `meta`、`rich` 和 `ha/citus` 模板默认使用 PG 19。目标节点为 EL 8 时，请给 `sty conf` 或 `sty setup` 加上 `--pg 18`。PIG 不会根据控制机的操作系统改写目标主机的软件包版本。
 指定 `--pg 19` 时，conf 保留模板中声明的 TimescaleDB 和 Citus 软件包、预加载库和数据库扩展。
 要选用为 PG 19 构建的包组，请使用 `pg19-time` 和 `pg19-olap`。旧版 `pg19.yml` 中的 `beta` 仓库会被移除。
 
 `fat`、`rich`、`docker`、`supabase`、`app/supa`、`fork/pgsql`、`fork/pgedge`、`ha/citus`、`demo/demo`、`demo/saas` 和 `build/oss` 接受 15–19。
-`vibe` 依赖 Apache AGE，接受 15–18。`app/jumpserver` 接受 16–19。`pg19` 固定使用 19。
-`demo/kernel` 使用各集群自己的版本，请省略 `--pg`。不支持的组合在预检前以退出码 2 结束。
+`vibe`、`app/insforge` 和 `app/keycloak` 接受 15–18。`app/discourse` 要与上游容器镜像保持一致，只接受 18。`app/jumpserver` 接受 16–19。`pg19` 固定使用 19。
+`infra` 和 `demo/kernel` 请省略 `--pg`，后者使用各集群自己的版本。若 `demo/wool` 只在 `pg-meta` 下固定了大版本，`--pg` 会在该组内修改它。不支持的组合在预检前以退出码 2 结束。
 OpenHalo 默认使用 19。当前 Pigsty 配置目录如包含 `fork/mimus`，该模板固定使用 19，安装 `mimus` 和 `mimus-extra` 两个包组。Babelfish 默认使用 18，也可选 17。
 
 默认大版本为 19 的 IvorySQL 和 PGTDE 模板也接受 18。Pigsty v4.6.0 随附的 PGTDE 旧模板使用 18。内核版本固定在 Inventory 时，子组和主机可继承 `pg_mode`，并以自己的 `pg_version` 指定大版本。

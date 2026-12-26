@@ -2,7 +2,7 @@
 title: "为仓库定义绑定发布方签名公钥"
 linkTitle: "仓库签名公钥"
 date: 2026-12-02
-lastmod: 2026-12-06
+lastmod: 2026-12-26
 description: "按发布方限定 APT 信任范围，启用 RPM 原生校验，并把经过复核的公钥随 PIG 一起交付。"
 tags: [repo, catalog]
 weight: 93
@@ -12,6 +12,7 @@ draft: false
 
 > **决策日期：** 2026-12-02<br>
 > **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
+> **Kubernetes 证书续期** 已于 2026-12-26 随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。<br>
 > **当前参考：** [仓库签名密钥](/zh/repo/#repo-key)<br>
 > **范围：** 在线仓库目录、公钥管理与已有仓库定义的迁移。
 
@@ -100,6 +101,10 @@ Linux 验收使用 `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath` �
 
 2026-12-04 核对了 37 份内嵌证书。用临时本地软件源的签名子钥签发 InRelease 后，分别用 PIG 生成和手写的源文件执行 `apt-get update`。Debian 12（APT 2.6.2）与 Debian 13（APT 3.0.4）都接受主钥家族指纹，并拒绝无关指纹。在这组样例里，精确子钥指纹加 `!` 在 Debian 12 通过，在 Debian 13 被拒绝，两种源文件的结果一致。另用 `apt-get indextargets` 检查预览语法，相同 URI 和 suite 的签名项顺序冲突时，PIG 在写文件之前报错。 [317b541](https://github.com/pgsty/pig/commit/317b541ba578d1d3041d6992cfcc3edc09501688)
 
+2026-12-26 核对了上游 [DEB 公钥](https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key) 和 [RPM 公钥](https://pkgs.k8s.io/core:/stable:/v1.36/rpm/repodata/repomd.xml.key)。v1.36 和 v1.38 的上游与中科大镜像公钥一致，八份仓库元数据均通过验签。在 EL 8、EL 9 和 Debian 13 的两种架构上重新添加 `kube` 后，旧的托管证书均被替换。
+
 ## 当前状态 {#status}
+
+续期证书的主指纹仍为 `DE15B14486CD377B9E876E1A234654DA9A296436`，到期日从 2026-12-29 延至 2029-02-22。`kube` 模块沿用 v1.36，与 Pigsty 的仓库定义一致。切换 Kubernetes 次版本需要单独制定[升级计划](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/)。
 
 签名密钥的交付范围和升级步骤见 [v1.12.0 发布注记](/zh/release/pig-1.12.0/#repositories)。

@@ -74,7 +74,7 @@ For applications, check the template instructions for application settings and c
 For example, `app/insforge` requires extension preparation. For templates with these prerequisites, `setup` and `conf` point to the instructions and suggest a preview first.
 
 In JSON and YAML, `data.kind` is `pig.sty.template/v1`. The `source` is `project` or `examples`.
-Each entry in `templates` includes `name`, `hosts`, `ip_slots` and `playbook`. When present, `warnings` gives instructions and `follow_up` lists separate playbooks.
+Each entry in `templates` includes `name`, `hosts`, `ip_slots` and `playbook`. When present, `pg_version` gives the effective major, `warnings` includes template warnings and `follow_up` lists separate playbooks.
 
 ## sty setup {#sty-setup}
 
@@ -94,7 +94,7 @@ pig sty deploy -H /srv/pigsty                    # deploy when ready
 Separate IPv4 addresses with spaces or commas. Include a template name even for one address.
 Starting at `10.10.10.10`, setup binds up to ten consecutive declared host addresses. A host in several groups counts once.
 Comments and variable references consume no slots. Extra addresses beyond [`IP SLOTS`](#sty-template) fail.
-One address for `trio` leaves two sample hosts and produces a draft. On a fresh install PIG checks the actual template after extraction.
+One address for `trio` leaves two sample hosts and produces a draft. On a fresh install PIG checks the actual template after extraction. Once the template is available, the setup plan and confirmation show its effective PostgreSQL major.
 
 If you omit addresses, setup detects one. An ambiguous choice prompts in a terminal and requires an explicit choice in unattended mode.
 Both `-s` and build templates reject explicit addresses.
@@ -353,15 +353,15 @@ Without `-r` or `-m`, conf detects the region from network conditions and writes
 template's own value. Build templates under `conf/build/` keep their placeholder IPs and skip
 the controller's SSH/sudo checks.
 
-A major change updates complete versioned package aliases such as `pg18-main` in the target scope. This applies to `repo_packages`, `repo_extra_packages`, `node_packages`, `node_default_packages`, `pg_packages` and `pg_extensions`. The `fat` template updates only the last two. Custom package names, hostnames, database names, paths and comments stay intact.
+In a mixed inventory, `--pg` preserves cluster and host overrides. PIG rewrites complete aliases such as `pg18-main` only where the effective major matches the selected version. This applies to `repo_packages`, `repo_extra_packages`, `node_packages`, `node_default_packages`, `pg_packages` and `pg_extensions`. The `fat` template updates only the last two. Custom package names, hostnames, database names, paths and comments stay intact.
 
-Omit `--pg` to use the local template's default. In Pigsty v{{< param pigsty_version >}}, `meta`, `rich` and `ha/citus` default to PG 19.
+Omit `--pg` to use the local template's default. In Pigsty v{{< param pigsty_version >}}, `meta`, `rich` and `ha/citus` default to PG 19. For EL 8 targets, pass `--pg 18` to `sty conf` or `sty setup`. The controller's OS does not set the target hosts' package versions.
 With `--pg 19`, conf preserves the template's TimescaleDB and Citus packages, preload libraries and database extensions.
 Use `pg19-time` and `pg19-olap` for the package groups built for PG 19. Older `pg19.yml` templates drop the `beta` repository.
 
 `fat`, `rich`, `docker`, `supabase`, `app/supa`, `fork/pgsql`, `fork/pgedge`, `ha/citus`, `demo/demo`, `demo/saas` and `build/oss` accept 15–19.
-`vibe` requires Apache AGE and accepts 15–18. `app/jumpserver` accepts 16–19. `pg19` selects 19.
-Omit `--pg` for `demo/kernel`, which sets each cluster's major independently. Unsupported combinations exit with code 2 before preflight.
+`vibe`, `app/insforge` and `app/keycloak` accept 15–18. `app/discourse` requires 18 to match the upstream container image. `app/jumpserver` accepts 16–19. `pg19` selects 19.
+Omit `--pg` for `infra` and `demo/kernel`. The latter sets each cluster's major independently. When `demo/wool` has one version pin under `pg-meta`, `--pg` changes it there. Unsupported combinations exit with code 2 before preflight.
 OpenHalo defaults to 19. If your Pigsty checkout includes `fork/mimus`, it requires 19 and installs the `mimus` and `mimus-extra` package groups. Babelfish defaults to 18 and also accepts 17.
 
 IvorySQL and PGTDE templates that default to 19 also accept 18. The older PGTDE template shipped with Pigsty v4.6.0 selects 18. For a fork pinned in Inventory, a child group or host inherits `pg_mode` and can supply its own `pg_version`.

@@ -177,7 +177,7 @@ pig repo update
 
 ## 仓库定义 {#repository-definitions}
 
-PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml)。
+PIG 的内置目录是 [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/v{{< param source_version >}}/cli/repo/assets/repo.yml)。
 其中每个仓库都写明了支持的操作系统版本、架构，以及各地区的 URL。`--region` 选择对应地区的 URL，
 某个仓库没有该地区的 URL 时退回 `default`。
 
@@ -264,6 +264,8 @@ sudo dnf -y --disablerepo='*' --enablerepo=corp makecache
 
 **更新公钥。** 上游公钥随 PIG 二进制发布。升级 PIG 后重新添加相应模块，即可安装续期后的公钥。`repo reload` 更新仓库定义。
 发行版的归档公钥由系统密钥环包更新。指纹复核与 RPM 密钥轮换见[设计记录](/zh/design/repository-signing-keys/)。
+
+内置的 `kube` 仓库跟踪 Kubernetes v1.36。续期后的公钥指纹不变，有效期至 2029-02-22。升级 PIG 后，先用 `pig repo info kube` 核对仓库定义，备份对模块文件所做的定制。沿用原区域执行 `pig repo add kube -u`，即可重写模块文件、安装续期公钥并刷新元数据。已安装的 Kubernetes 软件包不受影响。
 
 ## 离线仓库 {#offline-repository}
 

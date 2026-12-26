@@ -14,27 +14,27 @@ PIG v1.14.1 rejects ambiguous transaction IDs before recovery, catches more chan
 
 ## Check recovery targets {#recovery}
 
-[`pig pb restore`](/pb/#pb-restore) and [`pig pitr`](/pitr/#recovery-target) now require a decimal `--xid` from `1` to `4294967295` without leading zeros. PostgreSQL can interpret `02000` as octal and stop at transaction **1024**. For transaction **2000**, use `--xid 2000`.
+[`pig pb restore`](/v1.14/pb/#pb-restore) and [`pig pitr`](/v1.14/pitr/#recovery-target) now require a decimal `--xid` from `1` to `4294967295` without leading zeros. PostgreSQL can interpret `02000` as octal and stop at transaction **1024**. For transaction **2000**, use `--xid 2000`.
 
 Check scripts that pad transaction IDs and review the plan again before running a restore. If you previously used a padded ID, check the recovery log and the restored data to confirm where replay stopped. PIG also reports failures to write PITR guidance.
 
 ## Review inventory changes {#inventory}
 
-- [`pig inv diff`](/inventory/#inv-diff) detects changes in YAML key types, including inside lists. Changing the integer key `6379` to the string key `"6379"` now appears in the diff.
+- [`pig inv diff`](/v1.14/inventory/#inv-diff) detects changes in YAML key types, including inside lists. Changing the integer key `6379` to the string key `"6379"` now appears in the diff.
 - Shell completion suggests unambiguous selectors from local YAML. If two keys share a spelling, edit the parent mapping. An explicitly empty selector exits with code 2.
 - `pig inv edit`, `pig inv cmdb dump` and `pig sty conf` recheck the destination before replacing a file. If another writer changed it, review the current copy before retrying. Command metadata now classifies `cmdb dump` as an action.
 
 ## Preview deployments and inspect downloads {#sty}
 
-[Module commands](/ops/) and service checks include groups declared alongside `all`. [`pig sty deploy --plan`](/sty/#sty-deploy) shows `deferred` when it cannot reliably determine the direct play targets. [`pig sty conf`](/sty/#sty-conf) validates the complete inventory before writing it. The `-s` flag and `build/*` templates skip both local and admin-address SSH and sudo probes. `pig sty setup -s` still prepares the controller.
+[Module commands](/v1.14/ops/) and service checks include groups declared alongside `all`. [`pig sty deploy --plan`](/v1.14/sty/#sty-deploy) shows `deferred` when it cannot reliably determine the direct play targets. [`pig sty conf`](/v1.14/sty/#sty-conf) validates the complete inventory before writing it. The `-s` flag and `build/*` templates skip both local and admin-address SSH and sudo probes. `pig sty setup -s` still prepares the controller.
 
-[`pig sty get`](/sty/#sty-get) downloads the latest release when you omit the version. In JSON and YAML, `sty list` and `sty get` report the version list source in `data.result.source` and selected releases in `data.result.releases`. For mirror downloads, read each release's `download_url`. The local archive path is in `data.result.path` for `sty get`.
+[`pig sty get`](/v1.14/sty/#sty-get) downloads the latest release when you omit the version. In JSON and YAML, `sty list` and `sty get` report the version list source in `data.result.source` and selected releases in `data.result.releases`. For mirror downloads, read each release's `download_url`. The local archive path is in `data.result.path` for `sty get`.
 
 ## Packages and upgrade {#upgrade}
 
-The [embedded catalog](/ext/#catalog-count) now has 637 entries. It adds `pg_pinecone` 0.15.0 for PostgreSQL 17–19 on supported platforms, with `vector` as a dependency. PIG loads the catalog on demand, aligns package aliases with Pigsty and uses HTTPS for the PGDG APT repository.
+The [embedded catalog](/v1.14/ext/#catalog-count) now has 637 entries. It adds `pg_pinecone` 0.15.0 for PostgreSQL 17–19 on supported platforms, with `vector` as a dependency. PIG loads the catalog on demand, aligns package aliases with Pigsty and uses HTTPS for the PGDG APT repository.
 
-On Linux hosts with an RPM or DEB installation, run `sudo pig update -v 1.14.1`, then check `pig version`. A cached catalog may still show an older count. Back up local changes before running [`pig ext reload`](/ext/#ext-reload) as the account that uses PIG. See the [installation guide](/install/).
+On Linux hosts with an RPM or DEB installation, run `sudo pig update -v 1.14.1`, then check `pig version`. A cached catalog may still show an older count. Back up local changes before running [`pig ext reload`](/v1.14/ext/#ext-reload) as the account that uses PIG. See the [installation guide](/v1.14/install/).
 
 ## SHA-256 checksums {#checksums}
 

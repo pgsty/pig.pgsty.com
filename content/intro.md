@@ -29,7 +29,7 @@ them onto a server is harder than it should be:
 - **Installing is not enabling.** Some extensions must be preloaded through
   `shared_preload_libraries` and need a restart before `CREATE EXTENSION` works.
 
-The current catalog lists [{{< param pgext_count >}} extensions](/ext/#catalog-count). It
+The current catalog lists [{{< param pgext_count >}} entries](/ext/#catalog-count). It
 records, for each extension, the package name on every supported platform, the PostgreSQL versions
 it is built for, and what it needs at runtime. The packages themselves come from PGDG and from the
 Pigsty repositories, which build the extensions PGDG lacks for the same set of platforms.
@@ -80,7 +80,7 @@ check its [output, preview, and confirmation options](/cmd/#automation).
 
 ## Linux compatibility {#linux-compatibility}
 
-PIG v{{< param source_version >}} supports PostgreSQL **15 to 19** on the platforms below, on **x86_64** and **aarch64**. For the PostgreSQL 14–18 matrix, see the [v1.11 manual](/v1.11/intro/#linux-compatibility). Package operations normally use the active PostgreSQL installation and fall back to 18. See [version selection](/ext/#select-a-postgresql-installation) for kernel-specific defaults.
+PIG v{{< param source_version >}} supports PostgreSQL **15 to 19** on the platforms below, on **x86_64** and **aarch64**. For the PostgreSQL 14–18 matrix, see the [v1.11 manual](/v1.11/intro/#linux-compatibility). Package operations normally use the active installation and fall back to PG 19. EL 8 and Babelfish cap implicit targets at PG 18. See [version selection](/ext/#select-a-postgresql-installation) for kernel-specific defaults.
 
 | OS code | Distribution | Version |
 |:---|:---|:---|

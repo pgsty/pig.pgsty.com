@@ -2,7 +2,7 @@
 title: "受保护软件包只能通过显式内核别名卸载"
 linkTitle: "受保护软件包卸载"
 date: 2026-11-11
-lastmod: 2026-12-06
+lastmod: 2026-12-26
 description: "根据最终软件包和原始输入决定卸载边界，同时保留独立语言包的卸载能力。"
 tags: [ext, catalog, cli]
 weight: 96
@@ -12,6 +12,7 @@ draft: false
 
 > **决策日期：** 2026-11-11<br>
 > **状态：** 软件包保护已随 [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。锁定大版本的卸载计划与 APT 参数校验已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。<br>
+> **无可用构建时的卸载保护** 已于 2026-12-26 随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。<br>
 > **当前参考：** [`pig ext rm`](/zh/ext/#ext-rm)<br>
 > **范围：** `ext rm` 的软件包选择；不包含包管理器依赖事务模拟。
 
@@ -45,7 +46,7 @@ PL/Tcl 与 PL/TclU 共用语言包，PL/Perl 与 PL/PerlU 也一样。因此不�
 
 ## 契约 {#contract}
 
-PGTDE 的显式内核组 `pgtde` 只授权卸载所选大版本的内核和 contrib。扩展名 `pg_tde` 会拦下整批卸载。OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入，卸载只接受 `openhalo`、`openhalodb`、`openhalo19` 和 `openhalo-19` 四个内核别名。无论参数顺序或是否给出 `--yes`，`aux_mysql` 和物理包名都会触发保护。
+PGTDE 的显式内核组 `pgtde` 只授权卸载所选大版本的内核和 contrib。扩展名 `pg_tde` 会拦下整批卸载。OpenHalo 的物理包名 `openhalodb-19` 可以用于安装或导入，卸载只接受 `openhalo` 和 `openhalodb` 两个内核别名。已退役的 `openhalo19` 和 `openhalo-19` 会被拒绝。无论参数顺序或是否给出 `--yes`，`aux_mysql` 和物理包名都会触发保护。
 
 在代码里维护一份小型受保护包模板与授权别名的对应表。别名带目标大版本时，按别名中的版本展开。
 精确匹配完整包名，覆盖支持的内核分支；不根据宽泛前缀或可更新的目录标记授予权限。
@@ -115,6 +116,10 @@ PGTDE 的显式内核组 `pgtde` 只授权卸载所选大版本的内核和 cont
 
 本地修订 `800a50f168d7` 和 `efbac0531a5d` 的 Debian、EL 用例验证了 OpenHalo 物理包名、随内核提供的扩展、混合请求，以及 PGTDE 18/19 允许卸载时的准确包名。
 
+2026-12-26 的命令测试覆盖了两类包管理器。在 PG 15 下，将 `ivorysql_ora` 和内核别名互换顺序，或将其与 `vector` 放在一起，预览与确认卸载均以状态码 2 退出，未调用包管理器。
+
 ## 当前状态 {#status}
+
+可用性与包归属分别检查。内置扩展缺少某个大版本的构建时，卸载检查仍会核对该版本的所属包，且不会把它加入卸载清单。只要有一个参数触发保护，整批操作都会停止。若平台或 Babelfish 的默认上限会改变探测到的大版本，卸载时必须用 `-v` 或 `-p` 指明目标。
 
 保护规则于 2026-11-11 获批，最初的实现随 [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0) 发布。后续的计划命令测试覆盖按路径选择安装、OpenHalo 与显式大版本别名或未知名称组合、Debian 保护提示对齐、`=VERSION` 拒绝、APT 卸载修饰符（`+`/`-`）拦截、零包计划中的缺失与无包风险区分、以及真正跨大版本的混合请求。[当前参考](/zh/ext/#ext-rm)

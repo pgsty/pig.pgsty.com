@@ -2,7 +2,7 @@
 title: "Target PostgreSQL Versions for Category Aliases"
 linkTitle: "Category Alias Target Versions"
 date: 2026-11-06
-lastmod: 2026-12-06
+lastmod: 2026-12-26
 description: "Use the requested PostgreSQL major when dynamic category aliases select extension packages."
 tags: [catalog, ext, install]
 weight: 97
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-11-06<br>
 > **Status:** Target-major selection shipped in [v1.10.4](https://github.com/pgsty/pig/releases/tag/v1.10.4). Request-scoped category expansion shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
+> **Platform defaults** Released in [v1.15.0](/release/pig-1.15.0/) on 2026-12-26.<br>
 > **Current reference:** [`pig ext` category aliases](/ext/#category-aliases)<br>
 > **Scope:** Dynamic `pgN-*` and `pgsql-*` category aliases that resolve extension package groups.
 
@@ -31,7 +32,7 @@ The Beta PostgreSQL placeholder (`pg20`) keeps its compatibility rule: it borrow
 matrix (`19`) and retains PGDG-origin entries only, because the catalog does not yet have a matrix
 row for that target. Following PostgreSQL 19 GA (see
 [PostgreSQL 19 Lifecycle](/design/postgresql-19-lifecycle/)), PostgreSQL 19 uses its own native
-matrix rows, unversioned defaults resolve to the recommended major (`18`), and retired legacy majors
+matrix rows, unversioned aliases follow the selected major, and retired legacy majors
 (`10–14`) fall back to non-fork `rpm_pg`/`deb_pg` catalog declarations once their matrix cells are
 pruned.
 
@@ -69,8 +70,7 @@ metadata was corrected.
 - A stable `pgN-<category>` alias evaluates visibility against PostgreSQL major N.
 - A stable `pgsql-<category>` alias evaluates visibility against the command's target version;
   an explicit `-v N` therefore has the same result as `pgN-<category>`.
-- When no target reaches the resolver, the existing command probing and operation defaults remain
-  in force; a zero target inside the alias parser resolves to the recommended default major (`18`).
+- Command probing supplies the target first. A zero target inside the alias parser uses the platform default, PG 19 on most supported systems and PG 18 on EL 8. An explicitly numbered alias retains its major.
 - Package templates are rendered for the requested target major. Visible leading non-contrib
   entries are deduplicated by rendered package name.
 - On a known operating system, a missing matrix cell for an active major (`15–19`) remains
@@ -107,6 +107,8 @@ The committed source was checked with `git diff --check`, `go test -shuffle=on -
 the configured complexity lint, and `deadcode ./...`. The [v1.10.4 tag](https://github.com/pgsty/pig/tree/v1.10.4) contains this implementation; the corresponding [release notes](/release/pig-1.10.4/) record its delivery.
 
 ## Current status {#status}
+
+The 2026-12-26 default change applies to an unspecified target. Tests compare `pgsql-gis` on EL 8 with `pg18-gis` and keep explicitly selected versions independent of that default.
 
 The target-version rule is part of v1.10.4. A subsequent change limits cached expansions to a
 single request. Its tests reload the same catalog object and exercise concurrent readers of a

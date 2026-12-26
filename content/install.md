@@ -8,7 +8,7 @@ categories: [Task]
 tags: [install, repo]
 ---
 
-PIG is a single executable with no runtime dependencies. The [download page](/download/) provides the latest release, v{{< param version >}}. The install script uses the latest version on the selected mirror. Run `pig version` to check which manual to use. The archived installation guides pin their commands to [v1.13.0](/v1.13/install/) and [v1.12.2](/v1.12/install/).
+PIG is a single executable with no runtime dependencies. The [download page](/download/) provides stable PIG v{{< param version >}}. The installer uses the latest version on the selected mirror. Run `pig version` to check the result. To pin a release, see the [v1.14.1](/v1.14/install/) and [v1.13.0](/v1.13/install/) guides. You can also [build this release from source](#build-from-source).
 
 | Method | Choose it when |
 |:---|:---|
@@ -156,8 +156,8 @@ delete `~/.pig/`.
 
 ## Build from source {#build-from-source}
 
-You need Git, Make, and the Go version named in
-[go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod):
+To build the current source, use Git, Make and the Go version specified in
+[go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod).
 
 ```bash
 git clone --branch v{{< param version >}} https://github.com/pgsty/pig.git
@@ -166,7 +166,6 @@ make build
 ./pig version
 ```
 
-`make build` produces `./pig` for the current platform. Release RPM, DEB, and tar.gz files are
-built with GoReleaser.
+`make build` produces `./pig` for the current platform. To build the development branch, replace `v{{< param version >}}` with `main` in the clone command. Untagged builds include `-dev` and the commit ID in their version. GoReleaser builds the RPM, DEB and tar.gz files.
 
 Next: [Getting started](/start/) installs PostgreSQL and enables a first extension.

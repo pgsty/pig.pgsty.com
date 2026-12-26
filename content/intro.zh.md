@@ -26,7 +26,7 @@ PIG 是 PostgreSQL 扩展的包管理器，也是在 Linux 上运维 PostgreSQL 
 - 装上不等于能用。有些扩展必须写进 `shared_preload_libraries` 并重启，`CREATE EXTENSION`
   才能成功。
 
-当前目录收录了 [{{< param pgext_count >}} 个扩展](/zh/ext/#catalog-count)。每个扩展在各平台上的包名、
+当前目录收录了 [{{< param pgext_count >}} 条记录](/zh/ext/#catalog-count)。每个扩展在各平台上的包名、
 为哪些 PostgreSQL 版本构建、运行时需要什么，都记在里面。
 软件包本身来自 PGDG 和 Pigsty 仓库，后者为同一批平台补齐了 PGDG 没有的扩展。
 
@@ -73,7 +73,7 @@ pgBackRest、patronictl 等标准工具，并且熟悉 Pigsty 的约定：数据
 
 ## Linux 兼容性 {#linux-compatibility}
 
-PIG v{{< param source_version >}} 支持 PostgreSQL 15 至 19。下表中的发行版均支持 x86_64 和 aarch64。PostgreSQL 14 至 18 的兼容性见 [v1.11 手册](/v1.11/zh/intro/#linux-compatibility)。软件包操作通常选用当前活动的 PostgreSQL 安装，找不到时回退到 18。特定内核的默认值见[版本选择](/zh/ext/#select-a-postgresql-installation)。
+PIG v{{< param source_version >}} 支持 PostgreSQL 15 至 19。下表中的发行版均支持 x86_64 和 aarch64。PostgreSQL 14 至 18 的兼容性见 [v1.11 手册](/v1.11/zh/intro/#linux-compatibility)。软件包操作通常选用当前活动的 PostgreSQL 安装，找不到时回退到 PG 19。EL 8 和 Babelfish 自动选择的大版本最高为 PG 18。特定内核的默认值见[版本选择](/zh/ext/#select-a-postgresql-installation)。
 
 | OS 代码 | 发行版 | 版本 |
 |:---|:---|:---|

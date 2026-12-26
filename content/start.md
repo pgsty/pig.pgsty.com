@@ -24,7 +24,8 @@ pig version
 ```
 
 In mainland China, use `https://repo.pigsty.cc/pig` instead. The script installs the RPM or DEB
-package that matches the host. If `pig version` reports 1.11, follow the [v1.11 tutorial](/v1.11/start/). [Installation](/install/) lists other methods.
+package that matches the host. If `pig version` reports v1.14.x, follow the [v1.14.1 tutorial](/v1.14/start/).
+See [Installation](/install/) for other methods.
 
 ## Check the host {#check-environment}
 

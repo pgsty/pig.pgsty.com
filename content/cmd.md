@@ -271,7 +271,7 @@ PIG keeps its state in `~/.pig/`:
 | File | Content |
 |:---|:---|
 | `config.yml` | Optional defaults such as `inventory` and `home`; `PIGSTY_INVENTORY` and `PIGSTY_HOME` override them |
-| `extension.csv` | Custom extension catalog, with [upgrade handling for the v1.11.0 default cache](/ext/#ext-reload) |
+| `extension.csv` | Custom extension catalog, with [upgrade handling for older official caches](/ext/#ext-reload) |
 | `repo.yml` | Repository catalog downloaded by `pig repo reload`; used instead of the embedded copy |
 {.full-width}
 

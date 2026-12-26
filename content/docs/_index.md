@@ -1,5 +1,5 @@
 ---
-title: "PIG v1.14 Documentation"
+title: "PIG v1.15 Documentation"
 linkTitle: "Docs"
 description: "Install PostgreSQL extensions by name on any major Linux distribution, then run, back up, and restore PostgreSQL with the same CLI"
 search_keywords: [pig, PostgreSQL, extension, package manager, CLI]
@@ -16,9 +16,9 @@ PIG is a package manager for PostgreSQL extensions. Name an extension, such as `
 architecture, and PostgreSQL version through `apt` or `dnf`. The same CLI also runs PostgreSQL on the host: start and
 stop instances, back up and restore with pgBackRest, operate Patroni, and deploy Pigsty.
 
-This manual covers PIG v{{< param source_version >}} and PostgreSQL 15–19. A fresh host defaults to PostgreSQL 18. The current [extension catalog](/ext/#catalog-count) has {{< param pgext_count >}} entries.
+This manual covers PIG v{{< param source_version >}} and Pigsty v{{< param pigsty_version >}}. PIG supports PostgreSQL 15–19 and bundles [{{< param pgext_count >}} catalog entries](/ext/#catalog-count). On a fresh host, generic packages default to PG 19. EL 8 and Babelfish default to PG 18. See [version selection](/ext/#select-a-postgresql-installation) for existing installations.
 
-The [download page](/download/) offers stable PIG v{{< param version >}}. Check `pig version` and use the [matching manual](#historical-manuals). For the current source, see [module operations](/ops/) and [Pigsty setup](/sty/#sty-setup).
+The [download page](/download/) offers stable PIG v{{< param version >}}. Run `pig version` to check your installation. If you use v1.14.x, see the [v1.14.1 manual](/v1.14/docs/). See the [release notes](/release/pig-{{< param version >}}/) for upgrade advice.
 
 ## Try it {#install-postgresql-and-extensions}
 

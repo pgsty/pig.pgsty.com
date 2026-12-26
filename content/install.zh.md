@@ -8,7 +8,7 @@ categories: [任务]
 tags: [install, repo]
 ---
 
-PIG 是一个没有运行时依赖的单文件程序。[下载页](/zh/download/)提供最新正式版 v{{< param version >}}。安装脚本默认使用所选镜像上的最新版本。用 `pig version` 确认本机应查阅哪版手册。要安装旧版，可直接使用 [v1.13.0](/v1.13/zh/install/) 或 [v1.12.2](/v1.12/zh/install/) 安装指南中固定版本的命令。
+PIG 是一个没有运行时依赖的单文件程序。[下载页](/zh/download/)提供稳定版 PIG v{{< param version >}}。安装脚本默认使用所选镜像上的最新版本。装完用 `pig version` 核对版本。要固定版本，可使用 [v1.14.1](/v1.14/zh/install/) 或 [v1.13.0](/v1.13/zh/install/) 安装指南中的命令。也可以[从源码构建](#build-from-source)当前版本。
 
 | 方式 | 适用场景 |
 |:---|:---|
@@ -43,7 +43,7 @@ curl -fsSL https://repo.pigsty.cc/pig | bash -s {{< param version >}}
 PIG 发布在 [Pigsty Infra 仓库](https://pigsty.cc/docs/repo/infra/)中。添加一次之后，系统包管理器
 就会像对待其他软件包一样安装和升级 PIG。下例使用中国大陆镜像，其他地区可将域名换成 `repo.pigsty.io`。
 
-运行 `apt-cache policy pig` 或 `dnf --showduplicates list pig` 可查看仓库提供的版本。要安装本手册对应的 v{{< param version >}}，可使用上方的[指定版本安装命令](#script-installation)。
+运行 `apt-cache policy pig` 或 `dnf --showduplicates list pig` 可查看仓库提供的版本。要安装稳定版 v{{< param version >}}，可使用上方的[指定版本安装命令](#script-installation)。
 
 如果之前使用了 `pigsty-infra.list` 或 `pigsty-infra.repo`，启用下面的签名配置时一并停用旧的 Pigsty Infra 条目，只保留一份活动定义。
 
@@ -149,8 +149,7 @@ sudo rm /usr/local/bin/pig       # 以压缩包安装到此路径
 
 ## 源码构建 {#build-from-source}
 
-需要 Git、Make，以及 [go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod)
-中指定的 Go 版本：
+构建当前源码需要 Git、Make，以及 [go.mod](https://github.com/pgsty/pig/blob/v{{< param version >}}/go.mod) 中指定的 Go 版本。
 
 ```bash
 git clone --branch v{{< param version >}} https://github.com/pgsty/pig.git
@@ -159,6 +158,6 @@ make build
 ./pig version
 ```
 
-`make build` 生成适用于当前平台的 `./pig`。发布用的 RPM、DEB 和 tar.gz 由 GoReleaser 构建。
+`make build` 生成适用于当前平台的 `./pig`。要构建开发版，请把克隆命令中的 `v{{< param version >}}` 换成 `main`。未打标签的开发版会在版本号中标明 `-dev` 和提交 ID。发布用的 RPM、DEB 和 tar.gz 由 GoReleaser 构建。
 
 下一步：按[快速上手](/zh/start/)安装 PostgreSQL 并启用第一个扩展。

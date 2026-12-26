@@ -252,7 +252,7 @@ PIG 的状态保存在 `~/.pig/`：
 | 文件 | 内容 |
 |:---|:---|
 | `config.yml` | 可选默认值，如 `inventory`、`home`；环境变量 `PIGSTY_INVENTORY`、`PIGSTY_HOME` 优先 |
-| `extension.csv` | 可定制的扩展目录。升级时会[识别 v1.11.0 的默认缓存](/zh/ext/#ext-reload) |
+| `extension.csv` | 可定制的扩展目录。升级时会[识别旧版官方缓存](/zh/ext/#ext-reload) |
 | `repo.yml` | `pig repo reload` 下载的仓库目录，取代内置副本 |
 {.full-width}
 

@@ -2,7 +2,7 @@
 title: "Bind repository definitions to publisher signing keys"
 linkTitle: "Repository signing keys"
 date: 2026-12-02
-lastmod: 2026-12-06
+lastmod: 2026-12-26
 description: "Scope APT trust to each publisher, enable native RPM verification, and distribute reviewed certificates with PIG."
 tags: [repo, catalog]
 weight: 93
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-12-02<br>
 > **Status:** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
+> **Kubernetes certificate renewal** Released in [v1.15.0](/release/pig-1.15.0/) on 2026-12-26.<br>
 > **Current reference:** [Repository signing keys](/repo/#repo-key)<br>
 > **Scope:** Online catalog repositories, their keys, and migration of existing definitions.
 
@@ -137,6 +138,10 @@ An unavailable replacement restored the old definitions and left the package key
 
 On 2026-12-04, the certificate check covered 37 embedded files. A local repository signed its InRelease with a signing subkey. With both PIG-generated and handwritten sources, `apt-get update` accepted the primary family fingerprint and rejected an unrelated fingerprint on Debian 12 (APT 2.6.2) and Debian 13 (APT 3.0.4). An exact subkey fingerprint ending in `!` succeeded on Debian 12 and was rejected on Debian 13 with both source files in this fixture. A separate `apt-get indextargets` check parsed the preview. A different signing-reference order on a retained entry for the same URI and suite stopped PIG before it wrote the new file. [317b541](https://github.com/pgsty/pig/commit/317b541ba578d1d3041d6992cfcc3edc09501688)
 
+On 2026-12-26, the [upstream DEB key](https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key) and [RPM key](https://pkgs.k8s.io/core:/stable:/v1.36/rpm/repodata/repomd.xml.key) matched the USTC copies for v1.36 and v1.38. All eight repository metadata signatures verified. Re-adding `kube` on EL 8, EL 9 and Debian 13 replaced the older managed certificate on both architectures.
+
 ## Status {#status}
+
+The renewed certificate keeps primary fingerprint `DE15B14486CD377B9E876E1A234654DA9A296436` and extends the expiry from 2026-12-29 to 2029-02-22. The `kube` module stays on v1.36 to match the Pigsty repository definitions. A change of Kubernetes minor version requires a separate [upgrade plan](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/).
 
 For the signing-key rollout and upgrade steps, see the [v1.12.0 release notes](/release/pig-1.12.0/#repositories).

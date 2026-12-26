@@ -2,7 +2,7 @@
 title: "The 70% Tuner: Defining the Boundary of pig pg tune"
 linkTitle: "The 70% Tuner"
 date: 2026-03-21
-lastmod: 2026-12-19
+lastmod: 2026-12-26
 description: "How pig pg tune calculates initial PostgreSQL parameters from hardware and workload inputs."
 tags: [postgres]
 weight: 20
@@ -11,7 +11,8 @@ draft: false
 ---
 
 > **Decision date:** 2026-03-21<br>
-> **Status:** Parameter generation shipped in [pig v1.3.2](/release/pig-1.3.2/) after implementation on 2026-03-23. The 2026-12-19 hardware detection revision is implemented and awaiting release.<br>
+> **Status:** Parameter generation shipped in [pig v1.3.2](/release/pig-1.3.2/) after implementation on 2026-03-23. The 2026-12-19 hardware detection revision shipped in [v1.15.0](/release/pig-1.15.0/).<br>
+> **Fallback major** Released in [v1.15.0](/release/pig-1.15.0/) on 2026-12-26.<br>
 > **Current reference:** [`pig pg tune`](/pg/#pg-tune)<br>
 > **Scope:** Generate a starting configuration from hardware, PostgreSQL version, and workload profile.
 
@@ -53,7 +54,7 @@ Hardware-based formulas provide a repeatable baseline that the operator can insp
 - Include the resolved profile, hardware, and PostgreSQL version in structured results.
 - Print text parameters in a stable order and identify the SSD assumption in the header.
 - Validate input ranges and omit parameters unavailable or removed in the selected PostgreSQL version (for example, `io_workers` is emitted only for PostgreSQL 18 and omitted on PostgreSQL 19+, where dynamic `io_min_workers` / `io_max_workers` defaults apply).
-- Fall back to the recommended default PostgreSQL major (`18`) when neither an explicit version nor a local installation is found.
+- With no explicit version and no local installation, use PG 18 on EL 8 and PG 19 on the other supported platforms. A detected installation keeps its own major.
 - Leave configuration files and the running server unchanged.
 
 ## Consequences {#impact}
@@ -72,7 +73,7 @@ returns a result for rendering. Tests in
 [`tune_test.go`](https://github.com/pgsty/pig/blob/v1.9.0/cli/postgres/tune_test.go)
 cover workload formulas, resource limits, overrides, and version-dependent parameters.
 During the [PostgreSQL 19 lifecycle update](/design/postgresql-19-lifecycle/), `io_workers` gating
-was narrowed from `>= 18` to `== 18` and the undetected-version fallback was aligned to `18`.
+was narrowed from `>= 18` to `== 18` and the original fallback was set to `18`.
 
 The [earlier memory probe](https://github.com/pgsty/pig/blob/118ae1b109c20f303a40cf3972a2d5db00d1c172/cli/postgres/tune.go#L230-L278)
 only read Linux procfs. On macOS every host fell back to 1 GiB, regardless of CPU count.
@@ -91,6 +92,8 @@ would have inflated the capacity to 5120 GiB and raised `max_wal_size` from 4 to
 
 ## Current status {#status}
 
+On 2026-12-26, `pig pg tune -o json` without a local installation reported `data.pg_version` 18 on EL 8 and 19 on EL 9 and Debian 13, on both amd64 and arm64.
+
 Parameter generation shipped in [pig v1.3.2](/release/pig-1.3.2/).
-The 2026-12-19 changes to memory and disk detection passed local tests on macOS and Linux and await release.
+The 2026-12-19 changes to memory and disk detection passed local tests on macOS and Linux and shipped in [v1.15.0](/release/pig-1.15.0/).
 See the [`pig pg` reference](/pg/#pg-tune) for inputs and output examples.

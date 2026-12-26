@@ -11,7 +11,7 @@ draft: false
 ---
 
 > **Decision date:** 2026-12-13<br>
-> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Project-specific backup verification is Implemented.<br>
+> **Status:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0). Project-specific backup verification shipped in [v1.15.0](/release/pig-1.15.0/).<br>
 > **Current reference:** [Module operations](/ops/)<br>
 > **Scope:** Controller operations for PostgreSQL, machines, infrastructure, etcd and Redis.
 
@@ -121,6 +121,6 @@ Check source files before and after the run. A successful task listing alone can
 
 ## Status {#status}
 
-The 2026-12-26 backup verification change is implemented and tested locally.
+The backup verification change shipped on 2026-12-26 in [v1.15.0](/release/pig-1.15.0/).
 
 The [controller implementation](https://github.com/pgsty/pig/commit/0efaa6dff14f7fae73cb739354ca1775ea8aa536) has passed local and selected integration tests. The five modules shipped in [PIG v1.14.0](/release/pig-1.14.0/).

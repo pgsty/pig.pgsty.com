@@ -13,7 +13,7 @@ draft: false
 > **决策日期：** 2026-11-21<br>
 > **状态：** 已随 [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0) 发布。 Mimus 包别名与同大版本实例控制已随 [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0) 发布。<br>
 > **保留 PG 19 模板中的 TimescaleDB：** 已随 [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0) 发布。<br>
-> **PG 19 默认值与独立的 IvorySQL contrib 配方：** 2026-12-26 已实现（Implemented）。<br>
+> **平台默认值、内核选择与旧目录处理** 已于 2026-12-26 随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。<br>
 > **当前参考：** [`pig ext`](/zh/ext/)、[`pig repo`](/zh/repo/)、[`pig build`](/zh/build/)、[`pig sty`](/zh/sty/)、[`pig pg tune`](/zh/pg/#pg-tune)<br>
 > **范围：** PostgreSQL 活跃大版本窗口、默认主版本选择、历史退役版本的显式操作、软件源模块、构建工具集、Pigsty 配置模板改写，以及按版本裁剪的调优参数。
 
@@ -24,7 +24,7 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
 配置模板候选。
 
 推荐默认大版本与最新活跃大版本独立选择。19 进入活跃窗口时，[最初的实现](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f)仍以 18 为默认值。
-当前默认值随 [Pigsty 的变更](https://github.com/pgsty/pigsty/commit/fa669f2d6f2023b57bf404e8776375ed0d57ddfb)调整为 19。PGTDE 继续使用当前平台的内核默认版本。
+当前默认值随 [Pigsty 的变更](https://github.com/pgsty/pigsty/commit/fa669f2d6f2023b57bf404e8776375ed0d57ddfb)调整为 19。EL 8 没有 PGDG 19 软件包，Babelfish 19 尚处于 alpha 阶段，因此两者均默认选择 18。
 
 保留已退役大版本（`10–14`）的显式软件包安装、扩展管理、本地实例探测与核心包误删保护。退役大版本的动态分类别名需要定制或历史目录仍保留对应声明。内嵌 EL 软件源目录已移除 `pgdg14`。
 
@@ -63,7 +63,7 @@ PostgreSQL 14 移出活跃生命周期默认值、可用性矩阵展示、内置
 
 ## 契约 {#contract}
 
-PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.1，对应 OpenSSL 3.5。在活跃的 PostgreSQL 大版本范围内，PIG 按名称选择 contrib 模块所属的服务端包或 contrib 包之前，会核对目录中声明的适用大版本。升级时，若默认扩展缓存与 v1.11.0 官方文件逐字节相同，PIG 使用内嵌目录。显式目录路径和定制缓存仍优先。 [contrib 与目录缓存选择](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
+PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.1，对应 OpenSSL 3.5。在活跃的 PostgreSQL 大版本范围内，PIG 按名称选择 contrib 模块所属的服务端包或 contrib 包之前，会核对目录中声明的适用大版本。[最初的缓存规则](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)覆盖 v1.11.0。现在 PIG 按 SHA-256 比对 v1.11.0 至 v1.14.1 的官方快照，读取默认缓存和并发校验镜像响应时都会跳过完全匹配的旧快照。文件时间或记录数无法可靠区分旧快照和用户定制。显式路径与定制缓存仍优先。所有响应都未通过校验时保留原文件。
 
 - **版本分层与平台边界（`internal/pgver`，于 `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1` 自 `cli/ext` 收拢）：**
   - `ActiveMajors` 为 `[19, 18, 17, 16, 15]`。
@@ -72,8 +72,8 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
   - 通过 `SupportsOS(osCode, ver)` 统一封装 OS × PostgreSQL 兼容边界（`el8` 与 `d11` 上限为 PG 18，
     `el7` 上限为 PG 15），在 `cli/ext`、`cli/build` 与 `cli/sty` 间共享。
 - **隐式默认值与显式目标：**
-  - 未探测到活跃 `pg_config` 且未传入 `-v` 时，`pig install`、`pig ext add/rm/update/import`、
-    不带版本号的 `pgsql-<category>` 别名及 `pig pg tune` 通常回退到 `19`。请求包含 `pgtde` 或 `pg_tde` 时，会为整批未固定版本的包选择 PGTDE 的默认大版本。EL 8 选 18，其余有包的平台选 19。显式选择和活动安装始终优先。
+  - 新装主机上的通用软件包、PGTDE、不带版本号的 `pgsql-<category>` 别名及 `pig pg tune` 通常回退到 19，EL 8 回退到 18。调优时保留探测到的实例大版本。
+  - 在 EL 8 上，或请求包含 Babelfish 及其内置扩展时，自动选择的包版本最高为 18。同一批未固定版本的包共用一个大版本。显式指定 `-v` 或 `-p` 后，仍按所选版本检查可用性。若上限会改变探测到的大版本，`ext rm` 和 `ext update` 要求显式指定目标。
   - 本地 `DetectPostgres()` 实例发现仍按最高已安装版本兜底（例如多版本并存且均不在 `PATH` 中时优先识别已安装的
     PostgreSQL 19），同时继续扫描 `10–14` 安装路径。
   - 带版本号的静态别名（`pg10*`–`pg20*`）、动态分类别名（`pg10-<cate>`–`pg20-<cate>`）与受保护包卸载检查覆盖全部已知大版本（`10–20`），其中 Beta 目标 `pg20-<cate>` 借用 PG 19 的 PGDG 来源矩阵。
@@ -102,7 +102,7 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
     显式传入 `--pg` 时向 `make` 传递 `PG_VERSIONS` / `PG_SUPPORTED_VERSIONS`（单版本附加 `PG_MAJOR` / `PG_CONFIG`），
     并将 `libpgfeutils` 源码映射更新至 PG 15–19（`15.20`–`19.0`）。
   - OpenHalo 下载源码、读取构建依赖和运行 Make 都使用 PG19 配方。
-    安装别名 `openhalo`、`openhalodb`、`openhalo19` 和 `openhalo-19` 均指向 `openhalodb-19`。
+    安装别名 `openhalo` 和 `openhalodb` 指向 `openhalodb-19`。已退役的 `openhalo19`、`openhalo-19` 会被拒绝。
     `aux_mysql` 由内核包提供，卸载保护会拦截 `ext rm aux_mysql`。
     [OpenHalo 19.0.0 上游发布](https://github.com/pgsty/openhalo/releases/tag/v19.0.0) ·
     [构建参考](/zh/build/#openhalo) · [卸载约定](/zh/ext/#ext-rm)
@@ -110,9 +110,9 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
   - 同一主机装有两个同大版本的内核时，`PG_VERSION` 只标识大版本。操作实例前，先将 `postmaster.opts` 记录的服务端路径与已发现的安装匹配，再调用对应的服务端工具。路径无法匹配时由操作员选择。[实例控制](/zh/pg/#service-control-commands)
   - `pig build repo --beta`、`pig build tool --beta` 与 `pig build pgrx --beta` 在受支持平台（EL 9/10、Debian 12/13、Ubuntu 22/24/26）
     指向 PostgreSQL 20 测试/Beta 目标，并在 `el8` 与 `d11` 上安全跳过。
-  - `pig sty conf` 的 `-v` 接受 `15–19` 及显式 `20` beta（帮助文本显示 `19|18|17|16|15 (beta: 20)`），显式选择 `19` 时直接改写通用模板而不再注入 `beta` 模块，选择 `20` 时自动注入 `beta` 模块并发出 Beta 提示，并在 Linux `el8` 主机上选择 PG 19 或 20 时给出非致命告警。
+  - `pig sty conf` 未显式指定大版本时沿用本地模板的声明。`--pg 19` 无需测试仓库。允许 `--pg 20` 的模板会添加 `beta` 并发出提示。控制机和目标机的操作系统可能不同，因此在 EL 8 上选择不受支持的版本时会发出警告。`app/discourse` 要求 18，`app/insforge` 和 `app/keycloak` 最高支持 18。`demo/wool` 仅在 `pg-meta` 固定大版本时，直接修改该组内的版本。
   - [早期的 Citus 调整](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679) 保留了对 TimescaleDB 的临时处理。Pigsty 的 [RPM](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/el9.x86_64.yml) 和 [DEB](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/d12.x86_64.yml) 包映射现已包含两者的 PG 19 包。选择 19 时，[PIG 会保留](https://github.com/pgsty/pig/commit/faa8d09393025028043b86f5a2d917791647548a)模板中的软件包声明、预加载库和数据库扩展。`pgsql-time` 和 `pgsql-olap` 等通用别名保持原样，`pg18-time` 等带版本号的别名按常规规则改写。模板默认版本保持不变，`vibe` 对 Apache AGE 的依赖等[模板约束](/zh/sty/#structural-mutations) 仍然生效。
-  - [早期映射](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15)为 IvorySQL 19 只选择内核包。当前 [RPM](https://github.com/pgsty/rpm/blob/0441a381d9f139c607150d25ec3d3d15807efa66/rpmbuild/SPECS/ivorysql-contrib.spec) 与 [DEB](https://github.com/pgsty/deb/blob/99f3b7105a76ab1caa7bdcf202c8ebcd9889b664/debbuild/ivorysql-contrib/versions.mk) 配方分别为 18、19 提供独立的 contrib 包。包名、源码包前缀和 Make 目标统一使用 `ivorysql-<大版本>-contrib`，确保三者选中同一大版本。[构建](/zh/build/#versioned-kernels)默认选择 19。[pgEdge 和 Babelfish](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca) 可显式选择 19。
+  - [早期映射](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15)为 IvorySQL 19 只选择内核包。当前 [RPM](https://github.com/pgsty/rpm/blob/0441a381d9f139c607150d25ec3d3d15807efa66/rpmbuild/SPECS/ivorysql-contrib.spec) 与 [DEB](https://github.com/pgsty/deb/blob/99f3b7105a76ab1caa7bdcf202c8ebcd9889b664/debbuild/ivorysql-contrib/versions.mk) 配方分别为 18、19 提供独立的 contrib 包。包名、源码包前缀和 Make 目标统一使用 `ivorysql-<大版本>-contrib`，确保三者选中同一大版本。[构建](/zh/build/#versioned-kernels)默认选择 19，EL 8 默认选 18。EL 8 的 IvorySQL 19 只提供内核，因此 `ivorysql -v 19` 在该平台只选内核包。Babelfish 下载源码、准备依赖、构建时均默认选择 18。[pgEdge 和 Babelfish](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca) 可显式选择 19。
 
 - **参数调优（`cli/postgres`）：**
   - `pig pg tune` 仅在 `pgVersion == 18` 时输出 `io_workers`，PostgreSQL 19+ 不再输出该参数。
@@ -120,11 +120,11 @@ PGDG 软件包在 EL 9 系列的最低次版本为 9.7，在 EL 10 系列为 10.
 ## 影响 {#impact}
 
 EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标志即可直接使用 PostgreSQL 19
-的软件源、扩展包、构建工具链与 Pigsty 配置生成。已有 Pigsty 项目可固定其他大版本。EL 8 为次级支持平台，安装 PGDG 包时请显式指定受支持的大版本，例如 `-v 18`。
+的软件源、扩展包、构建工具链与 Pigsty 配置生成。已有 Pigsty 项目可固定其他大版本。使用默认版本为 19 的 Pigsty 模板部署 EL 8 时，请显式选择 `--pg 18`。控制机操作系统不决定清单的目标版本。
 存量 PostgreSQL 14 主机在保留自身软件源时仍可通过显式命令与别名运维，而新初始化主机不再拉取已 EOL
 的 PostgreSQL 14 仓库定义。
 
-由于用户本地缓存的 `~/.pig/extension.csv` 与 `~/.pig/repo.yml` 优先级高于二进制内嵌资产，正式发版时需同步更新远程目录文件，确保执行 `pig repo reload` 或 `pig ext reload` 的存量用户获取最新目录。对于仍指向旧 Percona 系统包或仅含 PG 18 的 2.2.x 源码包的 Pigsty 历史目录，PIG 从内嵌条目读取 `pg_tde` 的包名、可用性矩阵和源码清单。磁盘上的缓存保留原始内容。
+两地镜像需同步发布供 `pig repo reload` 和 `pig ext reload` 使用的配套目录。刷新成功会覆盖本地修改。对于仍指向旧 Percona 系统包或仅含 PG 18 的 2.2.x 源码包的 Pigsty 历史目录，PIG 从内嵌条目读取 `pg_tde` 的包名、可用性矩阵和源码清单。磁盘上的缓存保留原始内容。
 
 ## 验证与演进 {#verification}
 
@@ -166,6 +166,8 @@ EL 9/10、Debian 12/13 与 Ubuntu 22.04/24.04/26.04 环境无需任何 Beta 标�
 2026-12-26 核对软件包元数据，14 个系统与架构组合提供 `ivorysql-19-contrib`，全部 16 个组合都提供 `ivorysql-18-contrib`。EL 8 的 PG 19 只提供内核。Debian 13 和 EL 9（arm64）测试使用缓存源码，记录了两个大版本的依赖安装命令和 Make 目标。
 
 ## 当前状态 {#status}
+
+2026-12-26 在 EL 8、EL 9、Debian 13 的 amd64 和 arm64 环境中载入 v1.14.1 缓存，再从双镜像刷新。内嵌目录与刷新后的目录均可解析 `kyber`。上述默认值与缓存检查随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。
 
 PIG v1.12.0 内嵌目录有 632 条记录，活跃大版本为 PG 15–19。v1.11.0 的目录有 625 条。 [v1.12.0 源码](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 正式版](https://github.com/pgsty/pig/releases/tag/v1.11.0)
 

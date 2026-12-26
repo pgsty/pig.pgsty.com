@@ -2,7 +2,7 @@
 title: "Require Explicit Kernel Aliases for Protected Package Removal"
 linkTitle: "Protected Package Removal"
 date: 2026-11-11
-lastmod: 2026-12-06
+lastmod: 2026-12-26
 description: "A removal boundary based on the resolved package and the user's original operand, while retaining independent language-package removal."
 tags: [ext, catalog, cli]
 weight: 96
@@ -12,6 +12,7 @@ draft: false
 
 > **Decision date:** 2026-11-11<br>
 > **Status:** Package protection was released in [pig v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). Major-pinned removal plans and APT operand validation shipped in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0).<br>
+> **Checks for unavailable bundled extensions** Released in [v1.15.0](/release/pig-1.15.0/) on 2026-12-26.<br>
 > **Current reference:** [`pig ext rm`](/ext/#ext-rm)<br>
 > **Scope:** Package selection for `ext rm`; package-manager dependency simulation remains outside this scope.
 
@@ -53,7 +54,7 @@ removal and ordinary multi-extension packages such as PostGIS.
 
 ## Contract {#contract}
 
-The explicit `pgtde` group authorizes removal of the kernel and contrib for the selected major. Including the extension name `pg_tde` blocks the entire removal. OpenHalo accepts the physical package name `openhalodb-19` for installation and import. Only `openhalo`, `openhalodb`, `openhalo19` and `openhalo-19` authorize kernel removal. Both `aux_mysql` and the physical package name trigger protection in either operand order, including with `--yes`.
+The explicit `pgtde` group authorizes removal of the kernel and contrib for the selected major. Including the extension name `pg_tde` blocks the entire removal. OpenHalo accepts the physical package name `openhalodb-19` for installation and import. Only `openhalo` and `openhalodb` authorize kernel removal. The retired names `openhalo19` and `openhalo-19` are rejected. Both `aux_mysql` and the physical package name trigger protection in either operand order, including with `--yes`.
 
 Maintain a small code-owned registry of protected package templates and the explicit aliases
 authorized for them. Expand templates using the target version encoded in the alias when present.
@@ -138,6 +139,10 @@ status using isolated fake executables rather than uninstalling host packages.
 
 Local revisions `800a50f168d7` and `efbac0531a5d` cover the OpenHalo physical name, bundled extensions, mixed requests, and the exact approved PGTDE 18/19 removal arguments on Debian and EL.
 
+On 2026-12-26, command tests on both package families combined `ivorysql_ora` at PG 15 with the kernel alias in both orders and with `vector`. Plans and confirmed removals exited 2 with no package manager calls.
+
 ## Current status {#status}
+
+Availability and ownership are checked separately. A missing build can leave a bundled extension with no installable package. The removal check still examines the owning package for that major, without adding it to the removal list. One protected operand blocks the whole batch. If an implicit platform or Babelfish limit would switch the detected major, removal requires `-v` or `-p`.
 
 The owner approved the protection boundary on 2026-11-11. Its original implementation shipped in [v1.11.0](https://github.com/pgsty/pig/releases/tag/v1.11.0). The subsequent plan-command tests cover a path-selected installation, OpenHalo combined with explicit major aliases or unknown names, Debian protected-hint alignment, `=VERSION` rejection, APT removal modifier rejection (`+`/`-`), distinct missing vs unavailable risks including zero-package plans, and genuinely mixed-major requests. [Current reference](/ext/#ext-rm)

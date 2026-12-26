@@ -183,9 +183,9 @@ pig build get citus -m           # 优先尝试 pigsty.cc 镜像
 
 `pig build pkg pgtde --pg 19` 按 PG 19 的校验清单取源码，准备内核依赖，再执行 `make pgtde-19`。18 版用 `--pg 18`。在提供 PG 19 包的平台上，省略版本时默认构建 19。EL 8 默认构建 18。扩展名 `pg_tde` 也会选中这套内核配方。
 
-两版一起构建用 `pig build pkg pgtde-18 pgtde-19`，只取 19 版源码用 `pig build get pgtde-19`。每个内核目标对应一个大版本。IvorySQL 支持 15–19，默认构建 19（6.0），EL 8 也支持该配方。pgEdge（15–19）和 OrioleDB（16–18）默认构建 18，Babelfish（17–19，19 为 alpha 版）默认构建 17。下载源码、安装构建依赖和执行 Make 都使用同一大版本。其他独立 Make 配方使用自身的目标名，省略 `--pg`。
+两版一起构建用 `pig build pkg pgtde-18 pgtde-19`，只取 19 版源码用 `pig build get pgtde-19`。每个内核目标对应一个大版本。IvorySQL 支持 15–19，默认构建 19（6.0），EL 8 上默认构建 18。pgEdge（15–19）、OrioleDB（16–18）和 Babelfish（17–19）默认构建 18。需要 alpha 版时显式选择 `babelfish-19`。下载源码、安装构建依赖和执行 Make 都使用同一大版本。其他独立 Make 配方使用自身的目标名，省略 `--pg`。
 
-IvorySQL 18 和 19 各有独立的 contrib 配方。`pig build get ivorysql-contrib` 和 `pig build get ivorysql-19-contrib` 都选用 `ivorysql-19-contrib-6.0-sources.tar.gz`。
+IvorySQL 18 和 19 各有独立的 contrib 配方。`pig build get ivorysql-contrib` 跟随内核的默认版本。在 EL 8 上也可显式使用 `pig build get ivorysql-19-contrib` 获取 PG 19 的源码包  `ivorysql-19-contrib-6.0-sources.tar.gz`。
 构建 PG 18 版时，`pig build pkg ivorysql-contrib --pg 18` 选用 `ivorysql-18-contrib-5.7-sources.tar.gz`，解析构建依赖 `ivorysql-18`，再执行 `make ivorysql-18-contrib`。只取源码用 `pig build get ivorysql-18-contrib`。配套的内核源码为 `ivorysql-5.7-aa3bf9e36825.tar.gz`。
 
 ### OpenHalo 内核 {#openhalo}

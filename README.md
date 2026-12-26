@@ -17,7 +17,7 @@ Documentation pages live at the **site root** — `/install/`, `/repo/`,
 documentation overview page, and the sidebar tree is built from the top-level
 pages by front-matter `weight`.
 
-The current manual lives in `content/`. Hugo mounts it as the default edition, v1.14.
+The current manual lives in `content/`. Hugo mounts it as the default edition, v1.15.
 Earlier minor series from v1.0 onward live under `archive/vX.Y/`, sharing common
 archived-home metadata in `archive/common/`. Each directory name supplies the menu
 label, and installation examples, downloads, and catalog counts correspond to the
@@ -27,7 +27,8 @@ each reference linking to its sources and historical downloads listing the files
 the corresponding GitHub release. `archive/v1.11/` comes from
 [the v1.11.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/038631f63197a0cc9953b8024d0e90b2089d4a85/content). The v1.12 archive comes from
 [the v1.12.2 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/1dc8db1576bcdfc70f6aa6435adcf2ff13a01200/content). The v1.13 archive uses
-[the v1.13.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/1b51e481ee3a8babbbc5e61029085fd2e86254c9/content).
+[the v1.13.0 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/1b51e481ee3a8babbbc5e61029085fd2e86254c9/content). The v1.14 archive uses
+[the v1.14.1 documentation revision](https://github.com/pgsty/pig.pgsty.com/tree/14984701086b835ab6366a6506b464ea18a20e0b/content).
 
 The version menu switches between matching pages, such as `/zh/pg/` and `/v1.0/zh/pg/`.
 If a command did not exist in that release, the menu opens its documentation overview
@@ -52,10 +53,10 @@ content/
   release/             # /release/ and /release/pig-X.Y.Z/
   authors/vonng/       # /authors/vonng/ — an author profile (the `authors` taxonomy term)
 archive/
-  common/              # shared archived-home metadata for v1.0–v1.13
-  v1.0/ .. v1.13/      # bilingual archived manuals mounted by minor series
+  common/              # shared archived-home metadata for v1.0–v1.14
+  v1.0/ .. v1.14/      # bilingual archived manuals mounted by minor series
 data/
-  home/{en,zh}.yaml    # OINK 1.9.1 native homepage sections
+  home/{en,zh}.yaml    # OINK native homepage sections
   footer/{en,zh}.yaml  # shared fat footer
 ```
 
@@ -151,9 +152,9 @@ that user questions filed against `pgsty/pig` stay separate from page comments.
 
 The pinned OINK module owns the documentation and blog layouts, navigation shell, search, table
 of contents, blocks and shortcodes, styles, scripts, fonts, and third-party
-runtimes. The site pins the OINK Hugo Module in `go.mod`.
+runtimes. The site pins the OINK Hugo Module in `go.mod`. The [Hugo 0.173 compatibility fix](https://github.com/pgsty/oink/commit/b11c41030838179b9103fae41b63098b49fe91d3) is required for repository and directory links.
 
-The home page uses OINK 1.9.1's native data-driven landing sections (`data/home/en.yaml`
+The home page uses OINK's native data-driven landing sections (`data/home/en.yaml`
 and `data/home/zh.yaml`), while the download page keeps its release-matrix layout inside
 the theme shell: OINK supplies `<head>`, the navbar, the fat footer, the search box and
 command palette, fonts, and the script bundle. Documentation uses the search metadata,
@@ -164,7 +165,7 @@ so an article's own featured resource or explicit `images` value can still take 
 
 The local layout surface is intentionally small:
 
-- `data/home/<lang>.yaml` and `static/img/pig-hero-*.svg` drive the native OINK 1.9.1
+- `data/home/<lang>.yaml` and `static/img/pig-hero-*.svg` drive the native OINK
   home page, styled via `assets/css/project.css`.
 - `layouts/download/landing.html` is the bespoke download page body (`{{ define "main" }}`
   inside OINK's landing shell), paired with `static/css/download.css` and
@@ -196,7 +197,7 @@ keep local overrides limited to PIG-specific behavior.
 
 ## Local development
 
-Use standard Hugo with native content versioning (tested with 0.171.0), the Go version in `go.mod`, and Git.
+Use standard Hugo with native content versioning (tested with 0.173.1), the Go version in `go.mod`, and Git.
 OINK vendors its runtime assets.
 
 Debug against the latest sibling OINK checkout with an inline Hugo Module

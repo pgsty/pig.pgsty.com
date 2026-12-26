@@ -194,7 +194,7 @@ pig repo update
 
 ## Repository definitions {#repository-definitions}
 
-PIG's built-in catalog is [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/main/cli/repo/assets/repo.yml).
+PIG's built-in catalog is [`cli/repo/assets/repo.yml`](https://github.com/pgsty/pig/blob/v{{< param source_version >}}/cli/repo/assets/repo.yml).
 Each repository lists the OS releases and architectures it supports and a URL per region. `--region`
 selects a regional URL and falls back to `default` when a repository has none for that region.
 
@@ -300,6 +300,8 @@ sudo dnf -y --disablerepo='*' --enablerepo=corp makecache
 re-add the affected modules to install renewed bytes. `repo reload` updates repository
 definitions. Distribution archive keys follow the distribution’s own keyring package. The
 [design record](/design/repository-signing-keys/) covers fingerprint review and RPM key rotation.
+
+The bundled `kube` repository tracks Kubernetes v1.36. Its renewed certificate keeps the same fingerprint and expires on 2029-02-22. After upgrading PIG, check `pig repo info kube` and back up any changes to the module file. Run `pig repo add kube -u` with the same region to rewrite the file, install the certificate and refresh metadata. This leaves installed Kubernetes packages unchanged.
 
 ## Offline repository {#offline-repository}
 

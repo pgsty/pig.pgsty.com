@@ -13,7 +13,7 @@ draft: false
 > **Decision date:** 2026-11-21<br>
 > **Status:** Released in [v1.12.0](https://github.com/pgsty/pig/releases/tag/v1.12.0). Mimus package aliases and same-major instance control shipped in [v1.13.0](https://github.com/pgsty/pig/releases/tag/v1.13.0).<br>
 > **Preserving TimescaleDB in PG 19 templates:** Released in [v1.14.0](https://github.com/pgsty/pig/releases/tag/v1.14.0).<br>
-> **PG 19 default and separate IvorySQL contrib recipes:** Implemented on 2026-12-26.<br>
+> **Platform defaults, kernel selection and stale catalog handling** Released in [v1.15.0](/release/pig-1.15.0/) on 2026-12-26.<br>
 > **Current reference:** [`pig ext`](/ext/), [`pig repo`](/repo/), [`pig build`](/build/), [`pig sty`](/sty/), [`pig pg tune`](/pg/#pg-tune)<br>
 > **Scope:** Active PostgreSQL major window, default major selection, legacy explicit version operations, repository modules, build toolsets, Pigsty template mutations, and version-gated tuning parameters.
 
@@ -24,7 +24,7 @@ end-of-life PostgreSQL 14 from active lifecycle defaults, availability matrices,
 bundles, build toolsets, and Pigsty template configuration.
 
 Select the recommended default independently of the newest active major. The [initial release](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) kept 18 as the default when 19 entered the window.
-The current default is 19, following [Pigsty's change](https://github.com/pgsty/pigsty/commit/fa669f2d6f2023b57bf404e8776375ed0d57ddfb). PGTDE keeps its platform-specific kernel default.
+The general default is now 19, following [Pigsty's change](https://github.com/pgsty/pigsty/commit/fa669f2d6f2023b57bf404e8776375ed0d57ddfb). EL 8 lacks PGDG 19 packages and the Babelfish 19 build is an alpha. Both therefore default to 18.
 
 Retain retired majors (`10–14`) as explicitly addressable legacy versions for package installation,
 extension management, local installation discovery and protected kernel removal. Dynamic category
@@ -71,7 +71,7 @@ EL 8, and emit invalid PostgreSQL 19 configuration lines.
 
 ## Contract {#contract}
 
-On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 respectively (OpenSSL 3.5). Within the active PostgreSQL window, PIG checks a contrib module’s declared majors before selecting its shared server or contrib package. On upgrade, the byte-identical v1.11.0 default extension cache yields to the embedded catalog. An explicit catalog path or a customized cache keeps precedence. [Contrib and cache selection](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74)
+On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 respectively (OpenSSL 3.5). Within the active PostgreSQL window, PIG checks a contrib module’s declared majors before selecting its shared server or contrib package. The [original cache rule](https://github.com/pgsty/pig/commit/cf56d6ca971835b78b2bbcc45bb311270ccbbc74) covered v1.11.0. PIG now compares SHA-256 digests against official snapshots from v1.11.0 through v1.14.1. It skips exact matches in the default cache and during concurrent mirror validation. File age and row counts cannot distinguish an old snapshot from a local edit. An explicit path or customized cache keeps precedence. If every response fails validation, the cache stays intact.
 
 - **Version tiers & platform bounds (`internal/pgver`, consolidated from `cli/ext` in `4f163cf3c276d2c3f65ebd253c4b36931c0f00f1`):**
   - `ActiveMajors` is `[19, 18, 17, 16, 15]`.
@@ -80,9 +80,8 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
   - `SupportsOS(osCode, ver)` centralizes the OS × PostgreSQL compatibility boundary (`el8` and
     `d11` stop at PG 18; `el7` stops at PG 15) across `cli/ext`, `cli/build`, and `cli/sty`.
 - **Implicit defaults vs. explicit targets:**
-  - When no active `pg_config` is detected and `-v` is omitted, `pig install`,
-    `pig ext add/rm/update/import`, unversioned `pgsql-<category>` aliases, and `pig pg tune`
-    normally fall back to `19`. A package request containing `pgtde` or `pg_tde` uses the PGTDE default for every unversioned operand, 18 on EL 8 and 19 on other platforms with published packages. An explicit selector or active installation takes precedence.
+  - On a fresh host, generic packages, PGTDE, unversioned `pgsql-<category>` aliases and `pig pg tune` normally fall back to 19. EL 8 uses 18. Tuning preserves a detected instance's major.
+  - EL 8 and requests for Babelfish or its bundled extensions cap the implicit package target at 18. Unversioned operands in a batch share one major. Explicit `-v` or `-p` selections remain subject to package availability. If the cap would change the detected major, `ext rm` and `ext update` require an explicit selection.
   - Local `DetectPostgres()` installation discovery prefers the highest installed major (for example,
     an installed PostgreSQL 19 instance takes precedence when multiple versions exist and none is on
     `PATH`) while still discovering `10–14` installations.
@@ -128,8 +127,8 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
     environment variables (`PG_VERSIONS`, `PG_SUPPORTED_VERSIONS`, and single-major `PG_MAJOR` /
     `PG_CONFIG`) to Debian `make` builds, and update `libpgfeutils` sources to PG 15–19 (`15.20`–`19.0`).
   - OpenHalo uses the PG19 recipe for source download, dependency lookup, and Make.
-    The installation aliases `openhalo`, `openhalodb`, `openhalo19`, and `openhalo-19`
-    all select `openhalodb-19`. Removal protection blocks `ext rm aux_mysql` because
+    The installation aliases `openhalo` and `openhalodb` select `openhalodb-19`.
+    The retired forms `openhalo19` and `openhalo-19` are rejected. Removal protection blocks `ext rm aux_mysql` because
     the kernel package contains that extension.
     [OpenHalo 19.0.0 upstream release](https://github.com/pgsty/openhalo/releases/tag/v19.0.0) ·
     [Build reference](/build/#openhalo) · [Removal contract](/ext/#ext-rm)
@@ -138,12 +137,9 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
   - `pig build repo --beta`, `pig build tool --beta`, and `pig build pgrx --beta` target PostgreSQL 20
     testing/beta on supported platforms (EL 9/10, Debian 12/13, Ubuntu 22/24/26; safely skipped on
     `el8` and `d11`).
-  - `pig sty conf` accepts `-v` in `15–19` plus explicit `20` beta (reporting `19|18|17|16|15 (beta: 20)`
-    in help output), rewrites generic templates to PostgreSQL 19 without injecting `beta`, injects
-    `beta` and emits a Beta warning for PostgreSQL 20, and emits a non-fatal warning when configuring
-    PG 19 or 20 on a Linux `el8` host.
+  - `pig sty conf` keeps the local template's declared major unless explicitly overridden. `--pg 19` needs no beta repository. `--pg 20` adds `beta` and emits a warning on templates that allow it. EL 8 warns on unsupported selections because the target OS may differ from the controller's. `app/discourse` requires 18. `app/insforge` and `app/keycloak` stop at 18. A single `pg-meta` pin in `demo/wool` is changed in place.
   - The [earlier Citus change](https://github.com/pgsty/pig/commit/091fd715294251721640a411213a69324051c679) kept a temporary exception for TimescaleDB. Pigsty's [RPM](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/el9.x86_64.yml) and [DEB](https://github.com/pgsty/pigsty/blob/02fb386dbc8a918d16ceb3948a23cb08de93edac/roles/node_id/vars/d12.x86_64.yml) package maps now include both extensions for PG 19. When selecting 19, [PIG keeps](https://github.com/pgsty/pig/commit/faa8d09393025028043b86f5a2d917791647548a) the package declarations, preload lists and database extensions from the template. Leave generic aliases such as `pgsql-time` and `pgsql-olap` intact. Apply the usual version rewrite to explicit aliases such as `pg18-time`. The [template constraints](/sty/#structural-mutations) still apply, including the Apache AGE dependency in `vibe`. Template defaults stay unchanged.
-  - The [earlier mapping](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) selected just the kernel for IvorySQL 19. The [RPM](https://github.com/pgsty/rpm/blob/0441a381d9f139c607150d25ec3d3d15807efa66/rpmbuild/SPECS/ivorysql-contrib.spec) and [DEB](https://github.com/pgsty/deb/blob/99f3b7105a76ab1caa7bdcf202c8ebcd9889b664/debbuild/ivorysql-contrib/versions.mk) recipes now package contrib separately for 18 and 19. Use `ivorysql-<major>-contrib` for the package, source bundle prefix and Make target so all three select the same major. The [build](/build/#versioned-kernels) defaults to 19. [pgEdge and Babelfish](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca) accept explicit PG 19 targets.
+  - The [earlier mapping](https://github.com/pgsty/pig/commit/daee3b2d44fd52f43e4e531ef8c8123324123c15) selected just the kernel for IvorySQL 19. The [RPM](https://github.com/pgsty/rpm/blob/0441a381d9f139c607150d25ec3d3d15807efa66/rpmbuild/SPECS/ivorysql-contrib.spec) and [DEB](https://github.com/pgsty/deb/blob/99f3b7105a76ab1caa7bdcf202c8ebcd9889b664/debbuild/ivorysql-contrib/versions.mk) recipes now package contrib separately for 18 and 19. Use `ivorysql-<major>-contrib` for the package, source bundle prefix and Make target so all three select the same major. The [build](/build/#versioned-kernels) defaults to 19, or 18 on EL 8. EL 8 has only the core package for IvorySQL 19, so `ivorysql -v 19` there selects just the kernel. Babelfish defaults to 18 for source downloads, dependencies and builds. [pgEdge and Babelfish](https://github.com/pgsty/pig/commit/a20f0e42ba956c6f9584cd5e257cfeb2e160eaca) accept explicit PG 19 targets.
 
 - **Parameter tuning (`cli/postgres`):**
   - `pig pg tune` emits `io_workers` only when `pgVersion == 18`, omitting it on PostgreSQL 19+.
@@ -151,13 +147,11 @@ On the EL 9 and 10 families, PGDG packages require at least EL 9.7 and 10.1 resp
 ## Consequences {#impact}
 
 PostgreSQL 19 packages, extensions, build environments, and Pigsty configurations work out of the
-box on EL 9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 without Beta flags. Existing Pigsty projects can pin a different major. EL 8 is a secondary platform. Select a supported PGDG major explicitly there, for example `-v 18` for installation. Existing
+box on EL 9/10, Debian 12/13, and Ubuntu 22.04/24.04/26.04 without Beta flags. Existing Pigsty projects can pin a different major. For an EL 8 deployment, select `--pg 18` when the Pigsty template defaults to 19. The controller OS does not determine the inventory's target. Existing
 PostgreSQL 14 environments retain explicit CLI operability when their repositories remain configured
 on the host, while new hosts no longer pull EOL PostgreSQL 14 repository definitions.
 
-Because user-cached `~/.pig/extension.csv` and `~/.pig/repo.yml` take precedence over embedded
-assets when present, publishing updated remote catalog files alongside the binary release is
-required for existing installations running `pig repo reload` or `pig ext reload`. When a released Pigsty catalog still points `pg_tde` to the old Percona system packages or the PG 18-only 2.2.x source bundle, PIG loads the embedded provider, matrix, and sources together. The cache on disk keeps its original contents.
+The mirrors must publish matching catalogs for `pig repo reload` and `pig ext reload`. A successful reload replaces local edits. When a released Pigsty catalog still points `pg_tde` to the old Percona system packages or the PG 18-only 2.2.x source bundle, PIG loads the embedded provider, matrix, and sources together. The cache on disk keeps its original contents.
 
 ## Verification and evolution {#verification}
 
@@ -203,6 +197,8 @@ A Debian 12 arm64 container ran local revision `91aafbff3888` offline with the o
 On 2026-12-11 both public PGSTY PGSQL mirrors listed the kernel, contrib and all 17 Mimus extensions for each of the 14 supported OS and architecture combinations. Debian 13 arm64 installed all 19 runtime packages from the public repository. [PIG implementation](https://github.com/pgsty/pig/commit/ce71a981f6e7e20be65543e6d15fa4dbb3ade166) · [RPM recipes](https://github.com/pgsty/rpm/blob/a0ffc0054b7edf87783b699dba71f5b443c59041/rpmbuild/SPECS/mimus/README.md) · [DEB recipes](https://github.com/pgsty/deb/tree/21bb02e3c654bc0022038226894c2ef93dd6cfef/debbuild/mimus/components)
 
 ## Current status {#status}
+
+On 2026-12-26, tests on EL 8, EL 9 and Debian 13 (amd64 and arm64) loaded the v1.14.1 cache and refreshed it from the two mirrors. The embedded and refreshed catalogs both resolved `kyber`. The new defaults and cache checks shipped in [v1.15.0](/release/pig-1.15.0/).
 
 PIG v1.12.0 embeds 632 catalog entries and supports PG 15–19 as active majors. The v1.11.0 catalog contained 625 entries. [v1.12.0 source](https://github.com/pgsty/pig/commit/f58d22004af8f220b01a92d18604031134f2787f) · [v1.11.0 release](https://github.com/pgsty/pig/releases/tag/v1.11.0)
 

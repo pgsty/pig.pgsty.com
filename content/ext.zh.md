@@ -76,7 +76,12 @@ SELECT version, installed FROM pg_available_extension_versions WHERE name = 'vec
 | `-p, --path /usr/pgsql-18/bin/pg_config` | 这个 `pg_config` 所属的那套安装 |
 {.full-width}
 
-两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。软件包操作优先使用当前的 `pg_config`，通常回退到 19。在 EL 8 上安装 PGDG 包时，请显式指定受支持的大版本，例如 `-v 18`。
+两者只能选一个。`ext status` 和 `ext scan` 需要已安装的 PostgreSQL，`ext avail` 可跨大版本查询目录矩阵。未指定目标版本时，PIG 依次检查 `PATH` 中的 `pg_config`、`/usr/pgsql` 链接和已安装版本。新装主机上的通用包默认选 PG 19。
+
+- EL 8 自动选取的大版本最高为 PG 18，即使探测到 PG 19 也一样。显式指定 `-v 19` 时仍按 19 解析，EL 8 没有该版本的 PGDG 包。
+- `babelfish`、`babelfishpg` 和 `babelfishpg_tsql` 等随内核提供的扩展在新主机上默认选 PG 18。已有 PG 17 时保留 17。当前为 PG 19 时，`pig install babelfish vector` 为两个包都选择 18。在支持的平台上，可用 `-v 19` 或用 `-p` 指向 PG 19 安装来选用 alpha 版。
+- 如果这两项上限会改变探测到的大版本，`ext update` 和 `ext rm` 会在调用包管理器前停止。请用 `-v` 或 `-p` 明确指定目标安装。
+
 刚装好 PG 19 时，如果它的 `pg_config` 还没进 `PATH`，用 `pig ext add vector -v 19` 指定目标。要让后续命令默认使用 PG 19，按 [ext link](#ext-link) 的步骤启用它。
 
 请求包含 `pgtde` 或 `pg_tde` 时，同一批未固定版本的包共用一个大版本。显式 `-v` 或 `-p` 优先，其次是活动安装。两者都没有时，EL 9/10、Debian 12/13 和 Ubuntu 22.04/24.04/26.04 默认用 19，也可以选 18。EL 8 只提供 18。当前目录没有 Debian 11 的 PGTDE 包。脚本可用 `-v` 固定目标。
@@ -109,10 +114,12 @@ pig ext list --pkg               # 只列目录中标为软件包主条目的记
 PIG 按需读取扩展目录。`pig inv desc`、`pig sty template` 等命令启动时无需解析内嵌 CSV。
 扩展命令仍会在读取配置后加载选定的目录，本地缓存缺失或无效时回退到内嵌版本。
 
-当前扩展目录共 {{< param pgext_count >}} 条记录，包括扩展本身、`pg_relation_sql` 这类打包发布的 SQL 工具，
+内嵌扩展目录共 {{< param pgext_count >}} 条记录，包括扩展本身、`pg_relation_sql` 这类打包发布的 SQL 工具，
 以及已移除扩展的保留记录。所以并非每个条目都能 `CREATE EXTENSION`，也并非每个条目在所有平台上都有包。
 
-官网统计 [`main` 分支内嵌目录](https://github.com/pgsty/pig/blob/main/cli/ext/assets/extension.csv)的全部记录。
+这些记录对应 530 个不同的包名。共有 565 条记录声明支持 PostgreSQL 19。`pig ext avail` 的完整表格列出 467 个非 contrib 包族，实际可用性取决于操作系统、架构和 PostgreSQL 大版本。
+
+官网统计[随该版发布的内嵌目录](https://github.com/pgsty/pig/blob/v{{< param source_version >}}/cli/ext/assets/extension.csv)的全部记录。
 CLI 按[同一口径](/zh/design/catalog-entry-count/)统计本机实际加载的目录，条目数可能随 PIG 版本或[目录缓存](#ext-reload)而变化。
 可从 [repo.pigsty.cc/ext/data/extension.csv](https://repo.pigsty.cc/ext/data/extension.csv) 下载目录。
 
@@ -198,14 +205,17 @@ pig ext add postgis=3.5 -v 18    # 锁定仓库中存在的某个版本
 | `pgsql-common` | Patroni、pgBouncer、pgBackRest、pg_exporter、pgbackrest_exporter、vip-manager | 高可用与备份组件 |
 {.full-width}
 
-带数字的别名始终使用自己的大版本：`pg18-server -v 17` 选中的仍然是 PostgreSQL 18。
+带数字的 PostgreSQL 别名只固定自身的大版本。例如在新装的 Debian 13 主机上，`pig install pg18 vector` 为服务端选择 PostgreSQL 18，`vector` 仍按默认值选择 PG 19。要让两者都使用 PG 18，请执行 `pig install pg18 vector -v 18`。
+
+新装主机上，`agensgraph`（`agens`）和 `orioledb`（`orioledb-server`）默认选择 PG 18，`polardb`（`polar`）默认选择 PG 17。如果探测到或指定的大版本超过相应内核的上限，PIG 会在调用包管理器前停止。请用 `-v` 或 `-p` 选择支持的版本。
 
 PostgreSQL 分支内核也有各自的别名，例如 `orioledb-server`、`pgedge`、`ivorysql`、`babelfish`、`polardb`、
 `percona-core`。`openhalo` 安装 OpenHalo，它只基于 PostgreSQL 19 构建：显式 `-v` 只能是 `19`，
 提供 EL 9/10、Debian 12/13、Ubuntu 22.04/24.04/26.04 的包。装好后用 `-p /usr/halo-19/bin/pg_config` 选中这套内核。
 
-`pig install ivorysql -v 19` 安装 `ivorysql-19` 和 `ivorysql-19-contrib`。改用 `-v 18` 可安装 `ivorysql-18` 和 `ivorysql-18-contrib`。选择 PG 15–17 时，该别名只安装内核。
-EL 8 仓库目前只提供 PG 19 的内核包，可用 `pig install ivorysql-19` 单独安装。需要 contrib 时，用 `pig install ivorysql -v 18` 安装配套的内核和 contrib。
+`pig install ivorysql -v 19` 通常安装 `ivorysql-19` 和 `ivorysql-19-contrib`，在 EL 8 上只安装 `ivorysql-19`。全新 EL 8 主机上的 `pig install ivorysql` 默认选择 PG 18。所有受支持平台均可用 `-v 18` 安装 PG 18 内核和配套的 contrib。选择 PG 15–17 时只安装内核。
+
+旧写法 `ivorysql18`、`ivorysql5`、`ivorysql-5` 请改用 `ivorysql -v 18`，`ivorysql19` 请改用 `ivorysql -v 19`。`openhalo19`、`openhalo-19` 请改用 `openhalo`。PIG 会在操作软件包前拒绝这些退役别名。`pig install -n` 仍将原生包名原样传给包管理器。
 
 `node` 安装 Pigsty 的默认节点包。准备离线仓库时可用 `pig ext import pgsql-utility infra-package infra-addons extra-modules`。节点下载组为 `node-package1`、`node-package2` 和 `node-package3`，EL 7 只有前两组。
 
@@ -233,7 +243,7 @@ pig ext import mimus mimus-extra            # 为离线仓库下载两个包组
 #### 分类别名 {#category-aliases}
 
 分类别名会按目标 PostgreSQL 大版本、本机操作系统和架构选择该分类的可用包，跳过标记为 `hide` 的包和服务端自带的 contrib 模块。
-需要 `pgrouting` 等可选包时，按名安装即可。在 PG 15–19 上按名称请求 contrib 模块时，PIG 会核对目录中声明的适用大版本。例如 `pg_plan_advice` 要求 PG 19。
+需要 `pgrouting` 等可选包时，按名安装即可。在 PG 15–19 上按扩展名安装时，若目录为 RPM 或 DEB 声明了适用大版本，PIG 会按当前系统核对。例如，目录中的 Apache AGE 支持 PG 17 和 18，contrib 模块 `pg_plan_advice` 要求 PG 19。
 
 刷新目录后，再运行一次 `--plan` 就能看到最新的分类包清单。
 
@@ -263,6 +273,8 @@ pig ext rm pg18-contrib --plan   # 卸载整个 contrib 包（仅 EL）
 ```
 
 `pgtde` 内核组安装或导入 `pgtde-N` 和 `pgtde-N-contrib` 两个包，扩展名 `pg_tde` 只选中内核包。卸载整组时，先用 `pig ext rm pgtde -v 19 --plan` 预览，18 版改用 `-v 18`。卸载请求里出现 `pg_tde` 就会被拒绝。
+
+即使某个内置扩展没有目标大版本的构建，PIG 仍会检查它所属的软件包。例如 `pig ext rm ivorysql_ora ivorysql -v 15 --plan` 退出码为 2，计划中没有动作。调换顺序、把 `ivorysql` 换成 `vector` 或添加 `-y` 都不会放行整批卸载。
 
 清理旧的 `openhalodb-14` 安装时，用系统包管理器预览对这个精确包名的卸载，并核对会被一同移除的依赖。当前 OpenHalo 别名指向 PG 19。
 
@@ -383,14 +395,15 @@ pig ext link none                # 删除链接和 profile 脚本
 
 ### ext reload {#ext-reload}
 
-从 repo.pigsty.io 下载最新的扩展目录（失败时改用 repo.pigsty.cc），保存到 `~/.pig/extension.csv`。
+PIG 并发请求 repo.pigsty.io 和 repo.pigsty.cc，用最先通过校验的响应替换 `~/.pig/extension.csv`。只有 CSV 表头的空目录无法通过校验。如果两边都未通过校验，命令失败并保留原文件。
 
 ```bash
 pig ext reload
 ```
 
-PIG 会识别原样保留的 v1.11.0 默认缓存，改用内嵌目录解析 PG 19 别名。定制过的缓存仍优先生效。刷新前先备份，再用实际运行 PIG 的账号执行 `pig ext reload`。删除缓存文件也可恢复使用内嵌目录。
-刷新只影响元数据，已安装的软件包不受影响。
+PIG 按 SHA-256 识别 v1.11.0 至 v1.14.1 的原版官方快照。读取默认缓存和校验镜像响应时都会跳过这些快照。默认缓存命中旧快照时，PIG 直接读取内嵌目录，磁盘上的文件保持原样。
+
+定制过的缓存仍优先生效。刷新成功会覆盖本地修改，请先备份，再用实际运行 PIG 的账号执行 `pig ext reload`。删除缓存文件也可恢复使用内嵌目录。刷新不影响已安装的软件包。
 
 从旧版 PIG 升级时，若缓存中的 `pg_tde` 条目还指向原来的 Percona 系统包或旧版 PG 18 源码包，CLI 会在读取时采用内嵌的 PGTDE 元数据。
 

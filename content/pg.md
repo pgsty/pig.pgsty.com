@@ -532,8 +532,7 @@ Check the WAL sizes if PIG warns about disk capacity.
 | `crit` | Latency-sensitive systems | No parallel gather, steadier response times |
 {.full-width}
 
-PIG emits only the parameters that exist in the target PostgreSQL version, assuming PostgreSQL 18
-when it finds no installation. For example, `io_workers` appears only for PostgreSQL 18, because
+PIG emits only parameters available in the target version. When it finds no installation, it assumes PG 19 on most platforms and PG 18 on EL 8. For example, `io_workers` appears only for PostgreSQL 18, because
 PostgreSQL 19 sizes I/O workers dynamically.
 
 The text output includes a status line, so copy only the parameter lines into your configuration

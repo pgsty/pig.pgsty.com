@@ -2,7 +2,7 @@
 title: "七成正确的调优器：界定 pig pg tune 的边界"
 linkTitle: "七成正确的调优器"
 date: 2026-03-21
-lastmod: 2026-12-19
+lastmod: 2026-12-26
 description: "pig pg tune 如何根据硬件与工作负载计算 PostgreSQL 初始参数。"
 tags: [postgres]
 weight: 20
@@ -11,7 +11,8 @@ draft: false
 ---
 
 > **决策日期：** 2026-03-21<br>
-> **状态：** 参数生成于 2026-03-23 实现，随 [pig v1.3.2](/zh/release/pig-1.3.2/) 发布。2026-12-19 的硬件探测修订已实现，尚未发布。<br>
+> **状态：** 参数生成于 2026-03-23 实现，随 [pig v1.3.2](/zh/release/pig-1.3.2/) 发布。2026-12-19 的硬件探测修订随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。<br>
+> **回退大版本** 已于 2026-12-26 随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。<br>
 > **当前参考：** [`pig pg tune`](/zh/pg/#pg-tune)<br>
 > **范围：** 根据硬件、PostgreSQL 版本与工作负载类型生成初始配置。
 
@@ -48,7 +49,7 @@ draft: false
 - 结构化结果包含实际采用的工作负载类型、硬件与 PostgreSQL 版本。
 - 文本参数按固定顺序输出，标题注明 SSD 假设。
 - 校验输入范围，并省略所选 PostgreSQL 版本尚未提供或已经移除的参数（例如 `io_workers` 仅对 PostgreSQL 18 输出，PostgreSQL 19+ 因改用动态 `io_min_workers` / `io_max_workers` 而不再输出）。
-- 未显式指定版本且未探测到本地实例时，回退到推荐默认 PostgreSQL 主版本（`18`）。
+- 未显式指定版本且未探测到本地安装时，EL 8 回退到 PG 18，其他受支持平台回退到 PG 19。已探测到的安装保留其实际大版本。
 - 保持配置文件与运行中的服务器不变。
 
 ## 影响 {#impact}
@@ -64,7 +65,7 @@ draft: false
 [当前实现](https://github.com/pgsty/pig/blob/v1.9.0/cli/postgres/tune_result.go) 返回结果供输出层渲染。
 [`tune_test.go`](https://github.com/pgsty/pig/blob/v1.9.0/cli/postgres/tune_test.go)
 覆盖工作负载公式、资源边界、覆盖值与版本相关参数。
-在 [PostgreSQL 19 生命周期更新](/zh/design/postgresql-19-lifecycle/) 中，`io_workers` 的输出条件已从 `>= 18` 收紧为 `== 18`，无实例探测时的回退版本也统一为 `18`。
+在 [PostgreSQL 19 生命周期更新](/zh/design/postgresql-19-lifecycle/) 中，`io_workers` 的输出条件已从 `>= 18` 收紧为 `== 18`，当时未发现安装时的回退版本为 `18`。
 
 [原来的内存探测逻辑](https://github.com/pgsty/pig/blob/118ae1b109c20f303a40cf3972a2d5db00d1c172/cli/postgres/tune.go#L230-L278)
 只读取 Linux 的 procfs，导致 macOS 上无论多少核，都按 1 GiB 内存调优。
@@ -82,6 +83,8 @@ draft: false
 
 ## 当前状态 {#status}
 
+2026-12-26 在没有本地安装的主机上运行 `pig pg tune -o json`，EL 8 返回的 `data.pg_version` 为 18，EL 9 和 Debian 13 返回 19。amd64 和 arm64 上结果一致。
+
 参数生成功能随 [pig v1.3.2](/zh/release/pig-1.3.2/) 发布。
-2026-12-19 的内存与磁盘探测修订已通过 macOS 和 Linux 本地测试，尚未发布。
+2026-12-19 的内存与磁盘探测修订已通过 macOS 和 Linux 本地测试，随 [v1.15.0](/zh/release/pig-1.15.0/) 发布。
 输入与输出示例见 [`pig pg` 参考文档](/zh/pg/#pg-tune)。

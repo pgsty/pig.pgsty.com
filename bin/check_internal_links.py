@@ -30,6 +30,7 @@ ROOT_DOC_SLUGS = (
     "ext",
     "build",
     "sty",
+    "ops",
     "inventory",
     "do",
     "pg",
@@ -47,6 +48,8 @@ ARCHIVE_HOMES = {
 MANUAL_ROOTS = ("/", "/zh/", *ARCHIVE_HOMES)
 # The Inventory command first shipped in v1.6.
 UNAVAILABLE_ROUTES = {f"/v1.{minor}/{lang}inventory/" for minor in range(6) for lang in ("", "zh/")}
+# The module command reference first shipped in v1.14.
+UNAVAILABLE_ROUTES.update(f"/v1.{minor}/{lang}ops/" for minor in range(14) for lang in ("", "zh/"))
 REFERENCE_ROUTES = {f"{root}{slug}/" for root in MANUAL_ROOTS for slug in ROOT_DOC_SLUGS} - UNAVAILABLE_ROUTES
 REQUIRED_ROUTES = {
     *(root + page for root in MANUAL_ROOTS for page in ("", "docs/", "download/")),
