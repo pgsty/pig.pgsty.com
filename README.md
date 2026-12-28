@@ -152,7 +152,7 @@ that user questions filed against `pgsty/pig` stay separate from page comments.
 
 The pinned OINK module owns the documentation and blog layouts, navigation shell, search, table
 of contents, blocks and shortcodes, styles, scripts, fonts, and third-party
-runtimes. The site pins the OINK Hugo Module in `go.mod`. The [Hugo 0.173 compatibility fix](https://github.com/pgsty/oink/commit/b11c41030838179b9103fae41b63098b49fe91d3) is required for repository and directory links.
+runtimes. The site pins [OINK v1.9.2](https://github.com/pgsty/oink/releases/tag/v1.9.2) in `go.mod` for repository and directory links on Hugo 0.173.
 
 The home page uses OINK's native data-driven landing sections (`data/home/en.yaml`
 and `data/home/zh.yaml`), while the download page keeps its release-matrix layout inside
