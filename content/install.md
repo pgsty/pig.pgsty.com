@@ -132,7 +132,7 @@ sudo pig update -m         # download from the China mirror
 pig version
 ```
 
-If you installed from an archive, or on macOS, download the new archive and replace the binary.
+On macOS or for an archive installation, download the [release archive](#download-release-artifacts) for your architecture, verify its SHA-256 checksum, replace `pig` and run `pig version`. On macOS, `pig update` in v1.15.0 suggests a `/get` script that downloads Pigsty source and does not upgrade PIG.
 
 The extension catalog has its own update cycle, often faster than PIG releases. Refresh it without
 upgrading PIG:

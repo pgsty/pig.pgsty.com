@@ -74,7 +74,7 @@ sudo pig install -v 18 pg18 vector             # PostgreSQL 18 + pgvector
 
 - [设计归档](/zh/design/)：PIG 为什么这样设计，以及被否决的方案。
 - [发布注记](/zh/release/)：每个版本改了什么，附下载文件。
-- [扩展目录](https://pigsty.cc/ext/list/)：每个扩展一页，列出各平台的软件包。
+- [内嵌目录快照](https://github.com/pgsty/pig/blob/v{{< param source_version >}}/cli/ext/assets/extension.csv) 列出本版 PIG 自带的 {{< param pgext_count >}} 条记录。[Pigsty 扩展目录](https://pigsty.cc/ext/list/) 提供各平台的软件包信息。
 - [GitHub Issues](https://github.com/pgsty/pig/issues)：报告问题或提出功能建议。
 
 PIG 由 [Vonng](https://vonng.com/) 开发，以 [Apache 2.0](https://github.com/pgsty/pig/blob/main/LICENSE)

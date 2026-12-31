@@ -76,7 +76,7 @@ Press {{< kbd "Ctrl" "K" >}} ({{< kbd "⌘" "K" >}} on macOS) to search the site
 
 - [Design Records](/design/): why PIG works the way it does, and the alternatives that were rejected.
 - [Release notes](/release/): what changed in each version, with download files.
-- [Extension catalog](https://pigsty.io/ext/list/): a page for every extension, with packages per platform.
+- The [bundled catalog](https://github.com/pgsty/pig/blob/v{{< param source_version >}}/cli/ext/assets/extension.csv) lists all {{< param pgext_count >}} entries in this release. The [Pigsty extension catalog](https://pigsty.io/ext/list/) lists packages by platform.
 - [GitHub Issues](https://github.com/pgsty/pig/issues): report a problem or request a feature.
 
 PIG is developed by [Vonng](https://vonng.com/en/) and released under
